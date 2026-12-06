@@ -94,8 +94,9 @@ function drawGuilds(standings: readonly GuildStanding[] | undefined, leading: Li
       const name = document.createElement('b');
       name.textContent = chip.label;
       li.append(pip, name);
-      if (chip.score !== null) li.append(` ${chip.score}`);
+      // Only the leader shows its score: four scores do not fit a phone's width, and the gap to the leader is the story. All of them are read aloud.
       if (chip.lead) {
+        if (chip.score !== null) li.append(` ${chip.score}`);
         const em = document.createElement('em');
         em.textContent = 'leads';
         li.append(em);

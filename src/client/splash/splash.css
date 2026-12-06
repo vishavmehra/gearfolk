@@ -29,6 +29,7 @@ body {
   margin: 0 auto;
   padding: 10px 12px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* a wide child must never stretch the page past its frame */
   grid-template-rows: auto minmax(88px, 1fr) auto auto auto auto;
   gap: 8px;
 }
@@ -244,25 +245,25 @@ body {
   border-radius: 50%;
   background: var(--lamp);
 }
-/* The guilds, one small plaque each: the leader's is lit. Cream on walnut for the rest (8:1), ink on lamp for the leader (11:1). */
+/* The guilds in order: pip and name each, the leader lit with its score. Four scores do not fit a phone's width, so only the leader shows one.
+   Cream on walnut 8:1; ink on lamp 11:1. */
 .guilds {
   margin: 0;
   padding: 0;
   list-style: none;
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 4px 12px;
+  overflow: hidden;
+  font: 400 0.875rem/1.2 var(--font-body);
+  font-variant-numeric: tabular-nums;
 }
 .guild {
   min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 8px 3px 6px;
-  border: 2px solid var(--brass);
-  border-radius: 999px;
   color: var(--cream);
-  font: 400 0.8125rem/1.2 var(--font-body);
-  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .guild b {
@@ -275,8 +276,10 @@ body {
   text-transform: uppercase;
 }
 .guild.is-lead {
+  padding: 3px 9px 3px 6px;
+  border: 2px solid var(--cream);
+  border-radius: 999px;
   background: var(--lamp);
-  border-color: var(--cream);
   color: var(--ink);
 }
 .pip {
@@ -323,5 +326,17 @@ body {
   .start {
     width: 80px;
     height: 80px;
+  }
+  /* The window is only a strip here: the stamp keeps to one line so the machine still shows. */
+  .stamp {
+    top: 6px;
+    left: 6px;
+    flex-direction: row;
+    align-items: baseline;
+    gap: 8px;
+    padding-block: 2px 3px;
+  }
+  .stamp-label {
+    font-size: 0.875rem;
   }
 }

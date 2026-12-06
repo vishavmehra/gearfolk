@@ -39,6 +39,9 @@ body {
 html:not(.mode-expanded) #gazette {
   height: 100%;
 }
+.mode-expanded #gazette {
+  min-height: 100vh; /* the paper fills the frame even when the edition is short */
+}
 @media (min-width: 900px) {
   .mode-expanded #gazette {
     max-width: 960px;
@@ -166,10 +169,10 @@ html:not(.mode-expanded) #gazette {
 }
 .gz-h2 {
   margin: 0;
-  font-variant-ligatures: none;
   padding-bottom: 2px;
   border-bottom: 1px solid var(--ink);
   font: 400 1.25rem/1.2 var(--font-display);
+  font-variant-ligatures: none; /* after the shorthand, which would reset it: Elsie's "st" ligature draws a stray loop */
   color: var(--teal);
 }
 .gz-honours {
@@ -186,8 +189,8 @@ html:not(.mode-expanded) #gazette {
 }
 .gz-h3 {
   margin: 0;
-  font-variant-ligatures: none; /* Elsie's "st" ligature draws a stray loop at small sizes */
   font: 400 1rem/1.2 var(--font-display);
+  font-variant-ligatures: none; /* Elsie's "st" ligature draws a stray loop at small sizes */
   color: var(--teal);
 }
 .gz-who {
@@ -246,7 +249,7 @@ html:not(.mode-expanded) #gazette {
 }
 .gz-mono {
   color: var(--ink);
-  font: 400 calc(var(--d) * 0.5) / 1 var(--font-display);
+  font: 400 calc(var(--d) * 0.56) / 1 var(--font-display);
   font-variant-ligatures: none;
   transform: translateY(-1px);
 }
