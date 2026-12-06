@@ -1,14 +1,18 @@
 // The race controller's contract (C-CTRL): what the DOM panels read and call. Types only; the race-mode lane implements it.
 
-import type { FinishRequest, InitResponse, ScoreCard } from '../../shared/api';
-import { scoreRun } from '../../shared/race';
+import type { FinishRequest, InitResponse, ScoreCard, TownResponse } from '../../shared/api';
+import { MACHINE_PLOT } from '../../shared/game/content';
+import type { MachineId, PlotId } from '../../shared/game/content';
+import { isDecorId } from '../../shared/lists';
+import { flourishAnchors, isValidDecor, scoreRun, stylePoints } from '../../shared/race';
 import type { SolveStatus } from '../../shared/sim';
 import { commands } from '../touch/commands';
-import type { Command } from '../touch/commands';
+import type { Command, Executor } from '../touch/commands';
 import { ApiError, callApi } from './api';
 import type { RaceApi } from './api';
 import { compactActions, noCounts, reduceCounters } from './counters';
 import type { CounterRules, Counters } from './counters';
+import { ReplayDriver } from './replay';
 
 /** Where the race is: loading the bench, reading the letter, diagnosing, fixing, a test run in progress, a run that came out true, finished. */
 export type RacePhase =
@@ -128,7 +132,32 @@ export interface RaceBenchPort {
   onVerdict(cb: (verdict: RaceVerdict) => void): () => void;
   /** Calls `cb` whenever the lens flips, from any input. */
   onXray(cb: (on: boolean) => void): () => void;
+  /** The part id seated in a socket of the machine on the bench now, or null when it is empty. A bench without it cannot take another player's build in place of the one it has. */
+  occupantOf?(socket: string): string | null;
+  /** Keeps the 2D page drawing for a moment (the render budget idles when nothing touched it); the replay and the view of a build act without a finger. */
+  keepAwake?(): void;
 }
+
+/** What the controller needs from the flourish props on the bench (`world/decor.ts`; tests fake it). */
+export interface DecorPort {
+  /** Shows exactly these flourishes (anchor id to decor id) and takes any other away. */
+  show(decor: Readonly<Record<string, string>>): void;
+  /** Shows or hides the rings that mark where a flourish can go (while a decor item is armed). */
+  marks(on: boolean): void;
+}
+
+/** What the controller needs from the town view (`game/town-view.ts`; tests fake it). */
+export interface TownPort {
+  /** Loads Tockton the first time, takes the bench out of sight and shows it: the `awake` districts awake, the `ripple` district waking, the night look when `night`. Rejects when it cannot be loaded. */
+  open(view: { awake: readonly PlotId[]; ripple: PlotId | null; night: boolean }): Promise<void>;
+  /** Puts the bench back. */
+  close(): void;
+}
+
+/** The town is at night from this hour of the device's clock until `NIGHT_UNTIL_HOUR`, the next morning (P2). */
+export const NIGHT_FROM_HOUR = 19;
+export const NIGHT_UNTIL_HOUR = 6;
+export const isNightHour = (hour: number): boolean => hour >= NIGHT_FROM_HOUR || hour < NIGHT_UNTIL_HOUR;
 
 /** The controller as the integrator holds it: the panels' `RaceController` plus what only the boot code needs. */
 export interface RaceControllerHandle extends RaceController {
@@ -163,6 +192,16 @@ export interface RaceControllerOptions {
   tickMs?: number;
   /** How long the letter stays before the race moves on without a tap, milliseconds. */
   letterMs?: number;
+  /** The command executor of the touch layer, asked for when it is needed (it is installed after the controller). The replay and the view of a build act through it. */
+  executor?: () => Executor | undefined;
+  /** The flourish props (P1.2). Without it the flourishes are only counted. */
+  decor?: DecorPort;
+  /** The town view (P1.8). Without it `seeTown` does nothing. */
+  town?: TownPort;
+  /** The device's hour, 0 to 23, for the town's night look. Defaults to the clock. */
+  hour?: () => number;
+  /** How long a build waits for the parts it took off to leave their sockets before it seats the others, milliseconds at most. */
+  settleMs?: number;
 }
 
 /** The letter leaves by itself after this long if nothing was touched (a safety net: the panels call `begin` when the player taps "Begin the repair"). */
@@ -200,8 +239,14 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
   let ticker: ReturnType<typeof setInterval> | null = null;
   let letterTimer: ReturnType<typeof setTimeout> | null = null;
   let finishing: Promise<ScoreCard> | null = null;
+  let finishedBuild: Record<string, string> | null = null; // the viewer's own finished build, to put back after a replay or another player's build
+  let op = 0; // the latest replay or view: an older one that is still setting the bench out gives up
+  const anchors = flourishAnchors(challenge.machine);
+  const hour = opt.hour ?? ((): number => new Date().getHours());
+  const settleMs = opt.settleMs ?? 800;
   const listeners = new Set<(s: RaceState) => void>();
   const unsubscribers: Array<() => void> = [];
+  const replayer = new ReplayDriver({ apply: (cmd) => (opt.executor?.()?.apply(cmd) ?? false), onState: (replayState) => set({ replayState }) });
 
   const elapsed = (): number => (clockOn ? Math.max(0, Math.round(now() - startedAt)) : 0);
 
@@ -256,9 +301,13 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       case 'seat':
       case 'pull':
       case 'wind':
-        // Any change to the machine puts the last verdict out of date.
+        // Any change to the machine puts the last verdict out of date, and a flourish that was armed waits for the next run.
         lastBuild = null;
         patch.canFinish = false;
+        if (state.armedDecor) {
+          patch.armedDecor = null;
+          opt.decor?.marks(false);
+        }
         patch.phase = state.phase === 'running' ? state.phase : 'fixing';
         break;
       case 'xray':
@@ -300,14 +349,75 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
   /** The card for a run that is not sent, or whose send failed: scored here, never ranked. */
   function localCard(build: Record<string, string>, ms: number): ScoreCard {
     const card = scoreRun({ challenge, build, ms, swaps: counters.swaps, runs: counters.runs, helper: counters.helper });
-    return { ...card, ranked: false, practice: true, rank: undefined };
+    const flourish = stylePoints(state.decor, anchors);
+    return { ...card, ...(flourish > 0 ? { flourish, total: card.total + flourish } : {}), ranked: false, practice: true, rank: undefined };
+  }
+
+  /** The flourishes that go with the finish: none at all is left out of the request. */
+  const decorOf = (): Record<string, string> | undefined => (state.decor && Object.keys(state.decor).length > 0 ? state.decor : undefined);
+
+  const townNow = (): TownPhase | undefined => state.townPhase; // read through a call: `state` changes while `seeTown` waits
+  const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+  /** Waits until `done` holds, at most `settleMs`: the bench moves on frames, and a part pulled from a socket leaves it on the next one. */
+  async function until(done: () => boolean): Promise<void> {
+    for (let waited = 0; !done() && waited < settleMs; waited += 30) {
+      bench.keepAwake?.();
+      await sleep(30);
+    }
+  }
+
+  /**
+   * Puts `build` (socket id to part id, as in a finish request) on a bench that stands as at the start, through the executor: what is in each of its sockets
+   * is pulled first (a swap needs the other part loose), then every part is seated. False when the bench cannot take it as asked.
+   */
+  async function seatBuild(build: Record<string, string>): Promise<boolean> {
+    const executor = opt.executor?.();
+    if (!executor) return false;
+    const wanted = Object.entries(build);
+    bench.keepAwake?.();
+    for (const [socket, partId] of wanted) {
+      const there = bench.occupantOf?.(socket);
+      if (there && there !== partId) executor.apply({ kind: 'pull', t: 0, partId: there, socket });
+    }
+    await until(() => wanted.every(([socket, partId]) => {
+      const there = bench.occupantOf?.(socket);
+      return !there || there === partId;
+    }));
+    let all = true;
+    for (const [socket, partId] of wanted) {
+      if (bench.occupantOf?.(socket) === partId) continue;
+      all = executor.apply({ kind: 'seat', t: 0, partId, socket }) && all;
+    }
+    bench.keepAwake?.();
+    return all;
+  }
+
+  /** Sets the bench out again and puts the viewer's own finished build, and flourishes, back on it. */
+  async function restoreOwn(): Promise<void> {
+    const mine = ++op;
+    await bench.reset();
+    if (mine !== op) return;
+    if (finishedBuild) await seatBuild(finishedBuild);
+    if (mine === op) opt.decor?.show(state.decor ?? {});
+  }
+
+  /** Whatever the finished card has opened on the bench or in the town is put away (the bench is about to be reset, or the page is going). */
+  function putAway(): void {
+    op++;
+    replayer.reset();
+    if (state.townPhase && state.townPhase !== 'closed') opt.town?.close();
+    opt.decor?.marks(false);
+    opt.decor?.show({});
+    set({ replayState: undefined, townPhase: undefined, decor: undefined, armedDecor: undefined, viewing: undefined });
   }
 
   async function sendFinish(build: Record<string, string>): Promise<ScoreCard> {
     await serverStart; // a start still in flight must land before the finish asks the server for its stamp
     const ms = finishedMs;
     if (again) return localCard(build, ms);
-    const req: FinishRequest = { day: challenge.day, build, swaps: counters.swaps, runs: counters.runs, helper: counters.helper, actions: compactActions(recorded), clientMs: ms };
+    const decor = decorOf();
+    const req: FinishRequest = { day: challenge.day, build, swaps: counters.swaps, runs: counters.runs, helper: counters.helper, actions: compactActions(recorded), clientMs: ms, ...(decor ? { decor } : {}) };
     try {
       return (await api('POST /api/race/finish', req)).card;
     } catch (e) {
@@ -342,7 +452,9 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       finishing = sendFinish(build)
         .then((card) => {
           stopClock();
-          set({ phase: 'finished', card, elapsedMs: card.practice ? finishedMs : card.ms, canFinish: false });
+          finishedBuild = build;
+          opt.decor?.marks(false);
+          set({ phase: 'finished', card, elapsedMs: card.practice ? finishedMs : card.ms, canFinish: false, armedDecor: null });
           return card;
         })
         .finally(() => {
@@ -352,6 +464,8 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
     },
     practiceAgain() {
       if (state.phase === 'loading') return;
+      putAway();
+      finishedBuild = null;
       again = true;
       counters = noCounts();
       recorded = [];
@@ -388,10 +502,94 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
     begin() {
       begin();
     },
+    replay(actions) {
+      if (state.phase !== 'finished' || !Array.isArray(actions) || state.townPhase === 'open') return;
+      const mine = ++op;
+      replayer.reset();
+      set({ viewing: undefined, replayState: { playing: false, done: false, t: 0, durationMs: 0 } });
+      opt.decor?.show({});
+      bench
+        .reset()
+        .then(() => {
+          if (mine !== op) return;
+          bench.keepAwake?.();
+          replayer.start(actions);
+        })
+        .catch((e: unknown) => console.error('[gearfolk] could not set the bench for the replay:', e));
+    },
+    stopReplay() {
+      if (!state.replayState) return;
+      op++; // a replay still waiting for the bench gives up
+      replayer.reset();
+      set({ replayState: undefined });
+      restoreOwn().catch((e: unknown) => console.error('[gearfolk] could not put the finished bench back:', e));
+    },
+    async seeTown() {
+      if (state.phase !== 'finished' || !opt.town || state.townPhase === 'loading' || state.townPhase === 'open') return;
+      if (state.replayState) controller.stopReplay?.();
+      set({ townPhase: 'loading' });
+      try {
+        let town: TownResponse | undefined = init.town;
+        try {
+          town = await api('GET /api/town');
+        } catch (e) {
+          console.warn('[gearfolk] the town could not be asked for; showing what the day knew:', e);
+        }
+        const awake = (Object.keys(town?.awake ?? {}) as MachineId[]).flatMap((m) => (MACHINE_PLOT[m] ? [MACHINE_PLOT[m]] : []));
+        const today = MACHINE_PLOT[town?.todayMachine ?? challenge.machine] ?? MACHINE_PLOT[challenge.machine];
+        await opt.town.open({ awake: awake.filter((plot) => plot !== today), ripple: today, night: isNightHour(hour()) });
+        if (townNow() !== 'loading') opt.town.close(); // the player left while it loaded
+        else set({ townPhase: 'open' });
+      } catch (e) {
+        console.warn('[gearfolk] the town could not be shown:', e);
+        if (townNow() === 'loading') set({ townPhase: 'failed' });
+      }
+    },
+    leaveTown() {
+      if (!state.townPhase || state.townPhase === 'closed') return;
+      if (state.townPhase !== 'failed') opt.town?.close();
+      set({ townPhase: 'closed' });
+    },
+    armDecor(item) {
+      if (state.phase !== 'runsTrue') return;
+      const armed = item !== null && isDecorId(item) ? item : null;
+      opt.decor?.marks(armed !== null);
+      set({ armedDecor: armed });
+    },
+    placeDecor(anchor, item) {
+      if (state.phase !== 'runsTrue' || !anchors.includes(anchor) || (item !== null && !isDecorId(item))) return false;
+      const next = { ...state.decor };
+      if (item === null) delete next[anchor];
+      else next[anchor] = item;
+      opt.decor?.show(next);
+      opt.decor?.marks(false);
+      set({ decor: next, armedDecor: null });
+      return true;
+    },
+    async viewBuild(build, decor) {
+      if (state.phase !== 'finished' || typeof build !== 'object' || build === null || Array.isArray(build) || state.townPhase === 'open') return false;
+      if (!Object.values(build).every((part) => typeof part === 'string')) return false;
+      const mine = ++op;
+      replayer.reset();
+      set({ replayState: undefined, viewing: true });
+      opt.decor?.show({});
+      await bench.reset();
+      if (mine !== op) return false;
+      const seated = await seatBuild(build);
+      if (mine !== op) return false;
+      opt.decor?.show(isValidDecor(challenge.machine, decor) ? (decor ?? {}) : {});
+      return seated;
+    },
+    endView() {
+      if (!state.viewing) return;
+      set({ viewing: undefined });
+      restoreOwn().catch((e: unknown) => console.error('[gearfolk] could not put the finished bench back:', e));
+    },
     snapshot: () => state,
     actions: () => [...recorded],
     dispose() {
       stopClock();
+      replayer.reset();
       for (const off of unsubscribers.splice(0)) off();
       listeners.clear();
     },
