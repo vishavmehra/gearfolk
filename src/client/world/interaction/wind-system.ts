@@ -95,6 +95,29 @@ export class WindSystem extends createSystem({
     interactionIntents.emit({ type: 'windEnd', key: entity, units: units + 1, gained: 1, hand });
   }
 
+  /**
+   * Winds `key` by `n` units without a hand (a finger circling it, a tap, a replay): the same state and the same intents as the wrist. Raises
+   * `WindKey.units` (at most the key's maximum, never more than eight), emits `wind` for the units gained and, when `end` is true, `windEnd`
+   * right after. A drag passes `end = false` for each step and calls `endWind` when the finger lifts. Returns the units gained (0 when full).
+   */
+  addUnits(key: Entity, n: number, hand: Hand = 'right', end = true): number {
+    if (!key.active || !key.hasComponent(WindKey)) return 0;
+    const units = key.getValue(WindKey, 'units') ?? 0;
+    const room = Math.min(key.getValue(WindKey, 'maxUnits') ?? MAX_WIND_UNITS, MAX_WIND_UNITS) - units;
+    const gained = Math.min(Math.max(Math.trunc(n) || 0, 0), Math.max(room, 0));
+    if (gained === 0) return 0;
+    key.setValue(WindKey, 'units', units + gained);
+    interactionIntents.emit({ type: 'wind', key, units: units + gained, gained, hand });
+    if (end) this.endWind(key, gained, hand);
+    return gained;
+  }
+
+  /** The finger let go of the key: `gained` is the total added during that drag. */
+  endWind(key: Entity, gained: number, hand: Hand = 'right'): void {
+    if (!key.active || !key.hasComponent(WindKey) || gained <= 0) return;
+    interactionIntents.emit({ type: 'windEnd', key, units: key.getValue(WindKey, 'units') ?? 0, gained, hand });
+  }
+
   /** The hand that pinched the key, as GrabSystem reports it; the right hand when it cannot say. */
   private holderOf(entity: Entity): Hand {
     return this.world.getSystem(GrabSystem)?.getHolderHand(entity) ?? 'right';
