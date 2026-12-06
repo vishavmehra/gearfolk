@@ -2,18 +2,10 @@
 
 import { connectRealtime, disconnectRealtime } from '@devvit/web/client';
 import type { DayKey, FinishMessage, Live } from '../../shared/api';
+import { raceChannel } from '../../shared/channel';
 
 /** How often the board is polled when realtime is silent. */
 export const POLL_MS = 20_000;
-
-/**
- * The realtime channel for a day. The Devvit client refuses any name that is not letters, digits and underscores
- * (`connectRealtime` throws on a dash), so the dashes of the day key become underscores: `race_2026_12_08`.
- * The server must send on this same name.
- */
-export function raceChannel(day: DayKey): string {
-  return `race_${day.replaceAll('-', '_')}`;
-}
 
 /** The live line out of a realtime message, or null when the message is not a well-formed finish message. */
 export function liveFromMessage(msg: unknown): Live | null {
