@@ -3,12 +3,14 @@ import type {
   ApiEndpoints,
   BoardRow,
   Challenge,
+  DayKey,
   FinishResponse,
   GazetteData,
   InitResponse,
   Live,
   ScoreCard,
 } from '../../src/shared/api';
+import { challengeFor } from '../../src/shared/race';
 
 // A stub for the whole `/api` surface, so the e2e tests run against `vite preview` with no server. Every key of `ApiEndpoints`
 // has a typed answer below; a request for an unknown endpoint gets a 404 so a missing stub fails loudly.
@@ -16,9 +18,16 @@ import type {
 export interface FixtureOptions {
   /** True: a logged-in viewer with a ranked run still to do. False: logged out (practice only). */
   loggedIn: boolean;
+  /** The race day (UTC). The challenge is the real generator's for that day, so the machine, the faulty part and the tray are ones the game can build. Default `2026-12-14`: the Music Box. */
+  day?: DayKey;
 }
 
-const DAY = '2026-12-06';
+/** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
+export const SEASON_START: DayKey = '2026-12-06';
+export const DEFAULT_DAY: DayKey = '2026-12-14';
+
+/** The challenge `/api/init` serves for `day`: the same pure function the server and the client use. */
+export const challengeOf = (day: DayKey = DEFAULT_DAY): Challenge => challengeFor(day, SEASON_START);
 
 const board: BoardRow[] = [
   { rank: 1, name: 'brassfox', total: 740, ms: 41_200, guild: 'brass' },
@@ -27,22 +36,6 @@ const board: BoardRow[] = [
 ];
 
 const live: Live = { racers: 3, bestMs: 41_200, leadingGuild: 'brass' };
-
-const challenge: Challenge = {
-  day: DAY,
-  seasonDay: 1,
-  machine: 'music_box',
-  letter: { sender: 'Mrs. Pennywhistle', message: 'The music box has gone silent again. Please come quickly.' },
-  faultySocket: 'socket_spring',
-  faultyPartId: 'spring_worn_brass',
-  unlocked: ['socket_spring', 'socket_gear_a'],
-  tray: [
-    { partId: 'spring_worn_brass', quantity: 1 },
-    { partId: 'spring_tuned_brass', quantity: 1 },
-    { partId: 'gear_spur_24_m1_brass', quantity: 2 },
-  ],
-  symptom: { kind: 'short_runtime', seconds: 12 },
-};
 
 const card: ScoreCard = {
   fix: 300,
@@ -69,6 +62,8 @@ const gazette: GazetteData = {
 
 /** The answer for each endpoint, keyed exactly like `ApiEndpoints`. */
 function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]: ApiEndpoints[K]['res'] } {
+  const DAY = opts.day ?? DEFAULT_DAY;
+  const challenge = challengeOf(DAY);
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
   const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board };
   return {
@@ -85,17 +80,56 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]: ApiEndpoint
   };
 }
 
-/** Installs the stub on `page`. Call before `page.goto`. Unknown `/api` routes answer 404 with an ErrorResponse body. */
-export async function installApiFixture(page: Page, opts: FixtureOptions = { loggedIn: true }): Promise<void> {
+/** Every `/api` request a test made, in order: the endpoint key and the JSON body (undefined for a GET). */
+export interface ApiLog {
+  calls: Array<{ key: string; body: unknown }>;
+  /** The bodies sent to `key`. */
+  bodies<T>(key: keyof ApiEndpoints): T[];
+}
+
+/** Installs the stub on `page`. Call before `page.goto`. Unknown `/api` routes answer 404 with an ErrorResponse body. Returns the log of what was asked. */
+export async function installApiFixture(page: Page, opts: FixtureOptions = { loggedIn: true }): Promise<ApiLog> {
   const table = answers(opts);
+  const log: ApiLog = { calls: [], bodies: (key) => log.calls.filter((c) => c.key === key).map((c) => c.body as never) };
   await page.route('**/api/**', async (route: Route) => {
     const req = route.request();
     const url = new URL(req.url());
     const key = `${req.method()} ${url.pathname}` as keyof ApiEndpoints;
+    log.calls.push({ key, body: req.postDataJSON() ?? undefined });
     if (!(key in table)) {
       await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: `no fixture for ${key}` }) });
       return;
     }
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(table[key]) });
   });
+  return log;
+}
+
+/** What the Devvit host would have seen from the page. */
+export interface DevvitStub {
+  /** The URL the page asked the host to expand to (`requestExpandedMode`), or null. */
+  expandedTo(): Promise<string | null>;
+  /** The realtime channels the page subscribed to. */
+  channels(): Promise<string[]>;
+}
+
+/**
+ * Stands in for the Devvit host in a plain browser: the `devvit` global that `requestExpandedMode` reads, and a record of the effects the page posts to its
+ * parent (the page is its own parent here). Call before `page.goto`.
+ */
+export async function installDevvitStub(page: Page): Promise<DevvitStub> {
+  await page.addInitScript(() => {
+    const w = window as unknown as { devvit: unknown; __effects: unknown[] };
+    w.__effects = [];
+    w.devvit = { entrypoints: { game: `${location.origin}/game.html`, default: `${location.origin}/splash.html` }, token: 'e2e', webViewMode: 'inline' };
+    window.addEventListener('message', (e) => w.__effects.push(e.data));
+  });
+  const effects = (): Promise<Array<Record<string, unknown>>> => page.evaluate(() => (window as unknown as { __effects: Array<Record<string, unknown>> }).__effects);
+  return {
+    expandedTo: async () => {
+      const hit = (await effects()).find((e) => (e.immersiveMode as { entryUrl?: string } | undefined)?.entryUrl);
+      return (hit?.immersiveMode as { entryUrl: string } | undefined)?.entryUrl ?? null;
+    },
+    channels: async () => (await effects()).flatMap((e) => (e.realtime as { subscriptionIds?: string[] } | undefined)?.subscriptionIds ?? []),
+  };
 }
