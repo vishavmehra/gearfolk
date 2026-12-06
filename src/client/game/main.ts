@@ -183,7 +183,7 @@ try {
     bench.onWind(panels.setWind);
     // Then the finger: tap, drag and wind on the bench, reported on the command bus the controller counts from. The HUD's Run, X-ray and Helper medallions go
     // through the controller to the same plaques, so every route to a command ends on that one bus.
-    const view: BenchView = { sockets: () => gameplay.guideView().build()?.machine.sockets ?? new Map(), pressables: () => gameplay.ui.pressables() };
+    const view: BenchView = { sockets: () => gameplay.benchSockets(), pressables: () => gameplay.ui.pressables() };
     const touch = installTouch(world, view, { wake: () => budget.wake() });
     // The command clock runs from the race's own start: "Begin the repair" (or the first touch), and again for a practice go.
     let phase = controller.snapshot().phase;

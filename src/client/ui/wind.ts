@@ -3,7 +3,6 @@
 
 import { h } from './dom';
 
-const SVG = 'http://www.w3.org/2000/svg';
 const RADIUS = 15;
 const GAP_DEG = 12;
 
@@ -30,25 +29,16 @@ export interface WindDial {
   set(units: number, max: number, byHand: boolean): void;
 }
 
+/** The dial's face as markup: the HTML parser puts `<svg>` in the right namespace, so no namespace URL is needed (an app may not carry an outbound link). */
+const faceOf = (max: number): string =>
+  `<circle class="gf-wind-bezel" cx="22" cy="22" r="20.5"/>${Array.from({ length: max }, (_, i) => `<path class="gf-wind-pip" d="${pipPath(i, max)}"/>`).join('')}` +
+  '<text class="gf-wind-count" x="22" y="22" text-anchor="middle" dominant-baseline="central"></text>';
+
 export function createWindDial(): WindDial {
-  const svg = document.createElementNS(SVG, 'svg');
-  svg.setAttribute('viewBox', '0 0 44 44');
-  svg.setAttribute('class', 'gf-wind-dial');
-  svg.setAttribute('aria-hidden', 'true');
-  const bezel = document.createElementNS(SVG, 'circle');
-  bezel.setAttribute('cx', '22');
-  bezel.setAttribute('cy', '22');
-  bezel.setAttribute('r', '20.5');
-  bezel.setAttribute('class', 'gf-wind-bezel');
-  svg.append(bezel);
-  const count = document.createElementNS(SVG, 'text');
-  count.setAttribute('x', '22');
-  count.setAttribute('y', '22');
-  count.setAttribute('class', 'gf-wind-count');
-  count.setAttribute('text-anchor', 'middle');
-  count.setAttribute('dominant-baseline', 'central');
-  svg.append(count);
-  let pips: SVGPathElement[] = [];
+  const svg = h('div', 'gf-wind-svg');
+  svg.innerHTML = '<svg class="gf-wind-dial" viewBox="0 0 44 44" aria-hidden="true"></svg>';
+  const face = svg.querySelector('svg') as SVGSVGElement;
+  let drawn = 0;
 
   const title = h('span', 'gf-wind-title', '');
   const hint = h('span', 'gf-wind-hint', '');
@@ -61,19 +51,13 @@ export function createWindDial(): WindDial {
     set(units, max, byHand) {
       el.hidden = !byHand;
       if (!byHand) return;
-      if (pips.length !== max) {
-        for (const p of pips) p.remove();
-        pips = Array.from({ length: max }, (_, i) => {
-          const p = document.createElementNS(SVG, 'path');
-          p.setAttribute('d', pipPath(i, max));
-          p.setAttribute('class', 'gf-wind-pip');
-          svg.insertBefore(p, count);
-          return p;
-        });
+      if (drawn !== max) {
+        face.innerHTML = faceOf(max);
+        drawn = max;
       }
       const lit = Math.max(0, Math.min(max, Math.round(units)));
-      pips.forEach((p, i) => p.classList.toggle('is-lit', i < lit));
-      count.textContent = String(lit);
+      face.querySelectorAll('.gf-wind-pip').forEach((p, i) => p.classList.toggle('is-lit', i < lit));
+      (face.querySelector('.gf-wind-count') as Element).textContent = String(lit);
       const words = windWords(lit, max);
       title.textContent = words.title;
       hint.textContent = words.hint;

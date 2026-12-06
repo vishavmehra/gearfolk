@@ -144,10 +144,15 @@
 .gf-wind.is-off {
   visibility: hidden;
 }
-.gf-wind-dial {
+.gf-wind-svg {
+  display: flex;
   flex: none;
   width: 44px;
   height: 44px;
+}
+.gf-wind-dial {
+  width: 100%;
+  height: 100%;
 }
 .gf-wind-bezel {
   fill: var(--ink);
