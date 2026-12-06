@@ -6,5 +6,5 @@ export const api = new Hono();
 
 api.get('/init', (c) => {
   const today = new Date().toISOString().slice(0, 10); // the UTC day: the challenge is the same for everyone
-  return c.json<InitResponse>({ today });
+  return c.json<Pick<InitResponse, 'today'>>({ today }); // the server lane returns the full InitResponse
 });

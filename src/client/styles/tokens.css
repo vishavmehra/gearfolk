@@ -1,0 +1,181 @@
+/* Gearfolk design tokens and base classes (contract C-STYLE): the antique horology catalogue look.
+   Flat colours only: no glassmorphism, no gradients (the painted paper and brass come from ui/paint-dom.ts). */
+
+/* Public files are served from the build root, so /fonts/... is rewritten by Vite to the right relative path. */
+@font-face {
+  font-family: 'Elsie';
+  src: url('/fonts/elsie-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cabin';
+  src: url('/fonts/cabin-400.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Cabin';
+  src: url('/fonts/cabin-700.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* The palette. */
+  --brass: #c9a227;
+  --walnut: #5b3a24;
+  --cream: #f2e6cf;
+  --teal: #1f5c5c;
+  --lamp: #ffc66d;
+
+  /* Derived tones. Text on cream: --ink 14:1, --walnut 8:1, --teal 6:1, --brass-dark 4.9:1. Never brass text on cream (2.2:1). */
+  --ink: #2a1a0f;
+  --brass-lit: #f2da86;
+  --brass-dark: #7a5f12;
+  --paper-shade: #e9daba;
+  --shadow: rgb(42 26 15 / 0.35);
+  --shadow-soft: rgb(42 26 15 / 0.18);
+
+  /* Type: Elsie for titles and the story voice; Cabin for everything the player must read to act. */
+  --font-display: Elsie, Georgia, 'Times New Roman', serif;
+  --font-body: Cabin, 'Gill Sans', 'Trebuchet MS', system-ui, sans-serif;
+
+  /* Shape and touch. */
+  --tap: 44px;
+  --radius: 10px;
+  --radius-lg: 14px;
+}
+
+/* The canvas that paint-dom.ts puts behind an element's content. */
+.paint-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+/* A brass plaque: a button or a label. Its painted face (paintPlaque) replaces the flat brass when present. */
+.plaque {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 8px 18px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--brass);
+  color: var(--ink);
+  font: 700 1rem/1.15 var(--font-body);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.plaque:active:not(:disabled, [aria-disabled='true']) {
+  transform: translateY(1px);
+}
+.plaque.is-on {
+  background: var(--lamp);
+}
+.plaque:disabled,
+.plaque[aria-disabled='true'] {
+  background: var(--walnut);
+  color: var(--cream);
+  cursor: default;
+}
+
+/* A round brass medallion for icon controls: at least 44 px, thumb-sized by default. */
+.medallion {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--brass);
+  color: var(--ink);
+  font: 700 0.75rem/1 var(--font-body);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.medallion.is-active {
+  background: var(--lamp);
+  box-shadow: 0 0 0 3px var(--cream);
+}
+.medallion:disabled,
+.medallion[aria-disabled='true'] {
+  background: var(--walnut);
+  color: var(--cream);
+  cursor: default;
+}
+
+/* A slip: a small label or hint. Modifiers pick the tone. */
+.slip {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 3px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--cream);
+  color: var(--ink);
+  font: 400 0.9375rem/1.3 var(--font-body);
+}
+.slip--good {
+  color: var(--teal);
+}
+.slip--warn {
+  background: var(--lamp);
+  color: var(--ink);
+}
+.slip--bad {
+  background: var(--walnut);
+  color: var(--cream);
+}
+
+/* A sheet of paper: a letter, a card, a panel. */
+.paper {
+  position: relative;
+  isolation: isolate;
+  box-sizing: border-box;
+  padding: 20px;
+  border: 3px solid var(--brass);
+  border-radius: var(--radius-lg);
+  background: var(--cream);
+  color: var(--ink);
+  font: 400 1rem/1.4 var(--font-body);
+}
+
+:focus-visible {
+  outline: 3px solid var(--lamp);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
