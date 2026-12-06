@@ -1,0 +1,230 @@
+/* The Gazette: cream newsprint on a walnut ground, brass rules, ink type. Inline (the feed) never scrolls and answers taps only;
+   the expanded edition is a modal page and may scroll, but only under `.mode-expanded` (the only place overflow auto is allowed).
+   Contrast: ink on cream 14:1, walnut on cream 8:1, teal on cream 6:1. Never brass text on cream (2.2:1). */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--walnut);
+  color: var(--ink);
+  font: 400 1rem/1.4 var(--font-body);
+  -webkit-text-size-adjust: 100%;
+}
+.mode-expanded,
+.mode-expanded body {
+  height: auto;
+  min-height: 100%;
+  overflow-y: auto;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+#gazette {
+  max-width: 640px;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 10px 12px;
+  display: flex;
+}
+html:not(.mode-expanded) #gazette {
+  height: 100%;
+}
+
+.gz {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 16px 12px;
+  border-radius: var(--radius-lg);
+  box-shadow: inset 0 0 0 4px var(--cream), inset 0 0 0 5px var(--brass);
+}
+.gz-expanded {
+  gap: 14px;
+  padding: 18px 22px 24px;
+}
+
+/* ---- Masthead: kicker, title, dateline, then a double rule ---- */
+.gz-mast {
+  text-align: center;
+  padding-bottom: 6px;
+  border-bottom: 3px double var(--ink);
+}
+.gz-kicker {
+  margin: 0;
+  font: 700 0.6875rem/1.2 var(--font-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--teal);
+}
+.gz-title {
+  margin: 2px 0;
+  font: 400 1.5rem/1.1 var(--font-display);
+  color: var(--ink);
+}
+.gz-expanded .gz-title {
+  font-size: 2rem;
+}
+.gz-dateline {
+  margin: 0;
+  font: 400 0.8125rem/1.3 var(--font-body);
+  color: var(--walnut);
+}
+
+/* ---- Podium ---- */
+.gz-podium,
+.gz-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gz-row,
+.gz-streak {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--paper-shade);
+  font-variant-numeric: tabular-nums;
+}
+.gz-streak {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+/* Inline: the three rows sit in the middle of the space between the masthead and the button. */
+.gz-inline .gz-podium {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.gz-inline .gz-row {
+  min-height: 52px;
+}
+.gz-expanded .gz-row {
+  min-height: 44px;
+}
+.gz-rank {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--brass);
+  font: 700 0.8125rem/1 var(--font-body);
+}
+.gz-row-1 .gz-rank {
+  background: var(--lamp);
+}
+.gz-row-3 .gz-rank {
+  background: var(--paper-shade);
+}
+.gz-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+.gz-pts {
+  font-weight: 700;
+}
+.gz-pts small {
+  font-weight: 400;
+  color: var(--walnut);
+}
+.gz-time {
+  color: var(--walnut);
+}
+
+/* ---- The expanded edition's sections ---- */
+.gz-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.gz-h2 {
+  margin: 0;
+  font-variant-ligatures: none;
+  padding-bottom: 2px;
+  border-bottom: 1px solid var(--ink);
+  font: 400 1.25rem/1.2 var(--font-display);
+  color: var(--teal);
+}
+.gz-honours {
+  flex-direction: row;
+  gap: 10px;
+}
+.gz-honour {
+  flex: 1;
+  padding: 10px 12px;
+  border: 2px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--cream);
+  text-align: center;
+}
+.gz-h3 {
+  margin: 0;
+  font-variant-ligatures: none; /* Elsie's "st" ligature draws a stray loop at small sizes */
+  font: 400 1rem/1.2 var(--font-display);
+  color: var(--teal);
+}
+.gz-who {
+  margin: 4px 0 0;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.gz-fig {
+  margin: 0;
+  color: var(--walnut);
+  font-variant-numeric: tabular-nums;
+}
+.gz-text {
+  margin: 0;
+}
+.gz-town {
+  font-style: italic;
+}
+.gz-empty {
+  margin: auto 0;
+  text-align: center;
+  font: 400 1.0625rem/1.4 var(--font-display);
+  color: var(--walnut);
+}
+
+/* ---- The button on the inline summary ---- */
+.gz-open {
+  align-self: center;
+  margin-top: auto;
+  min-width: 220px;
+  min-height: 48px;
+}
+
+/* A short inline frame (the regular height). */
+@media (max-height: 400px) {
+  #gazette {
+    padding-block: 8px;
+  }
+  .gz {
+    gap: 4px;
+    padding-block: 8px;
+  }
+  .gz-title {
+    font-size: 1.25rem;
+  }
+  .gz-inline .gz-row {
+    min-height: 34px;
+  }
+}
