@@ -236,10 +236,10 @@ export class MaterialRegistry {
 }
 
 /**
- * The most metallic a textured library material is drawn. A fully metallic surface has no diffuse term, so all the light it can show is a mirror
- * image of the environment, and the gradient environment is black off the horizon: a flat polished panel the key light does not strike (the
- * plates inside the music box's lid, see lid-webs.ts) drew pure black. At 0.8 a fifth of the brass's colour stays diffuse, which the hemisphere
- * and key light still reach, and every metal keeps its shine.
+ * The most metallic a textured library material is drawn. A fully metallic surface has no diffuse term, so the only light it shows is a mirror
+ * image of the key light and the environment; a flat polished panel turned from both (the plates inside the music box's lid, see lid-webs.ts)
+ * drew pure black, even with the environment turned up. At 0.8 a fifth of the brass's colour stays diffuse, which the hemisphere and key light
+ * still reach, and every metal keeps its shine (measured: the gears, the cylinder and the key read as gold, not as dark bronze).
  */
 export const MAX_METALNESS = 0.8;
 

@@ -201,7 +201,7 @@ export function portraitBoxes(machine?: string): readonly StageBox[] {
 export const MACHINE_TOP_M: Readonly<Record<string, number>> = { music_box: 0.19, windmill: 0.08, carousel: 0.08, clock_tower: 0.11, well: 0.27, belfry: 0.34 };
 const DEFAULT_TOP_M = 0.19;
 
-/** Where a camera at `pitchDeg` above the horizon, `distance` metres from `target` and on the player's side (+z) of it, stands. */
+/** Where a camera at `pitchDeg` above the level of the table, `distance` metres from `target` and on the player's side (+z) of it, stands. */
 const above = (target: V3, pitchDeg: number, distance: number): CameraPose => {
   const r = (pitchDeg * Math.PI) / 180;
   const round = (n: number): number => Math.round(n * 1e4) / 1e4;

@@ -65,7 +65,7 @@ describe('ReplayDriver', () => {
   });
 
   it('stop leaves it not playing; an empty list is done at once', () => {
-    let clock = 0;
+    const clock = 0;
     const driver = new ReplayDriver({ apply: () => true, onState: () => undefined, now: () => clock });
     driver.start([seat(5_000)]);
     driver.stop();
@@ -108,7 +108,7 @@ interface Rig {
 }
 
 function rig(over: { town?: boolean; townAnswer?: () => Promise<unknown>; hour?: number; loggedOut?: boolean; openFails?: boolean } = {}): Rig {
-  let clock = 0;
+  const clock = 0;
   const bus = new Set<(c: Command) => void>();
   const verdicts = new Set<(v: RaceVerdict) => void>();
   const seats = new Map<string, string>([[socket, bad]]);
