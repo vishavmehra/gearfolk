@@ -138,4 +138,5 @@ Fonts: Elsie and Cabin  (SIL Open Font License 1.1)
 ================================================================================
 
 The fonts in src/client/public/fonts are used under the SIL Open Font License, Version 1.1.
-Their full licence texts are shipped next to them (OFL-Elsie.txt and OFL-Cabin.txt).
+Their full licence texts are shipped next to them: src/client/public/fonts/OFL-Elsie.txt and
+src/client/public/fonts/OFL-Cabin.txt.
