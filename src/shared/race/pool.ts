@@ -3,6 +3,7 @@
 // socket of the machine, as the Clock Tower's gears do). `decoys` are the tray decoys its author picked, used first on that fault.
 // To feed the generator more repairs, add them to the array `faultPool` returns (lane L9's `L9_FAULTS` is this shape: import it and spread it in).
 
+import { L9_FAULTS } from '../content/blueprints';
 import { REPAIR_IDS, REPAIRS } from '../game/content';
 
 export interface PoolRepair {
@@ -18,4 +19,4 @@ export interface PoolRepair {
 }
 
 /** Every authored repair the generator knows. Today: the game's own `REPAIRS`. */
-export const faultPool = (): readonly PoolRepair[] => [...REPAIR_IDS.map((id) => REPAIRS[id])];
+export const faultPool = (): readonly PoolRepair[] => [...REPAIR_IDS.map((id) => REPAIRS[id]), ...L9_FAULTS];

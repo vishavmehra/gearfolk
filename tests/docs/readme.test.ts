@@ -13,7 +13,7 @@ describe('README', () => {
   });
 
   it('contains no URL outside Developer notes', () => {
-    const outside = readme.slice(0, readme.indexOf('\n## Developer notes\n'));
+    const outside = readme.split(/^## Developer notes\s*$/m)[0]; // CRLF-safe (autocrlf checkouts)
     expect(outside).not.toMatch(/https?:\/\/|www\./i);
   });
 });
