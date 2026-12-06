@@ -6,6 +6,7 @@
  */
 export const INTRICATE_ASSEMBLY = true;
 
+export * from './faults';
 export * from './gift';
 export * from './registry';
 export * from './repair';
