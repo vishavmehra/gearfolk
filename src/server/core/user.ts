@@ -107,8 +107,3 @@ export function recordRankedDay(prev: UserRec, day: DayKey, total: number): User
     longest: Math.max(prev.longest, streak),
   };
 }
-
-/** The flair text for a player: their streak when they have one, otherwise a plain mark. Plain ASCII, under 64 characters. */
-export function flairText(streak: number): string {
-  return streak >= 1 ? `Gearfolk ${streak}-day streak` : 'Gearfolk apprentice';
-}

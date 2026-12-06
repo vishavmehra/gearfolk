@@ -4,7 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mountRaceUi, type RaceUiHandle } from '../../src/client/ui/race-ui';
 import { COACH_KEY } from '../../src/client/ui/coach';
 import { store } from '../../src/client/ui/storage';
-import { CARD, fakeController, makeInit, PRACTICE_CARD, type FakeController } from './fixtures';
+import { flairText } from '../../src/shared/flair';
+import { BOARD, CARD, fakeController, makeInit, PRACTICE_CARD, type FakeController } from './fixtures';
 
 const reply = (body: unknown, status = 200): Response =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -241,8 +242,27 @@ describe('board tab and flair', () => {
     expect(rows.at(-1)?.textContent).toContain('u/vishav');
     expect(rows.at(-2)?.classList.contains('gf-gap')).toBe(true);
   });
+  it("shows the viewer's own row from the server below the rows on screen, with no card of their own", async () => {
+    const mine = { rank: 19, name: 'vishav', total: 610, ms: 120_000 };
+    fetchMock.mockImplementation(async () => reply({ day: '2026-12-07', board: BOARD, live: { racers: 40, bestMs: 30_000 }, me: mine }));
+    mount(fakeController());
+    [...root.querySelectorAll<HTMLButtonElement>('.gf-top-right button')].find((b) => b.textContent === 'Board')?.click();
+    expect(q('.gf-board').children).toHaveLength(6); // before the answer: the top rows only
+    await flush();
+    const rows = [...q('.gf-board').children];
+    expect(rows).toHaveLength(8);
+    expect(rows.at(-2)?.classList.contains('gf-gap')).toBe(true);
+    expect(rows.at(-1)?.classList.contains('is-you')).toBe(true);
+    expect(rows.at(-1)?.textContent).toContain('19');
+    expect(rows.at(-1)?.textContent).toContain('2:00');
+  });
+  it('previews the flair in the words the server writes', () => {
+    mount(fakeController({ phase: 'finished', card: CARD })); // a streak of 3 and a first ranked run today: 4
+    expect(q('.gf-flair-preview').textContent).toBe(`Would show: ${flairText(4)}`);
+    expect(q('.gf-flair-preview').textContent).toBe('Would show: Gearfolk 4-day streak');
+  });
   it('turns the flair on through the API and shows the server preview', async () => {
-    fetchMock.mockImplementation(async () => reply({ on: true, preview: 'Gearfolk · best 742 · 4-day streak' }));
+    fetchMock.mockImplementation(async () => reply({ on: true, preview: 'Gearfolk 4-day streak' }));
     mount(fakeController({ phase: 'finished', card: CARD }));
     const sw = q<HTMLButtonElement>('.gf-switch');
     expect(sw.getAttribute('aria-checked')).toBe('false');
@@ -250,7 +270,7 @@ describe('board tab and flair', () => {
     await flush();
     expect(JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body))).toEqual({ on: true });
     expect(sw.getAttribute('aria-checked')).toBe('true');
-    expect(q('.gf-flair-preview').textContent).toBe('Showing: Gearfolk · best 742 · 4-day streak');
+    expect(q('.gf-flair-preview').textContent).toBe('Showing: Gearfolk 4-day streak');
   });
   it('keeps the flair as it was when the API fails', async () => {
     fetchMock.mockImplementation(async () => reply({ error: 'No permission.' }, 403));

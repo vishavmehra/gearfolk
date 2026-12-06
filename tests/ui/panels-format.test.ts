@@ -5,7 +5,6 @@ import {
   clockRunning,
   controlStates,
   displayMs,
-  flairPreview,
   formatTime,
   liveLine,
   phaseHint,
@@ -95,17 +94,6 @@ describe('copy', () => {
     expect(liveLine({ racers: 0, bestMs: null })).toMatch(/first/);
     expect(liveLine({ racers: 1, bestMs: 31_000 })).toBe('1 racer, fastest 0:31');
     expect(liveLine({ racers: 37, bestMs: 31_400 })).toBe('37 racers, fastest 0:31');
-  });
-});
-
-describe('flairPreview', () => {
-  it('builds the flair line from best and streak', () => {
-    expect(flairPreview({ best: 742, streak: 3 })).toBe('Gearfolk · best 742 · 3-day streak');
-    expect(flairPreview({ best: 742, streak: 1 })).toBe('Gearfolk · best 742');
-    expect(flairPreview({ best: 0, streak: 0 })).toBe('Gearfolk · new racer');
-  });
-  it('stays inside the 64-character flair limit', () => {
-    expect(flairPreview({ best: 800, streak: 14 }).length).toBeLessThanOrEqual(64);
   });
 });
 

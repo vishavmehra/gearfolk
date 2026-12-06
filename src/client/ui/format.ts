@@ -164,13 +164,3 @@ export function controlStates(s: RaceState, sending: boolean): ControlStates {
       return { run: true, xray: true, helper: true, finish: s.canFinish && !sending };
   }
 }
-
-// ---- Flair -------------------------------------------------------------------------------------------------------------------
-
-/** The text a score flair would show, built from the player's standing (the server's `FlairResponse.preview` replaces it once known). */
-export function flairPreview(standing: { best: number; streak: number }): string {
-  const best = whole(standing.best);
-  const parts = ['Gearfolk', best > 0 ? `best ${best}` : 'new racer'];
-  if (standing.streak >= 2) parts.push(`${Math.floor(standing.streak)}-day streak`);
-  return parts.join(' · ');
-}

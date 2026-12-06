@@ -2,10 +2,11 @@
 // opt-in underneath both. A bottom sheet on a phone, a centred card on a desktop. The server decides what counts: this only shows it.
 
 import type { BoardRow, InitResponse, Live, ScoreCard } from '../../shared/api';
+import { flairText as flairLine } from '../../shared/flair';
 import type { RaceController, RaceState } from '../game/race';
 import { api, ApiError } from './api';
 import { button, h, PAPER_INSET, setEnabled, type Skins } from './dom';
-import { boardView, flairPreview, formatTime, liveLine, MACHINE_TITLES, pointsRows, standingLine } from './format';
+import { boardView, formatTime, liveLine, MACHINE_TITLES, pointsRows, standingLine } from './format';
 import { shareView } from './share';
 import { store } from './storage';
 
@@ -32,6 +33,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
   let tab: Tab = 'board';
   let board = init.board;
   let live = init.live;
+  let meRow: BoardRow | undefined; // the viewer's own row as the server last answered it: it shows when they are below the rows on screen
   let card: ScoreCard | undefined;
   let shared = me !== null && store.get(sharedKey) === '1';
   let sending = false;
@@ -116,7 +118,9 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
 
   // ---- drawing
   function myRow(): BoardRow | undefined {
-    if (!me || !card?.ranked || card.rank === undefined) return undefined;
+    if (!me) return undefined;
+    if (meRow) return meRow;
+    if (!card?.ranked || card.rank === undefined) return undefined;
     return { rank: card.rank, name: me.name, total: card.total, ms: card.ms };
   }
 
@@ -189,12 +193,8 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
   function drawFlair(): void {
     flairBtn.setAttribute('aria-checked', String(flairOn));
     flairBtn.disabled = flairBusy;
-    const text =
-      flairText ||
-      flairPreview({
-        best: Math.max(me?.best ?? 0, card?.ranked ? card.total : 0),
-        streak: (me?.streak ?? 0) + (card?.ranked && !me?.rankedDone ? 1 : 0),
-      });
+    // The same words the server writes (`flairText`): a streak the finish has just lengthened counts at once.
+    const text = flairText || flairLine((me?.streak ?? 0) + (card?.ranked && !me?.rankedDone ? 1 : 0));
     flairPreviewEl.textContent = `${flairOn ? 'Showing' : 'Would show'}: ${text}`;
     flairNoteEl.textContent = flairNote || 'Replaces your own flair in this subreddit. Turn off any time.';
     flairNoteEl.classList.toggle('gf-note--error', flairNote !== '');
@@ -273,6 +273,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
       if (!Array.isArray(res.board)) throw new Error('bad board');
       board = res.board;
       live = res.live;
+      meRow = res.me;
       boardNote = '';
     } catch {
       boardNote = 'Could not refresh the board. Showing the last one.';
