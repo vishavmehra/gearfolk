@@ -14,19 +14,39 @@
     "dir": "dist/server",
     "entry": "index.cjs"
   },
+  "permissions": {
+    "redis": true,
+    "realtime": true,
+    "reddit": { "enable": true, "asUser": ["SUBMIT_COMMENT"] }
+  },
+  "scheduler": {
+    "tasks": {
+      "rollover": { "endpoint": "/internal/cron/rollover", "cron": "0 0 * * *" }
+    }
+  },
   "menu": {
     "items": [
       {
-        "label": "Gearfolk: create a post",
-        "description": "Create a Gearfolk post",
+        "label": "Gearfolk: post today's race now",
+        "description": "Create today's race post if it does not exist yet",
         "location": "subreddit",
         "forUserType": "moderator",
-        "endpoint": "/internal/menu/post-create"
+        "endpoint": "/internal/menu/post-race"
+      },
+      {
+        "label": "Gearfolk: close a day now (test)",
+        "description": "Post today's Gazette now, for testing",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/close-day"
       }
     ]
   },
   "triggers": {
-    "onAppInstall": "/internal/triggers/on-app-install"
+    "onAppInstall": "/internal/triggers/install",
+    "onAppUpgrade": "/internal/triggers/upgrade",
+    "onCommentDelete": "/internal/triggers/comment-delete",
+    "onPostDelete": "/internal/triggers/post-delete"
   },
   "scripts": {
     "build": "vite build",

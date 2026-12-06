@@ -1,0 +1,48 @@
+// The shared tests tsconfig resolves packages with the `browser` condition, under which `@devvit/web/server` is an empty panic stub.
+// This declares the part of it the server uses, so the server code can be type-checked there too. The real types are checked by
+// `tsc --build` (tools/tsconfig.server.json), which does not include the tests.
+declare module '@devvit/web/server' {
+  import type { JsonObject, JsonValue } from '@devvit/web/shared';
+
+  type Member = { member: string; score: number };
+
+  export const redis: {
+    get(key: string): Promise<string | undefined>;
+    set(key: string, value: string): Promise<string>;
+    del(...keys: string[]): Promise<void>;
+    incrBy(key: string, value: number): Promise<number>;
+    expire(key: string, seconds: number): Promise<void>;
+    hGet(key: string, field: string): Promise<string | undefined>;
+    hGetAll(key: string): Promise<Record<string, string>>;
+    hMGet(key: string, fields: string[]): Promise<(string | null)[]>;
+    hSet(key: string, fieldValues: Record<string, string>): Promise<number>;
+    hSetNX(key: string, field: string, value: string): Promise<number>;
+    hDel(key: string, fields: string[]): Promise<number>;
+    hIncrBy(key: string, field: string, value: number): Promise<number>;
+    zAdd(key: string, ...members: Member[]): Promise<number>;
+    zCard(key: string): Promise<number>;
+    zRank(key: string, member: string): Promise<number | undefined>;
+    zRange(key: string, start: number | string, stop: number | string, options?: { by: 'score' | 'lex' | 'rank'; reverse?: boolean }): Promise<Member[]>;
+  };
+
+  export const reddit: {
+    submitCustomPost(opts: { title: string; entry?: string; postData?: JsonObject; textFallback?: { text: string } }): Promise<{ id: `t3_${string}` }>;
+    submitComment(opts: { id: `t1_${string}` | `t3_${string}`; text: string; runAs?: 'USER' | 'APP' }): Promise<{ id: `t1_${string}`; distinguish(makeSticky?: boolean): Promise<void> }>;
+    setUserFlair(opts: { subredditName: string; username: string; text?: string }): Promise<void>;
+    removeUserFlair(subredditName: string, username: string): Promise<void>;
+    getCurrentUsername(): Promise<string | undefined>;
+  };
+
+  export const realtime: { send(channel: string, msg: JsonValue): Promise<void> };
+
+  export const context: {
+    userId: `t2_${string}` | undefined;
+    username: string | undefined;
+    postId: `t3_${string}` | undefined;
+    postData: JsonObject | undefined;
+    subredditName: string;
+  };
+
+  export function createServer(...args: unknown[]): unknown;
+  export function getServerPort(): number;
+}

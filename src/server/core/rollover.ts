@@ -1,0 +1,107 @@
+import { reddit, redis } from '@devvit/web/server';
+import type { DayKey, PostData } from '../../shared/api';
+import { buildGazette, gazetteMarkdown, saveGazette } from './gazette';
+import { k } from './keys';
+import { challengeOf, ensureSeasonStart, rememberPost } from './post';
+import { touch } from './store';
+import { addDays, today } from './time';
+
+export interface Ensured {
+  postId: string;
+  /** False when the post already existed and nothing was created. */
+  created: boolean;
+}
+
+/** Posts the app's own sticky prompt comment under a race post and remembers its id. A failure leaves the post without a score thread. */
+async function ensureSticky(postId: string, day: DayKey): Promise<void> {
+  if (await redis.hGet(k.post(postId), 'sticky')) return;
+  try {
+    const comment = await reddit.submitComment({
+      id: postId as `t3_${string}`,
+      text: `Score cards for ${day} go here. Finish the repair, then use the share button in the game to reply to this comment.`,
+      runAs: 'APP',
+    });
+    await comment.distinguish(true);
+    await redis.hSet(k.post(postId), { sticky: comment.id });
+  } catch (e) {
+    console.error('sticky comment failed', e);
+  }
+}
+
+/** Today's (or any day's) race post, created once: `daypost:{day}` is the guard. Also gives the post its sticky prompt comment. */
+export async function ensureRacePost(day: DayKey): Promise<Ensured> {
+  await ensureSeasonStart();
+  const have = await redis.get(k.dayPost(day));
+  if (have) {
+    await ensureSticky(have, day);
+    return { postId: have, created: false };
+  }
+  const c = await challengeOf(day);
+  const postData: PostData = { kind: 'race', day };
+  const post = await reddit.submitCustomPost({
+    title: `Gearfolk, day ${c.seasonDay}: ${c.letter.sender} needs a hand`,
+    entry: 'default',
+    postData,
+    textFallback: { text: `Gearfolk daily repair for ${day}.\n\n${c.letter.sender} writes: ${c.letter.message}\n\nOpen this post in the Reddit app or on the new site to play.` },
+  });
+  await redis.set(k.dayPost(day), post.id);
+  await touch(k.dayPost(day));
+  await rememberPost(post.id, 'race', day);
+  await ensureSticky(post.id, day);
+  return { postId: post.id, created: true };
+}
+
+/** The Gazette of a day, posted once: `gazpost:{day}` is the guard. */
+export async function ensureGazettePost(day: DayKey): Promise<Ensured> {
+  const have = await redis.get(k.gazPost(day));
+  if (have) return { postId: have, created: false };
+  const data = await buildGazette(day);
+  await saveGazette(data);
+  const postData: PostData = { kind: 'gazette', day };
+  const post = await reddit.submitCustomPost({
+    title: `Gearfolk Gazette: ${day}`,
+    entry: 'gazette',
+    postData,
+    textFallback: { text: gazetteMarkdown(data) },
+  });
+  await redis.set(k.gazPost(day), post.id);
+  await touch(k.gazPost(day));
+  await rememberPost(post.id, 'gazette', day);
+  return { postId: post.id, created: true };
+}
+
+export interface RolloverResult {
+  /** True when this call did the work; false when the day had already rolled over. */
+  ran: boolean;
+  gazette?: Ensured;
+  race?: Ensured;
+}
+
+/**
+ * The daily job for `newDay`: closes the day before (its Gazette) and opens `newDay` (its race post). The flag makes a repeated delivery a no-op;
+ * both posts also have their own once-only guards, so a half-finished run can be repeated by hand.
+ * ponytail: the flag is an atomic counter, but the post guards are check-then-create, so a mod menu click at the same instant as the job could double-post.
+ */
+export async function rollover(newDay: DayKey = today()): Promise<RolloverResult> {
+  if ((await redis.incrBy(k.rollover(newDay), 1)) !== 1) return { ran: false };
+  await touch(k.rollover(newDay));
+  try {
+    const prev = addDays(newDay, -1);
+    const raced = !!(await redis.get(k.dayPost(prev)));
+    const gazette = raced ? await ensureGazettePost(prev) : undefined; // no Gazette for a day the app had no race on
+    const race = await ensureRacePost(newDay);
+    return { ran: true, gazette, race };
+  } catch (e) {
+    await redis.del(k.rollover(newDay)); // let the next try start over
+    throw e;
+  }
+}
+
+/** Mod menu "close a day now": posts today's Gazette from the results so far (for testing and the demo). */
+export const closeDayNow = (): Promise<Ensured> => ensureGazettePost(today());
+
+/** Install: the season starts today and the first race post goes up. Upgrade runs the same steps: both are safe to repeat. */
+export async function setUp(): Promise<Ensured> {
+  await ensureSeasonStart();
+  return ensureRacePost(today());
+}
