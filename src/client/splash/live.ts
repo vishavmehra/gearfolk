@@ -3,6 +3,7 @@
 import { connectRealtime, disconnectRealtime } from '@devvit/web/client';
 import type { DayKey, FinishMessage, Live } from '../../shared/api';
 import { raceChannel } from '../../shared/channel';
+import { isGuild } from '../../shared/lists';
 
 /** How often the board is polled when realtime is silent. */
 export const POLL_MS = 20_000;
@@ -20,7 +21,7 @@ export function asLive(value: unknown): Live | null {
   const v = value as Partial<Live>;
   if (typeof v.racers !== 'number' || !Number.isFinite(v.racers) || v.racers < 0) return null;
   if (v.bestMs !== null && (typeof v.bestMs !== 'number' || !Number.isFinite(v.bestMs))) return null;
-  return { racers: Math.floor(v.racers), bestMs: v.bestMs, ...(v.leadingGuild ? { leadingGuild: v.leadingGuild } : {}) };
+  return { racers: Math.floor(v.racers), bestMs: v.bestMs, ...(isGuild(v.leadingGuild) ? { leadingGuild: v.leadingGuild } : {}) };
 }
 
 export interface WatchOptions {

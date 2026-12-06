@@ -3,10 +3,10 @@
 
 import '../styles/tokens.css';
 import './splash.css';
-import type { BoardResponse, InitResponse } from '../../shared/api';
+import type { BoardResponse, GuildStanding, GuildStateResponse, InitResponse, Live } from '../../shared/api';
 import { MACHINE_NAMES } from '../world/ui/copy';
 import { paintMedallion, paintPaper, paintPlaque } from '../ui/paint-dom';
-import { dayLabel, liveLine, startNote, symptomLine } from './format';
+import { dayLabel, dayStamp, guildChips, guildSummary, liveLine, startNote, symptomLine } from './format';
 import { asLive, watchLive } from './live';
 import { handleStart } from './start';
 import { mountLoop } from './video';
@@ -69,6 +69,43 @@ const setText = (id: string, text: string): void => {
   byId(id).textContent = text;
 };
 
+/** Today's special-day stamp on the machine's window (Saboteur Saturday, Grand Build); nothing on an ordinary day. */
+function drawStamp(init: InitResponse): void {
+  const stamp = dayStamp(init);
+  byId('stamp').hidden = stamp === null;
+  if (stamp === null) return;
+  setText('stamp-label', stamp.label);
+  setText('stamp-credit', stamp.credit ?? '');
+  byId('stamp-credit').hidden = stamp.credit === undefined;
+}
+
+/** The guild strip under the live line: one chip per guild, the leader lit. Hidden until a guild has a standing or a known lead. */
+function drawGuilds(standings: readonly GuildStanding[] | undefined, leading: Live['leadingGuild']): void {
+  const chips = guildChips(standings, leading);
+  const list = byId('guilds');
+  list.hidden = chips.length === 0;
+  list.setAttribute('aria-label', guildSummary(chips));
+  list.replaceChildren(
+    ...chips.map((chip) => {
+      const li = document.createElement('li');
+      li.className = chip.lead ? 'guild is-lead' : 'guild';
+      const pip = document.createElement('i');
+      pip.className = `pip pip-${chip.guild}`;
+      const name = document.createElement('b');
+      name.textContent = chip.label;
+      li.append(pip, name);
+      // Only the leader shows its score: four scores do not fit a phone's width, and the gap to the leader is the story. All of them are read aloud.
+      if (chip.lead) {
+        if (chip.score !== null) li.append(` ${chip.score}`);
+        const em = document.createElement('em');
+        em.textContent = 'leads';
+        li.append(em);
+      }
+      return li;
+    })
+  );
+}
+
 function render(init: InitResponse): void {
   const { challenge, today, postDay } = init;
   const isToday = postDay === today;
@@ -77,6 +114,10 @@ function render(init: InitResponse): void {
   setText('letter-text', challenge.letter.message);
   setText('letter-from', `— ${challenge.letter.sender}`);
   setText('live-text', liveLine(init.live, isToday));
+  drawStamp(init);
+  let standings = init.guilds;
+  let lead = init.live.leadingGuild;
+  drawGuilds(standings, lead);
   start.setAttribute('aria-label', isToday ? "Start today's repair" : 'Practice this repair');
 
   const note = startNote(init);
@@ -96,7 +137,20 @@ function render(init: InitResponse): void {
     day: postDay,
     realtime: isToday,
     poll: async () => asLive((await getJson<BoardResponse>(`/api/board?day=${encodeURIComponent(postDay)}`)).live),
-    onLive: (live) => setText('live-text', liveLine(live, isToday)),
+    onLive: (live) => {
+      setText('live-text', liveLine(live, isToday));
+      if (live.leadingGuild === lead) return;
+      // The leader moved: mark it now, then fetch the standings so the scores match the new order (a failed fetch keeps the marker only).
+      lead = live.leadingGuild;
+      drawGuilds(standings, lead);
+      void getJson<GuildStateResponse>(`/api/guild?day=${encodeURIComponent(postDay)}`).then(
+        (res) => {
+          standings = res.standings;
+          drawGuilds(standings, lead);
+        },
+        () => undefined
+      );
+    },
   });
 }
 

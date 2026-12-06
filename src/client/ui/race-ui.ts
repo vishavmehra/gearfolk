@@ -3,6 +3,7 @@
 
 import '../styles/tokens.css';
 import '../styles/race-ui.css';
+import '../styles/panes.css';
 
 import type { BoardRow, InitResponse, Live } from '../../shared/api';
 import type { RaceController, RaceState } from '../game/race';
@@ -11,6 +12,8 @@ import { h, Skins } from './dom';
 import { displayMs } from './format';
 import { createHud, type ControlId } from './hud';
 import { createLetter } from './letter';
+import { createModebar } from './modebar';
+import type { Session, Tab } from './pane';
 import { createSheet } from './sheet';
 
 export interface RaceUiHandle {
@@ -18,6 +21,8 @@ export interface RaceUiHandle {
   pushBoard(rows: BoardRow[], live: Live): void;
   /** Opens the Board tab. */
   openBoard(): void;
+  /** Opens the results sheet on a tab (Score only once a run has finished). */
+  open(tab: Tab): void;
   /** The winding key has been turned `units` of `max` times (`byHand` false: the machine has no key to turn). */
   setWind(units: number, max: number, byHand: boolean): void;
   /** Removes the panels and stops every timer. */
@@ -75,11 +80,13 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     apply();
   }
 
-  const hud = createHud(skins, init.user !== null, {
+  const session: Session = { decorOpen: false };
+  const hud = createHud(skins, init.user !== null, typeof ctrl.armDecor === 'function', {
     press,
     letter: () => letter.open(false),
     board: () => sheet.open('board'),
     results: () => sheet.open('score'),
+    flourish: () => modebar.openDecor(),
     finishBlocked: () => flashHint('It has to run true first. Press Run to test it.'),
   });
   const letter = createLetter(
@@ -92,12 +99,22 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     () => {
       letterSeen = true;
       apply();
-    }
+    },
+    init.isSaboteurDay ? init.saboteurCredit : undefined
   );
-  const sheet = createSheet(skins, ctrl, init, () => apply());
+  const sheet = createSheet(skins, ctrl, init, session, () => apply());
+  const home = (): Tab => (state.card ? 'score' : 'board');
+  const modebar = createModebar({
+    ctrl,
+    skins,
+    session,
+    open: (tab) => sheet.open(tab),
+    home,
+    onToggle: (active) => rootEl.classList.toggle('is-moding', active),
+  });
   const coach = createCoach(skins, hud.controls, () => rootEl.classList.toggle('is-coaching', !coach.el.hidden));
 
-  const rootEl = h('div', 'gf-root', hud.el, coach.el, letter.el, sheet.el);
+  const rootEl = h('div', 'gf-root', hud.el, coach.el, modebar.el, letter.el, sheet.el);
   root.append(rootEl);
 
   /** The state the HUD draws: once the letter is dismissed, a stalled `letter` phase counts as the first working phase. */
@@ -106,6 +123,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     hud.render(shown, { sending, hintOverride });
     hud.setClock(displayMs(state, receivedAt, performance.now()));
     sheet.setState(state);
+    modebar.setState(state);
     const playing = shown.phase === 'diagnose' || shown.phase === 'fixing' || shown.phase === 'runsTrue';
     if (letterSeen && playing && !letter.isOpen() && !sheet.isOpen()) coach.start();
     coach.observe(state);
@@ -132,12 +150,14 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
   return {
     pushBoard: (rows, live) => sheet.pushBoard(rows, live),
     openBoard: () => sheet.open('board'),
+    open: (tab) => sheet.open(tab),
     setWind: (units, max, byHand) => hud.setWind(units, max, byHand),
     dispose() {
       off();
       window.clearInterval(tick);
       window.clearTimeout(hintTimer);
       sheet.dispose();
+      modebar.dispose();
       coach.dispose();
       skins.dispose();
       rootEl.remove();

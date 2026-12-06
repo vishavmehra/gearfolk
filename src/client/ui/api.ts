@@ -1,6 +1,6 @@
 // A tiny typed fetch over the endpoint table (C-API): `api('POST /api/share')` knows its request and response types.
 
-import type { ApiEndpoints, BuildRejection, ErrorResponse } from '../../shared/api';
+import type { ApiEndpoints, BuildRejection, ErrorResponse, SaboteurRejection } from '../../shared/api';
 
 type Key = keyof ApiEndpoints;
 type Req<K extends Key> = ApiEndpoints[K]['req'];
@@ -11,7 +11,8 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     message: string,
-    readonly reason?: BuildRejection
+    readonly reason?: BuildRejection,
+    readonly saboteurReason?: SaboteurRejection
   ) {
     super(message);
     this.name = 'ApiError';
@@ -40,7 +41,7 @@ export async function api<K extends Key>(key: K, ...args: Req<K> extends void ? 
   }
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as Partial<ErrorResponse> | null;
-    throw new ApiError(res.status, body?.error ?? `The workshop answered ${res.status}.`, body?.reason);
+    throw new ApiError(res.status, body?.error ?? `The workshop answered ${res.status}.`, body?.reason, body?.saboteurReason);
   }
   return (await res.json()) as Res<K>;
 }

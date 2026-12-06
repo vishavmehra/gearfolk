@@ -21,6 +21,8 @@ export interface HudActions {
   letter(): void;
   board(): void;
   results(): void;
+  /** Opens the flourish tray (only offered when the controller can arm decor). */
+  flourish(): void;
   /** True when a tap on Finish should explain why it is off. */
   finishBlocked(): void;
 }
@@ -37,7 +39,7 @@ export interface Hud {
   setWind(units: number, max: number, byHand: boolean): void;
 }
 
-export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud {
+export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, act: HudActions): Hud {
   // ---- top bar
   const clock = h('span', 'gf-clock-time', '0:00');
   const clockBox = h('div', 'gf-clock', clock);
@@ -55,6 +57,10 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
   const hintText = h('span', '', '');
   const hint = h('p', 'gf-hint slip', hintText);
   hint.setAttribute('role', 'status');
+  const flourishBtn = button('gf-small', 'Add a flourish', act.flourish);
+  skins.plaque(flourishBtn);
+  const extras = h('div', 'gf-extras', flourishBtn);
+  extras.hidden = true;
   const bannerText = h('p', '', 'Signed out: this run is for practice. Log in to Reddit to rank your time.');
   const banner = h('div', 'gf-banner slip slip--warn', bannerText, button('gf-link', 'Hide', () => (banner.hidden = true)));
   banner.hidden = loggedIn;
@@ -82,7 +88,7 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
     dial.el.classList.toggle('is-off', phase === 'finished' || phase === 'loading' || phase === 'letter' || (phase === 'diagnose' && wound === 0));
   };
 
-  const el = h('div', 'gf-hud', top, banner, hint, dial.el, dock);
+  const el = h('div', 'gf-hud', top, banner, hint, extras, dial.el, dock);
 
   return {
     el,
@@ -110,6 +116,10 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
       letterBtn.hidden = finished;
       resultsBtn.hidden = !finished;
       dock.hidden = finished;
+      // Flourishes are sent with the finish, so they are offered once the machine runs true and until the time is sent.
+      extras.hidden = !(canDecor && s.phase === 'runsTrue');
+      const set = Object.keys(s.decor ?? {}).length;
+      flourishBtn.textContent = set > 0 ? `Flourishes (${set})` : 'Add a flourish';
       phase = s.phase;
       syncDial();
       const on = controlStates(s, o.sending);

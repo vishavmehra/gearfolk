@@ -1,16 +1,24 @@
-// The results sheet: a Score tab (points, standing, Share, Practice again) and a Board tab (today's honour roll), with the flair
-// opt-in underneath both. A bottom sheet on a phone, a centred card on a desktop. The server decides what counts: this only shows it.
+// The results sheet: Score (points, standing, what to do next, Share, Practice again), Board (today's honour roll), Guilds and Season tabs, with the flair
+// opt-in underneath, and two pages behind tiles (the ribbons gallery, Saboteur Saturday). A bottom sheet on a phone, a centred card on a desktop.
+// The server decides what counts: this only shows it.
 
 import type { BoardRow, InitResponse, Live, ScoreCard } from '../../shared/api';
 import { flairText as flairLine } from '../../shared/flair';
+import { GUILD_LABELS } from '../../shared/lists';
 import type { RaceController, RaceState } from '../game/race';
 import { api, ApiError } from './api';
 import { button, h, PAPER_INSET, setEnabled, type Skins } from './dom';
-import { boardView, formatTime, liveLine, MACHINE_TITLES, pointsRows, standingLine } from './format';
+import { boardView, fixClassLine, formatTime, liveLine, MACHINE_TITLES, originalityNote, pointsRows, standingLine, styleHint } from './format';
+import { createGuildKit } from './guild';
+import { createTip, type Pane, type PaneCtx, type Session, type Tab } from './pane';
+import { createRibbonsPane } from './ribbons';
+import { createSaboteurPane } from './saboteur';
 import { shareView } from './share';
+import { createStatsPane } from './stats';
 import { store } from './storage';
+import { createTiles } from './tiles';
 
-export type Tab = 'score' | 'board';
+export type { Tab };
 
 export interface Sheet {
   el: HTMLElement;
@@ -27,7 +35,19 @@ export interface Sheet {
 const POLL_MS = 20_000;
 const GUILD_NAMES = { brass: 'Brass guild', walnut: 'Walnut guild', teal: 'Teal guild', lamplight: 'Lamplight guild' } as const;
 
-export function createSheet(skins: Skins, ctrl: RaceController, init: InitResponse, onClosed: () => void): Sheet {
+/** The tabs on the strip, in order. Score joins them once a run has finished. */
+const STRIP: readonly Exclude<Tab, 'ribbons' | 'saboteur'>[] = ['score', 'board', 'guild', 'stats'];
+const TAB_WORDS: Readonly<Record<Tab, string>> = { score: 'Score', board: 'Board', guild: 'Guilds', stats: 'Season', ribbons: 'Ribbons', saboteur: 'Saboteur' };
+const TITLES: Readonly<Record<Tab, string>> = {
+  score: 'Repaired',
+  board: 'The honour roll',
+  guild: 'The guilds',
+  stats: 'Your season',
+  ribbons: 'Ribbons',
+  saboteur: 'Saboteur Saturday',
+};
+
+export function createSheet(skins: Skins, ctrl: RaceController, init: InitResponse, session: Session, onClosed: () => void): Sheet {
   const me = init.user;
   const sharedKey = `gearfolk:shared:${init.postDay}:${me?.name ?? ''}`;
   let tab: Tab = 'board';
@@ -46,6 +66,24 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
   let poll: number | undefined;
   let opener: Element | null = null;
 
+  // ---- what the panes are given
+  const pctx: PaneCtx = {
+    init,
+    ctrl,
+    skins,
+    session,
+    card: () => card,
+    hideSheet: () => sheet.close(),
+    open: (next) => sheet.open(next),
+  };
+  const guilds = createGuildKit(pctx, (next) => sheet.open(next));
+  const panes: Partial<Record<Tab, Pane>> = {
+    guild: guilds.pane,
+    stats: createStatsPane(pctx),
+    ribbons: createRibbonsPane(pctx),
+    saboteur: createSaboteurPane(pctx),
+  };
+
   // ---- frame: title, close, tabs
   const eyebrow = h('p', 'gf-eyebrow', '');
   const title = h('h2', 'gf-title', '');
@@ -56,17 +94,25 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
   const repaintSeal = skins.seal(seal, () => ({ label: 'Rank', figure: card?.rank ?? 0 }));
   const closeBtn = button('gf-close', '×', () => sheet.close());
   closeBtn.setAttribute('aria-label', 'Close');
-  const tabScore = button('gf-tab', 'Score', () => sheet.open('score'));
-  const tabBoard = button('gf-tab', 'Board', () => sheet.open('board'));
-  for (const t of [tabScore, tabBoard]) t.setAttribute('role', 'tab');
-  const tabs = h('div', 'gf-tabs', tabScore, tabBoard);
+  const backBtn = button('gf-back', '‹ Back', () => sheet.open(card ? 'score' : 'board'));
+  backBtn.hidden = true;
+  const tabBtns = Object.fromEntries(STRIP.map((t) => [t, button('gf-tab', TAB_WORDS[t], () => sheet.open(t))])) as Record<(typeof STRIP)[number], HTMLButtonElement>;
+  for (const b of Object.values(tabBtns)) b.setAttribute('role', 'tab');
+  const tabs = h('div', 'gf-tabs', ...Object.values(tabBtns));
   tabs.setAttribute('role', 'tablist');
+  const credit = h('p', 'gf-credit', init.isSaboteurDay && init.saboteurCredit ? `Saboteur Saturday: this fault was designed by u/${init.saboteurCredit}.` : '');
+  credit.hidden = credit.textContent === '';
 
   // ---- score pane
   const standing = h('p', 'gf-standing slip', '');
   const timeLine = h('p', 'gf-time', '');
   const rowsList = h('ul', 'gf-rows');
+  const styleNote = h('p', 'gf-note gf-note--left', '');
   const total = h('p', 'gf-total');
+  const stamp = h('p', 'gf-stamp', h('strong', '', 'Rare Build'));
+  stamp.hidden = true;
+  const pendingBox = h('section', 'gf-pending');
+  const scoreTiles = createTiles(pctx, (next) => sheet.open(next));
   const shareBtn = button('gf-primary', '', () => void share());
   skins.plaque(shareBtn);
   const shareNote = h('p', 'gf-note', '');
@@ -74,13 +120,32 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     ctrl.practiceAgain();
     sheet.close();
   });
-  const scorePane = h('div', 'gf-pane', standing, timeLine, rowsList, total, h('div', 'gf-share-block', shareBtn, shareNote), again);
+  const scorePane = h(
+    'div',
+    'gf-pane',
+    standing,
+    timeLine,
+    rowsList,
+    styleNote,
+    total,
+    pendingBox,
+    h('div', 'gf-share-block', shareBtn, shareNote),
+    scoreTiles.el,
+    guilds.nudge,
+    again
+  );
 
   // ---- board pane
   const liveEl = h('p', 'gf-live', '');
   const list = h('ol', 'gf-board');
   const noteEl = h('p', 'gf-note', '');
-  const boardPane = h('div', 'gf-pane', liveEl, list, noteEl);
+  const boardTiles = createTiles(pctx, (next) => sheet.open(next));
+  const boardTip = createTip('board', 'Tap Guilds to race under a colour, or Season to see your calendar. Finish a run to open the ribbons gallery and the top run.');
+  const boardPane = h('div', 'gf-pane', liveEl, list, noteEl, boardTiles.el, boardTip);
+
+  // ---- the other panes
+  const pageHost = h('div', 'gf-pages');
+  for (const p of Object.values(panes)) if (p) pageHost.append(p.el);
 
   // ---- flair opt-in
   const flairBtn = h('button', 'gf-switch');
@@ -101,7 +166,17 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
   flair.querySelector('.gf-flair-label')?.setAttribute('id', 'gf-flair-label');
   flair.hidden = me === null;
 
-  const body = h('div', 'gf-content', h('div', 'gf-head', h('div', 'gf-head-text', eyebrow, title), seal, closeBtn), tabs, scorePane, boardPane, flair);
+  const body = h(
+    'div',
+    'gf-content',
+    h('div', 'gf-head', h('div', 'gf-head-text', backBtn, eyebrow, title), seal, closeBtn),
+    credit,
+    tabs,
+    scorePane,
+    boardPane,
+    pageHost,
+    flair
+  );
   const panel = h('section', 'gf-card gf-sheet', body);
   panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-modal', 'true');
@@ -124,25 +199,37 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     return { rank: card.rank, name: me.name, total: card.total, ms: card.ms };
   }
 
+  const pointsRow = (label: string, points: number, max: number | undefined, id: string): HTMLElement =>
+    h('li', `gf-row gf-row--${id}`, h('span', 'gf-row-label', label), h('i', 'gf-dots'), h('span', 'gf-row-pts', String(points), max ? h('small', '', ` of ${max}`) : ''));
+
   function drawScore(): void {
     if (!card) return;
-    const { rows, total: sum } = pointsRows(card);
+    const { rows, total: sum, pending } = pointsRows(card);
     standing.textContent = standingLine(card);
     standing.classList.toggle('slip--good', card.ranked);
     timeLine.textContent = '';
     timeLine.append(h('span', '', 'Your time'), h('strong', '', formatTime(card.ms)));
+    const fixNote = fixClassLine(card);
     rowsList.replaceChildren(
-      ...rows.map((r) =>
-        h(
-          'li',
-          '',
-          h('span', 'gf-row-label', r.label),
-          h('i', 'gf-dots'),
-          h('span', 'gf-row-pts', String(r.points), r.max ? h('small', '', ` of ${r.max}`) : '')
-        )
-      )
+      ...rows.flatMap((r) => {
+        const li = pointsRow(r.label, r.points, r.max, r.id);
+        return r.id === 'fix' && fixNote ? [li, h('li', 'gf-row-sub', fixNote)] : [li];
+      })
     );
+    const hint = typeof ctrl.armDecor === 'function' ? styleHint(card) : null; // the tip is only for a bench that can place flourishes
+    styleNote.textContent = hint ?? '';
+    styleNote.hidden = hint === null;
     total.replaceChildren(h('span', '', 'Total'), h('strong', '', String(sum)));
+    stamp.hidden = !card.rareBuild;
+    const c = card;
+    pendingBox.hidden = pending.length === 0 && !card.rareBuild;
+    const stampOnly = pending.length === 0; // the day has closed: only the seal is left to show
+    pendingBox.classList.toggle('gf-pending--stamp', stampOnly);
+    pendingBox.replaceChildren(
+      h('div', 'gf-pending-head', ...(stampOnly ? [] : [h('h3', 'gf-h3', 'Counted when the day closes')]), stamp),
+      h('ul', 'gf-rows gf-rows--pending', ...pending.map((r) => pointsRow(r.label, r.points, r.max, r.id))),
+      ...(pending.some((r) => r.id === 'originality') ? [h('p', 'gf-note gf-note--left', originalityNote(c))] : [])
+    );
   }
 
   function drawShare(): void {
@@ -173,7 +260,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
       }
       return item;
     };
-    liveEl.textContent = liveLine(live);
+    liveEl.textContent = liveLine(live) + (live.leadingGuild ? `. ${GUILD_LABELS[live.leadingGuild]} leads the guilds.` : '');
     list.replaceChildren(
       ...(view.rows.length === 0 ? [h('li', 'gf-empty', "No times on today's board yet.")] : view.rows.map((r, i) => li(r, i === view.youIndex))),
       ...(view.extra ? [h('li', 'gf-gap', '…'), li(view.extra, true)] : [])
@@ -194,31 +281,44 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     flairBtn.setAttribute('aria-checked', String(flairOn));
     flairBtn.disabled = flairBusy;
     // The same words the server writes (`flairText`): a streak the finish has just lengthened counts at once.
-    const text = flairText || flairLine((me?.streak ?? 0) + (card?.ranked && !me?.rankedDone ? 1 : 0));
+    const text = flairText || flairLine((me?.streak ?? 0) + (card?.ranked && !me?.rankedDone ? 1 : 0), { badge: me?.badge, crown: me?.crowned });
     flairPreviewEl.textContent = `${flairOn ? 'Showing' : 'Would show'}: ${text}`;
     flairNoteEl.textContent = flairNote || 'Replaces your own flair in this subreddit. Turn off any time.';
     flairNoteEl.classList.toggle('gf-note--error', flairNote !== '');
   }
 
+  const isPage = (t: Tab): boolean => t === 'ribbons' || t === 'saboteur';
+
   function draw(): void {
     const hasCard = card !== undefined;
-    tabs.hidden = !hasCard;
+    const page = isPage(tab);
+    tabs.hidden = page;
+    tabBtns.score.hidden = !hasCard;
+    for (const t of STRIP) {
+      tabBtns[t].setAttribute('aria-selected', String(t === tab));
+      tabBtns[t].tabIndex = t === tab ? 0 : -1;
+    }
     scorePane.hidden = tab !== 'score' || !hasCard;
     boardPane.hidden = tab !== 'board';
-    tabScore.setAttribute('aria-selected', String(tab === 'score'));
-    tabBoard.setAttribute('aria-selected', String(tab === 'board'));
+    for (const [name, pane] of Object.entries(panes)) if (pane) pane.el.hidden = name !== tab;
+    pageHost.hidden = tab === 'score' || tab === 'board';
+    backBtn.hidden = !page;
     eyebrow.textContent = `Repair no. ${init.challenge.seasonDay}, ${MACHINE_TITLES[init.challenge.machine]}`;
-    title.textContent = tab === 'score' ? 'Repaired' : 'The honour roll';
+    title.textContent = TITLES[tab];
+    credit.hidden = credit.textContent === '' || page;
     const sealed = tab === 'score' && !!card?.ranked && card.rank !== undefined;
     seal.hidden = !sealed;
     if (sealed) {
       seal.setAttribute('aria-label', `Rank ${card?.rank} on today's board`);
       repaintSeal();
     }
+    flair.hidden = me === null || page || tab === 'guild' || tab === 'stats';
     drawScore();
     drawShare();
     drawBoard();
     drawFlair();
+    scoreTiles.refresh();
+    boardTiles.refresh();
   }
 
   // ---- actions
@@ -299,6 +399,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
         void refreshBoard();
         poll = window.setInterval(() => void refreshBoard(), POLL_MS);
       }
+      panes[next]?.show();
       panel.focus({ preventScroll: true });
     },
     close() {
@@ -320,7 +421,10 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
       live = next;
       if (!el.hidden) drawBoard();
     },
-    dispose: stopPoll,
+    dispose() {
+      stopPoll();
+      for (const p of Object.values(panes)) p?.dispose();
+    },
   };
   draw();
   return sheet;

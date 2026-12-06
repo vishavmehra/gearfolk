@@ -7,12 +7,14 @@ import { context, getWebViewMode, requestExpandedMode } from '@devvit/web/client
 import type { GazetteResponse } from '../../shared/api';
 import { isDateKey } from '../../shared/game/date';
 import { paintPaper, paintPlaque } from '../ui/paint-dom';
+import { watchMedals } from './medal';
 import { renderError, renderGazette, renderPending, type GazetteMode } from './render';
 
 /** The `post.entrypoints` key of this page. */
 const GAZETTE_ENTRY = 'gazette';
 
 const root = document.getElementById('gazette') as HTMLElement;
+watchMedals(root); // a snoovatar that fails to load drops away and leaves the painted monogram
 
 function currentMode(): GazetteMode {
   try {

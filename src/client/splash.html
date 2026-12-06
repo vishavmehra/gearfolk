@@ -30,6 +30,7 @@
         </svg>
         <div class="stage-sign" id="sign" hidden></div>
         <video id="loop" muted loop playsinline preload="auto" disablepictureinpicture disableremoteplayback aria-hidden="true"></video>
+        <p class="stamp" id="stamp" hidden><span class="stamp-label" id="stamp-label"></span><small class="stamp-credit" id="stamp-credit" hidden></small></p>
         <p class="symptom" id="symptom" hidden></p>
       </section>
 
@@ -42,6 +43,7 @@
       </section>
 
       <p class="live" id="live" aria-live="polite"><span class="lamp" aria-hidden="true"></span><span id="live-text">Waking the workshop…</span></p>
+      <ul class="guilds" id="guilds" hidden></ul>
       <p class="note" id="note" hidden></p>
     </main>
     <script type="module" src="./splash/main.ts"></script>
