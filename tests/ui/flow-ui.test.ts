@@ -323,6 +323,20 @@ describe('FlowUi: winding, running and the result', () => {
     expect(r.ui.localFlow.result).toBeNull();
   });
 
+  it('hides the whole sign on a rolled bench, but its Run plaque still answers the Run medallion of the page', async () => {
+    const r = await rig();
+    await toWind(r);
+    r.ui.setWind(3, 8);
+    expect(visible(r, 'UI_Run')).toBe(true);
+    r.ui.setSignHidden(true);
+    expect(visible(r, 'UI_Run')).toBe(false); // not drawn: nothing sits under the clock chip
+    expect(find(r, 'UI_Run').active).toBe(true); // still live: pressPlaque('UI_Run') clicks it
+    expect(click(r, 'UI_Run')).toBe(true);
+    expect(last(r)).toEqual({ type: 'run' });
+    r.ui.setSignHidden(false);
+    expect(visible(r, 'UI_Run')).toBe(true);
+  });
+
   it('keeps the "It works!" label through Place and drops the Run controls', async () => {
     const r = await rig();
     await toWind(r);
@@ -408,7 +422,7 @@ describe('FlowUi: the lens and the X-ray hint', () => {
     r.ui.showResult({ status: 'jams', jamReason: 'module_mismatch' });
     expect(visible(r, 'UI_XrayHint')).toBe(true);
     expect(texts(r)).toContain('Look inside');
-    expect(texts(r).join(' ')).toContain('Palm down over the machine, or press the lens.'); // the slip wraps long text over lines
+    expect(texts(r).join(' ')).toContain('Press the lens to look inside.'); // the slip wraps long text over lines
 
     click(r, 'UI_Adjust'); // back to Build: the result is gone, so is the hint
     expect(visible(r, 'UI_XrayHint')).toBe(false);
@@ -440,7 +454,7 @@ describe('FlowUi: the lens and the X-ray hint', () => {
     r.ui.onModeChange('wind');
     r.ui.showResult({ status: 'jams', jamReason: 'module_mismatch' });
     expect(visible(r, 'UI_XrayHint')).toBe(true);
-    expect(texts(r).join(' ')).toContain('Look at the lens, then pinch.');
+    expect(texts(r).join(' ')).toContain('Look at the lens, then tap.');
   });
 
   it('words the hint for ray mode with the lens, not the palm (a player who points does not owe the palm gesture)', async () => {
@@ -452,8 +466,8 @@ describe('FlowUi: the lens and the X-ray hint', () => {
     r.ui.onModeChange('wind');
     r.ui.showResult({ status: 'jams', jamReason: 'module_mismatch' });
     expect(visible(r, 'UI_XrayHint')).toBe(true);
-    expect(texts(r).join(' ')).toContain('Point at the lens, then pinch.');
-    expect(texts(r).join(' ')).not.toContain('Palm down');
+    expect(texts(r).join(' ')).toContain('Point at the lens, then tap.');
+    expect(texts(r).join(' ')).not.toContain('Press the lens');
   });
 });
 

@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { finishBuild, planRace, repairOf, settleWave, sheetSlots } from '../../src/client/game/race-plan';
 import { filledDependents, getBlueprint } from '../../src/shared/content/blueprints';
-import type { Assembly } from '../../src/shared/content/blueprints';
 import { requirePart } from '../../src/shared/content/parts';
 import { REPAIRS } from '../../src/shared/game/content';
 import { challengeFor } from '../../src/shared/race';
@@ -124,7 +123,7 @@ describe('settleWave: the machine puts its own parts back after the fix is seate
     const fix = blueprint.intended[challenge.faultySocket];
     // Each part that comes loose takes what stood on it too (`unsnapped` repeats for each).
     const cascade: string[] = [];
-    const rest: Assembly = { ...plan.start };
+    const rest: Record<string, string> = { ...plan.start };
     for (const queue = [challenge.faultySocket]; queue.length > 0; ) {
       const id = queue.shift() as string;
       delete rest[id];
@@ -138,7 +137,7 @@ describe('settleWave: the machine puts its own parts back after the fix is seate
 
     for (const pullsToo of [false, true]) {
       it(`${day} ${challenge.machine}: ${cascade.length} of its own parts come back, in dependency order${pullsToo ? ', and a part the player pulled stays out' : ''}`, () => {
-        const assembly: Assembly = { ...plan.start };
+        const assembly: Record<string, string> = { ...plan.start };
         const loose: string[] = [];
         for (const id of [challenge.faultySocket, ...cascade]) {
           loose.push(assembly[id]);

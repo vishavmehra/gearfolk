@@ -90,6 +90,16 @@ describe('copy', () => {
     expect(phaseHint(state({ status: 'jams' })).tone).toBe('warn');
     expect(phaseHint(state({ phase: 'runsTrue', status: 'runs' })).tone).toBe('good');
   });
+  it('moves on from the diagnosis once the player has pulled, seated or wound: the lens line does not outstay its use', () => {
+    expect(phaseHint(state({ phase: 'diagnose', xray: true })).text).toMatch(/lens shows what turns inside/);
+    const fixing = phaseHint(state({ phase: 'fixing', xray: true })).text;
+    expect(fixing).not.toMatch(/lens|Look for/);
+    expect(fixing).toMatch(/Tap the key to wind it/);
+    expect(phaseHint(state({ phase: 'fixing', status: 'jams' })).tone).toBe('warn'); // a verdict still wins
+  });
+  it('says tap for every touch: no drag, pinch or grab in a hint', () => {
+    for (const phase of ['diagnose', 'fixing'] as const) for (const xray of [true, false]) expect(phaseHint(state({ phase, xray })).text).not.toMatch(/drag|pinch|grab|hand/i);
+  });
   it('writes the live line', () => {
     expect(liveLine({ racers: 0, bestMs: null })).toMatch(/first/);
     expect(liveLine({ racers: 1, bestMs: 31_000 })).toBe('1 racer, fastest 0:31');

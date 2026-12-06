@@ -438,7 +438,7 @@ describe('the Helper medallion', () => {
     await toParcel(r);
     expect(visible(r, 'UI_HelperHint')).toBe(false);
     const offer: HelperView = { offer: true, slip: HELPER_COPY.offer };
-    expect(painted(r, () => r.ui.setHelper(offer))).toContain('Need a hand?');
+    expect(painted(r, () => r.ui.setHelper(offer))).toContain('Need a hint?');
     expect(visible(r, 'UI_HelperHint')).toBe(true);
     expect(object(r, 'UI_HelperHint').position.y).toBeGreaterThan(HELPER_SPOT.y + 0.05);
     expect(painted(r, () => r.ui.setHelper({ offer: false, slip: HELPER_COPY.next('the left bracket') }))).toContain('Next: the left bracket');
@@ -454,7 +454,7 @@ describe('the Helper medallion', () => {
   it('forgets the step list and the offer when the chapter is restarted', async () => {
     const r = await rig({ assembly: ON, difficulty: 'standard' });
     await toParcel(r);
-    r.ui.setHelper({ offer: true, slip: 'Need a hand?' });
+    r.ui.setHelper({ offer: true, slip: 'Need a hint?' });
     click(r, 'UI_Pause');
     click(r, 'UI_PanelRight'); // Restart chapter
     click(r, 'UI_PanelRight'); // Restart

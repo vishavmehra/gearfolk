@@ -100,11 +100,15 @@ export function phaseHint(s: RaceState): Hint {
       return STATUS_HINT.runs;
     case 'finished':
       return { text: 'Repaired. Well done.', tone: 'good' };
+    case 'fixing':
+      // Something has been pulled, seated or wound: the diagnosis is over, so the line says what is left to do.
+      if (s.status !== null && s.status !== 'runs') return STATUS_HINT[s.status];
+      return { text: 'Tap a tray part, then its socket. Tap the key to wind it, then press Run.', tone: 'plain' };
     default:
       if (s.status !== null && s.status !== 'runs') return STATUS_HINT[s.status];
       return s.xray
-        ? { text: 'The lens shows what turns inside. Look for the part that is wrong.', tone: 'plain' }
-        : { text: 'Find the fault, swap a part from the tray, then press Run.', tone: 'plain' };
+        ? { text: 'The lens shows what turns inside. Look for the part that is wrong, and tap it to pull it out.', tone: 'plain' }
+        : { text: 'Find the faulty part and tap it to pull it out. The X-ray lens shows what turns inside.', tone: 'plain' };
   }
 }
 

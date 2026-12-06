@@ -17,11 +17,11 @@ export const MACHINE_NAMES: Readonly<Record<MachineId, string>> = {
 };
 
 export const HINTS = {
-  latch: 'Pinch the brass latch',
-  envelope: 'Pinch the letter',
-  parcel: 'Pinch the parcel to open it',
+  latch: 'Tap the brass latch',
+  envelope: 'Tap the letter',
+  parcel: 'Tap the parcel to open it',
   place: 'Carry it to the glowing plot',
-  wind: 'Drag the key round to wind it',
+  wind: 'Tap the key to wind it',
   windMore: 'Wind it, then press Run',
 } as const;
 
@@ -35,12 +35,12 @@ export const TOWN_WAIT = {
   retry: 'Try again',
 } as const;
 
-/** The X-ray hint slip (UI_UX_SPEC §14), by how the player acts: an open palm over the machine, or the lens button with gaze and pinch or with the hand's ray. */
+/** The X-ray hint slip (UI_UX_SPEC §14), by how the player acts: the lens button pressed with a tap or a click, or looked at, or pointed at. */
 export const XRAY_HINT = {
   title: 'Look inside',
-  hands: { hint: 'Palm down over the machine, or press the lens.' },
-  gaze: { hint: 'Look at the lens, then pinch.' },
-  ray: { hint: 'Point at the lens, then pinch.' },
+  hands: { hint: 'Press the lens to look inside.' },
+  gaze: { hint: 'Look at the lens, then tap.' },
+  ray: { hint: 'Point at the lens, then tap.' },
 } as const;
 
 export type Tone = 'good' | 'warn' | 'bad';
@@ -159,7 +159,7 @@ export function nextDifficulty(current: Difficulty, masterAvailable: boolean): D
 /** One-line slips for the Helper (design §7.1, §7.2). The director picks which; the UI only paints it. */
 export const HELPER_COPY = {
   label: 'Help',
-  offer: 'Need a hand?',
+  offer: 'Need a hint?',
   demo: 'It goes right here.', // the F15 ghost hands are not on this branch: Demonstrate shows a ghost of the part at its socket, so the line must not promise hands
   place: 'Here, let me.',
   wind: 'Wind it, then press Run',
