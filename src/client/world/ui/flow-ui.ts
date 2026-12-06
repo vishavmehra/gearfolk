@@ -120,6 +120,12 @@ export interface AssemblyOptions {
 export interface FlowUiOptions {
   session: GameSession;
   assembly?: AssemblyOptions;
+  /**
+   * The daily race (`View.race`): the bench is the whole game. The trunk, the letter and the parcel are not loaded (empty stand-ins keep the props' fields
+   * whole), the tray and the sheet are out from the first frame, and there is no pause, gift or daily medallion. The session must already be in Build
+   * (`GameSession.beginRace`).
+   */
+  race?: boolean;
   /** The stage root's entity. Defaults to the scene node `stage`. */
   stage?: Entity;
   /** Town scale for the session (`StageSystem.townScale`): the trunk and its latch scale with it, the bench never does. */
@@ -325,7 +331,7 @@ export class FlowUi {
     this.factory = opt.createCanvas ?? domCanvas;
     this.local = freshLocal();
     // A returning player's town is already out: the introduction plays once (PRODUCT_SPEC §3.2).
-    if (this.session.mode !== 'intro') this.local.trunk = 'gone';
+    if (this.session.mode !== 'intro' || opt.race === true) this.local.trunk = 'gone';
   }
 
   // ---- Public API --------------------------------------------------------------------------------------------------------
@@ -337,7 +343,17 @@ export class FlowUi {
     if (!stage?.object3D) throw new Error('FlowUi needs the stage root (scene node "stage").');
     this.stage = stage;
     const load = this.opt.loadGlb ?? defaultLoad;
-    const [trunk, envelope, parcel, sheet, tray, bench] = await Promise.all([GLB.trunk, GLB.envelope, GLB.parcel, GLB.sheet, GLB.tray, GLB.bench].map((p) => load(p)));
+    // In the race the trunk, the letter's envelope and the parcel never show: they are not downloaded, and empty groups stand in for them.
+    const race = this.opt.race === true;
+    const standIn = (name: string) => (race ? Promise.resolve(Object.assign(new Group(), { name })) : undefined);
+    const [trunk, envelope, parcel, sheet, tray, bench] = await Promise.all([
+      standIn('Trunk') ?? load(GLB.trunk),
+      standIn('Envelope') ?? load(GLB.envelope),
+      standIn('Parcel') ?? load(GLB.parcel),
+      load(GLB.sheet),
+      load(GLB.tray),
+      load(GLB.bench),
+    ]);
     const roots = [trunk, envelope, parcel, sheet, tray, bench];
     if (this.opt.materials) await this.libraryMaterials(roots, this.opt.materials);
     this.buildTrunk(trunk);
@@ -367,6 +383,12 @@ export class FlowUi {
   setWind(units: number, max: number): void {
     this.wind = { units, max };
     if (this.ready) this.paintSign();
+  }
+
+  /** Forgets the last verdict (the race starts another go): the sign shows the wind counter again. Call after the session is back in Build. */
+  clearResult(): void {
+    this.local.result = null;
+    this.sync();
   }
 
   /** The solver's verdict after Run: the machine shows it, and a small label says it in words (UI_UX_SPEC §13). */
@@ -807,9 +829,10 @@ export class FlowUi {
       giftAvailable: this.session.giftAvailable,
       dailyAvailable: this.session.dailyRepair(dateKey(new Date())) !== null,
       xrayHint: this.session.save.settings.xrayHint,
-      helper: this.assembly !== null,
-      chooseDifficulty: this.assemblyOn() && this.session.save.settings.difficulty === null && (this.opt.assembly?.deepBuild(letter) ?? false),
+      helper: this.assembly !== null || this.opt.race === true,
+      chooseDifficulty: this.opt.race !== true && this.assemblyOn() && this.session.save.settings.difficulty === null && (this.opt.assembly?.deepBuild(letter) ?? false),
       townLoad: this.townLoad,
+      race: this.opt.race === true,
     });
     const before = this.view;
     this.view = view;
@@ -993,6 +1016,17 @@ export class FlowUi {
   }
 
   private resetBench(): void {
+    if (this.opt.race === true) {
+      // The race's bench is already unpacked: the tray and the sheet are out, only the bench slides in.
+      this.local.parcel = 'open';
+      this.parcelFlap.jump(1);
+      this.parcelAway.jump(1);
+      this.reveal.jump(1);
+      this.slide.jump(0);
+      this.slide.go(1);
+      this.filled = new Set();
+      return;
+    }
     this.local.parcel = 'closed';
     this.parcelFlap.jump(0);
     this.parcelAway.jump(0);
