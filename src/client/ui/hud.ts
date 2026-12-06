@@ -1,0 +1,110 @@
+// The HUD: the clock and the mode chip and two plaques along the top, a hint slip, the logged-out banner, and the four medallions
+// (Run, X-ray, Helper, Finish) in the thumb zone. It owns no state: `render` paints a `RaceState` and the callbacks do the rest.
+
+import type { RaceState } from '../game/race';
+import { controlStates, formatTime, phaseHint, type ControlStates } from './format';
+import { button, h, setEnabled, type Skins } from './dom';
+import type { MedallionGlyph } from './paint-dom';
+
+export type ControlId = keyof ControlStates;
+
+const CONTROLS: readonly { id: ControlId; glyph: MedallionGlyph; label: string; aria: string }[] = [
+  { id: 'run', glyph: 'repair', label: 'Run', aria: 'Run the machine' },
+  { id: 'xray', glyph: 'lens', label: 'X-ray', aria: 'X-ray lens' },
+  { id: 'helper', glyph: 'helper', label: 'Helper', aria: 'Ask the Helper for a hint' },
+  { id: 'finish', glyph: 'gift', label: 'Finish', aria: 'Finish and send your time' },
+];
+
+export interface HudActions {
+  press(id: ControlId): void;
+  letter(): void;
+  board(): void;
+  results(): void;
+  /** True when a tap on Finish should explain why it is off. */
+  finishBlocked(): void;
+}
+
+export interface Hud {
+  el: HTMLElement;
+  /** The buttons by id, for the coach marks to point at. */
+  controls: Record<ControlId, HTMLButtonElement>;
+  render(s: RaceState, o: { sending: boolean; hintOverride: string | null }): void;
+  setClock(ms: number): void;
+  /** Shows or hides the logged-out banner. */
+  setBanner(show: boolean): void;
+}
+
+export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud {
+  // ---- top bar
+  const clock = h('span', 'gf-clock-time', '0:00');
+  const clockBox = h('div', 'gf-clock', clock);
+  clockBox.setAttribute('role', 'timer');
+  clockBox.setAttribute('aria-label', 'Elapsed time');
+  const chip = h('span', 'gf-chip', '');
+  const letterBtn = button('gf-small', 'Letter', act.letter);
+  const boardBtn = button('gf-small', 'Board', act.board);
+  const resultsBtn = button('gf-small', 'Results', act.results);
+  resultsBtn.hidden = true;
+  for (const b of [letterBtn, boardBtn, resultsBtn]) skins.plaque(b);
+  const top = h('header', 'gf-top', h('div', 'gf-top-left', clockBox, chip), h('div', 'gf-top-right', letterBtn, resultsBtn, boardBtn));
+
+  // ---- hint and banner
+  const hintText = h('span', '', '');
+  const hint = h('p', 'gf-hint slip', hintText);
+  hint.setAttribute('role', 'status');
+  const bannerText = h('p', '', 'Signed out: you can play for practice, but your time will not be ranked. Log in to Reddit to race the board.');
+  const banner = h('div', 'gf-banner slip slip--warn', bannerText, button('gf-link', 'Hide', () => (banner.hidden = true)));
+  banner.hidden = loggedIn;
+
+  // ---- dock
+  const controls = {} as Record<ControlId, HTMLButtonElement>;
+  const repaints = {} as Record<ControlId, () => void>;
+  const wraps: HTMLElement[] = [];
+  let xrayOn = false;
+  for (const c of CONTROLS) {
+    const b = button('gf-medal', '', () => act.press(c.id), c.id === 'finish' ? act.finishBlocked : undefined);
+    b.setAttribute('aria-label', c.aria);
+    if (c.id === 'xray') b.setAttribute('aria-pressed', 'false');
+    repaints[c.id] = skins.medallion(b, c.glyph, () => c.id === 'xray' && xrayOn);
+    controls[c.id] = b;
+    const wrap = h('div', `gf-ctl gf-ctl--${c.id}`, b, h('span', 'gf-cap', c.label));
+    wraps.push(wrap);
+  }
+  const dock = h('div', 'gf-dock', ...wraps);
+
+  const el = h('div', 'gf-hud', top, banner, hint, dock);
+
+  return {
+    el,
+    controls,
+    setBanner(show) {
+      banner.hidden = !show;
+    },
+    setClock(ms) {
+      const t = formatTime(ms);
+      if (clock.textContent !== t) clock.textContent = t;
+    },
+    render(s, o) {
+      const finished = s.phase === 'finished';
+      chip.textContent = s.ranked ? 'Ranked' : 'Practice';
+      chip.classList.toggle('gf-chip--ranked', s.ranked);
+      const hnt = phaseHint(s);
+      hintText.textContent = o.hintOverride ?? hnt.text;
+      hint.classList.toggle('slip--good', !o.hintOverride && hnt.tone === 'good');
+      hint.classList.toggle('slip--warn', !!o.hintOverride || hnt.tone === 'warn');
+      letterBtn.hidden = finished;
+      resultsBtn.hidden = !finished;
+      dock.hidden = finished;
+      const on = controlStates(s, o.sending);
+      for (const c of CONTROLS) {
+        setEnabled(controls[c.id], on[c.id]);
+      }
+      controls.finish.parentElement?.classList.toggle('is-ready', on.finish);
+      controls.xray.setAttribute('aria-pressed', String(s.xray));
+      if (xrayOn !== s.xray) {
+        xrayOn = s.xray;
+        repaints.xray();
+      }
+    },
+  };
+}
