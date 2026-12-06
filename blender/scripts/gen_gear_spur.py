@@ -675,6 +675,8 @@ PARAMS = {
     "gear_spur_12_m1": dict(teeth=12, **DETAIL, grab_radius=0.0171),
     "gear_spur_20_m1": dict(teeth=20, **DETAIL, grab_radius=0.0271),
     "gear_spur_16_m1": dict(teeth=16, **DETAIL, grab_radius=0.0221),
+    "gear_spur_18_m1": dict(teeth=18, **DETAIL, grab_radius=0.0246),
+    "gear_spur_22_m1": dict(teeth=22, **DETAIL, grab_radius=0.0296),
     "gear_spur_24_m1": dict(teeth=24, **DETAIL, grab_radius=0.0321),
     "gear_spur_36_m1": dict(teeth=36, **DETAIL_36, grab_radius=0.0471),
 }

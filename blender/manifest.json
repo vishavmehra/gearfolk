@@ -987,6 +987,94 @@
     "y": "centre",
     "z": "centre"
    }
+  },
+  {
+   "id": "gear_spur_18_m1",
+   "filename": "gear_spur_18_m1.glb",
+   "displayName": "Spur gear, 18 teeth",
+   "blenderSource": "blender/scripts/gen_gear_spur.py",
+   "glbPath": "public/assets/models/shared/spur_gear/gear_spur_18_m1.glb",
+   "meshes": [
+    "GearSpur18_M1"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.04925,
+    0.04925,
+    0.0152
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 4000,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "PLANNED",
+   "owner": "Mechanical library",
+   "sockets": [
+    {
+     "name": "SOCKET_Pin",
+     "positionM": [
+      0,
+      -0.00055,
+      0.00605
+     ],
+     "axis": "+Y"
+    }
+   ],
+   "colliderRadiusM": 0.0246
+  },
+  {
+   "id": "gear_spur_22_m1",
+   "filename": "gear_spur_22_m1.glb",
+   "displayName": "Spur gear, 22 teeth",
+   "blenderSource": "blender/scripts/gen_gear_spur.py",
+   "glbPath": "public/assets/models/shared/spur_gear/gear_spur_22_m1.glb",
+   "meshes": [
+    "GearSpur22_M1"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.05925,
+    0.05925,
+    0.0152
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 4000,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "PLANNED",
+   "owner": "Mechanical library",
+   "sockets": [
+    {
+     "name": "SOCKET_Pin",
+     "positionM": [
+      0,
+      -0.00055,
+      0.00605
+     ],
+     "axis": "+Y"
+    }
+   ],
+   "colliderRadiusM": 0.0296
   }
  ]
 }

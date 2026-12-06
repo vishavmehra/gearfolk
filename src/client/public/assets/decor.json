@@ -1,0 +1,8 @@
+{
+  "spare_cog": "assets/models/shared/spur_gear/gear_spur_10_m1.glb",
+  "lamp": "assets/models/tockton/carousel/carousel_lamp.glb",
+  "brass_key": "assets/models/shared/winding_key/winding_key.glb",
+  "bell": "assets/models/tockton/clock_tower/clock_bell.glb",
+  "pocket_watch": "assets/models/tockton/clock_tower/clock_face.glb",
+  "bow": "assets/models/tockton/gifts/gift_box.glb"
+}
