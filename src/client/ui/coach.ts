@@ -39,7 +39,8 @@ const done = (s: RaceState, lensSeen: boolean): readonly boolean[] => {
   return [lensSeen || touched, ran, s.phase === 'finished'];
 };
 
-export function createCoach(skins: Skins, controls: Record<ControlId, HTMLElement>): Coach {
+/** `onToggle` is called when a mark goes up or the marks end. */
+export function createCoach(skins: Skins, controls: Record<ControlId, HTMLElement>, onToggle: () => void = () => undefined): Coach {
   let index = -1;
   let lensSeen = false;
   const step = h('p', 'gf-eyebrow', '');
@@ -63,6 +64,7 @@ export function createCoach(skins: Skins, controls: Record<ControlId, HTMLElemen
     el.hidden = true;
     mark(null);
     store.set(COACH_KEY, '1');
+    onToggle();
   }
 
   function go(i: number): void {
@@ -76,6 +78,7 @@ export function createCoach(skins: Skins, controls: Record<ControlId, HTMLElemen
     el.hidden = false;
     mark(s.target);
     next.focus({ preventScroll: true });
+    onToggle();
   }
 
   return {

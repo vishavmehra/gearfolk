@@ -95,7 +95,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     }
   );
   const sheet = createSheet(skins, ctrl, init, () => apply());
-  const coach = createCoach(skins, hud.controls);
+  const coach = createCoach(skins, hud.controls, () => rootEl.classList.toggle('is-coaching', !coach.el.hidden));
 
   const rootEl = h('div', 'gf-root', hud.el, coach.el, letter.el, sheet.el);
   root.append(rootEl);

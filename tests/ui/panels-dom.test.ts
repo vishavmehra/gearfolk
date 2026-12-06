@@ -319,6 +319,17 @@ describe('winding dial', () => {
     expect(dial().textContent).toContain('Fully wound');
     expect(dial().classList.contains('is-full')).toBe(true);
   });
+  it('waits out the diagnosis: its advice about the key comes once a part is out, or the key has been turned', () => {
+    const ctrl = fakeController({ phase: 'diagnose' });
+    mount(ctrl);
+    ui?.setWind(0, 8, true);
+    expect(dial().classList.contains('is-off')).toBe(true);
+    ui?.setWind(1, 8, true);
+    expect(dial().classList.contains('is-off')).toBe(false);
+    ui?.setWind(0, 8, true);
+    ctrl.set({ phase: 'fixing' });
+    expect(dial().classList.contains('is-off')).toBe(false);
+  });
   it('goes quiet when the race is over', () => {
     const ctrl = fakeController();
     mount(ctrl);
@@ -329,6 +340,14 @@ describe('winding dial', () => {
 });
 
 describe('coach marks', () => {
+  it('step the hint slip aside while they are up (it says the same), and give it back after', () => {
+    localStorage.removeItem(COACH_KEY);
+    mount(fakeController({ phase: 'diagnose' }));
+    const root = q<HTMLElement>('.gf-root');
+    expect(root.classList.contains('is-coaching')).toBe(true);
+    q<HTMLButtonElement>('.gf-coach-actions .gf-link').click(); // Skip
+    expect(root.classList.contains('is-coaching')).toBe(false);
+  });
   it('walk three steps once, then never again', () => {
     localStorage.removeItem(COACH_KEY);
     mount(fakeController({ phase: 'diagnose' })); // the marks begin with the diagnosis; a player already fixing has done the first

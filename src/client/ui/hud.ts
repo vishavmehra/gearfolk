@@ -55,7 +55,7 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
   const hintText = h('span', '', '');
   const hint = h('p', 'gf-hint slip', hintText);
   hint.setAttribute('role', 'status');
-  const bannerText = h('p', '', 'Signed out: you can play for practice, but your time will not be ranked. Log in to Reddit to race the board.');
+  const bannerText = h('p', '', 'Signed out: this run is for practice. Log in to Reddit to rank your time.');
   const banner = h('div', 'gf-banner slip slip--warn', bannerText, button('gf-link', 'Hide', () => (banner.hidden = true)));
   banner.hidden = loggedIn;
 
@@ -75,6 +75,12 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
   }
   const dock = h('div', 'gf-dock', ...wraps);
   const dial = createWindDial();
+  // The dial says what to do with the key, so it waits until the diagnosis is over (or the key has been turned already).
+  let phase: RaceState['phase'] = 'loading';
+  let wound = 0;
+  const syncDial = (): void => {
+    dial.el.classList.toggle('is-off', phase === 'finished' || phase === 'loading' || phase === 'letter' || (phase === 'diagnose' && wound === 0));
+  };
 
   const el = h('div', 'gf-hud', top, banner, hint, dial.el, dock);
 
@@ -84,7 +90,11 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
     setBanner(show) {
       banner.hidden = !show;
     },
-    setWind: (units, max, byHand) => dial.set(units, max, byHand),
+    setWind(units, max, byHand) {
+      wound = units;
+      dial.set(units, max, byHand);
+      syncDial();
+    },
     setClock(ms) {
       const t = formatTime(ms);
       if (clock.textContent !== t) clock.textContent = t;
@@ -100,7 +110,8 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
       letterBtn.hidden = finished;
       resultsBtn.hidden = !finished;
       dock.hidden = finished;
-      dial.el.classList.toggle('is-off', finished || s.phase === 'loading' || s.phase === 'letter');
+      phase = s.phase;
+      syncDial();
       const on = controlStates(s, o.sending);
       for (const c of CONTROLS) {
         setEnabled(controls[c.id], on[c.id]);
