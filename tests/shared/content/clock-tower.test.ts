@@ -31,7 +31,7 @@ import { MAX_WIND_UNITS } from '../../../src/shared/sim';
 import type { InstalledPart, SolveResult } from '../../../src/shared/sim';
 
 function runOf(parts: readonly InstalledPart[], windUnits = 8, escapeTarget = false): SolveResult {
-  const out = solveClockTower(parts, windUnits, escapeTarget ? clockTowerBlueprint({ escapeTarget }) : CLOCK_TOWER);
+  const out = solveClockTower(parts, windUnits, clockTowerBlueprint({ escapeTarget })); // the registry's CLOCK_TOWER has the target on (lane L9); this is the mapping's no-target form when off
   if (!out.ok) throw new Error(`validation failed: ${JSON.stringify(out.errors)}`);
   return out.result;
 }
@@ -148,8 +148,8 @@ describe('Clock Tower in the part catalogue (finish-suffixed ids, resolved in on
     }
   });
 
-  it('has no hand-reachable socket in its housing yet: no socket names a GLB empty, so the game seats the movement (asset gap)', () => {
-    expect(CLOCK_TOWER_SOCKETS.every((s) => s.node === undefined)).toBe(true);
+  it('has two hand-reachable sockets in its housing, the first stage of the going train (lane L9); the rest of the movement is seated by the game (asset gap)', () => {
+    expect(CLOCK_TOWER_SOCKETS.filter((s) => s.node !== undefined).map((s) => s.id)).toEqual(['large_gear', 'inter_gear_1']);
     expect(CLOCK_TOWER.housing.assetId).toBe('clock_tower_base');
   });
 });
@@ -270,7 +270,8 @@ describe('optional escape-wheel target (owner question Q11)', () => {
   const gearSockets = ['large_gear', 'inter_gear_1', 'inter_gear_2', 'inter_gear_3'] as const;
 
   it('is off by default, and the correct train meets it when on', () => {
-    expect(CLOCK_TOWER.targets).toEqual({});
+    expect(clockTowerBlueprint().targets).toEqual({});
+    expect(CLOCK_TOWER.targets).toEqual(clockTowerBlueprint({ escapeTarget: true }).targets); // the daily game needs a wrong gear to run wrong (lane L9)
     expect(clockTowerBlueprint({ escapeTarget: true }).targets.angularVelocity).toEqual({ escape_wheel: ESCAPE_WHEEL_RAD_PER_S });
     expect(runOf(clockTowerCorrectAssembly(), 8, true).status).toBe('runs');
   });

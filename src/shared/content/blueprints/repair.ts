@@ -27,11 +27,14 @@ export interface RepairStart {
   readonly reseat: readonly string[];
 }
 
-/** Undefined when the blueprint is unknown or the correct part does not sit in exactly one socket of the intended build. */
-export function repairStart(repair: { blueprintId: string; faultyPartId: string; correctPartId: string }): RepairStart | undefined {
+/**
+ * Undefined when the blueprint is unknown or the faulty socket cannot be told. Without `socketId` the correct part must sit in exactly one socket of the
+ * intended build. With it (a machine that holds the same gear twice, the Clock Tower's 24- and 10-tooth gears) that socket must hold the correct part.
+ */
+export function repairStart(repair: { blueprintId: string; faultyPartId: string; correctPartId: string; socketId?: string }): RepairStart | undefined {
   const blueprint = getBlueprint(repair.blueprintId);
   if (!blueprint) return undefined;
-  const sockets = Object.entries(blueprint.intended).filter(([, id]) => id === repair.correctPartId);
+  const sockets = Object.entries(blueprint.intended).filter(([id, part]) => part === repair.correctPartId && (repair.socketId === undefined || id === repair.socketId));
   if (sockets.length !== 1) return undefined;
   const faultySocket = sockets[0][0];
   // The unit is what travels with the faulty part when it is lifted out whole, so every carrier counts (the `stand` view of the carriers, not the in-place one).

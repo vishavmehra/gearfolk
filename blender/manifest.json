@@ -533,6 +533,26 @@
    "colliders": [
     "COL_Case (box, for placement and X-ray)"
    ],
+   "sockets": [
+    {
+     "name": "SOCKET_DriveGear",
+     "positionM": [
+      0,
+      0.0166,
+      0
+     ],
+     "axis": "+Y"
+    },
+    {
+     "name": "SOCKET_DrivePinion",
+     "positionM": [
+      0.023688,
+      0.0166,
+      -0.023688
+     ],
+     "axis": "+Y"
+    }
+   ],
    "approxDimensionsM": [
     0.13,
     0.048,
@@ -633,6 +653,26 @@
    ],
    "colliders": [
     "COL_Case (box, for placement and X-ray)"
+   ],
+   "sockets": [
+    {
+     "name": "SOCKET_LargeGear",
+     "positionM": [
+      -0.013,
+      0.068,
+      0
+     ],
+     "axis": "+Y"
+    },
+    {
+     "name": "SOCKET_InterGear1",
+     "positionM": [
+      0.0305,
+      0.068,
+      0
+     ],
+     "axis": "+Y"
+    }
    ],
    "approxDimensionsM": [
     0.095,

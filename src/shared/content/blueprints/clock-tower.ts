@@ -4,8 +4,10 @@
 // asset agents modelled as meshes of two files, `clock_tower_base.glb` and `clock_tower_shell.glb`, not as a GLB per piece, so they
 // have no part id and no socket: they are the housing, as the Windmill's tower and the Carousel's base are (gap, listed in
 // docs/blueprints/MACHINE_SLOT_MAPPINGS.md §9). The 17 sockets here are the slots whose part exists as a GLB: the movement and the
-// dial. No GLB carries a `SOCKET_` empty for them, so the game seats them (gameplay.ts, the Carousel's way) and the solver still
-// judges the whole assembly.
+// dial. Most of them have no `SOCKET_` empty in a GLB, so the game seats them (gameplay.ts, the Carousel's way) and the solver still
+// judges the whole assembly. Two are within a hand's reach for the daily repair (lane L9): the first stage of the going train, the 24T `large_gear`
+// and the 10T `inter_gear_1` that meshes with it, lie flat on the capstone as SOCKET_LargeGear and SOCKET_InterGear1 of the base (the interior is
+// dark and shut from the front, the deck is what the bench camera sees). Their poses are in `BENCH`, which tests/l9 holds to the GLB.
 //
 // Everything the mapping leaves open is a proposal; INTEGRATION.md lists them and `src/machines/clock-tower/constants.ts` holds the numbers.
 //
@@ -119,20 +121,36 @@ export interface ClockTowerSocket extends SocketDefinition {
   readonly slot: string;
 }
 
+type Vec3 = readonly [number, number, number];
+/** Turns a flat gear's local +Z onto +Y (the bench gears lie flat on the capstone); the GLB empties' rotation. */
+const FLAT = [-0.7071068, 0, 0, 0.7071068] as const;
+/**
+ * The sockets a hand can reach (the daily repair): the housing node, the pose in the base frame (metres, origin at the floor-contact centre, +Y up, +Z to
+ * the player; mirrors `going_train_sockets` of gen_clock_tower.py) and, where the slot's dependency would pull a neighbour out, the true one. Both gears lie
+ * 8 mm above the capstone's bead (top 60.0 mm), 43.5 mm apart: module 2.5 mm x (24 + 10) / 2 plus the 1.0 mm that straight-flank teeth need.
+ * `inter_gear_1` turns on the barrel's arbor, not on the large gear it meshes with, so it depends on the barrel: pulling the large gear leaves it seated.
+ */
+const BENCH: Readonly<Record<string, { readonly node: string; readonly position: Vec3; readonly dependencies?: readonly string[] }>> = {
+  large_gear: { node: 'LargeGear', position: [-0.013, 0.068, 0] },
+  inter_gear_1: { node: 'InterGear1', position: [0.0305, 0.068, 0], dependencies: ['barrel'] },
+};
+
 /** One required socket per piece the game seats (DATA §6; MACHINE_SLOT_MAPPINGS §2 item 4). Structural pieces have none. */
 export const CLOCK_TOWER_SOCKETS: readonly ClockTowerSocket[] = CLOCK_TOWER_SLOTS.flatMap((slot) => {
   const ids = socketIdsOf(slot);
-  return slot.assets.map(
-    (_, i): ClockTowerSocket => ({
+  return slot.assets.map((_, i): ClockTowerSocket => {
+    const bench = BENCH[ids[i]];
+    return {
       id: ids[i],
       slot: slot.id,
       family: slot.family as PartFamily,
       required: true,
       acceptedPartIds: slot.accepts,
       // Slots build on earlier slots; a slot with no socket (the structural ones) is always there.
-      dependencies: slot.dependsOn.flatMap((d) => socketIdsOf(slotById.get(d) as ClockTowerSlot)),
-    }),
-  );
+      dependencies: bench?.dependencies ?? slot.dependsOn.flatMap((d) => socketIdsOf(slotById.get(d) as ClockTowerSlot)),
+      ...(bench === undefined ? {} : { node: bench.node, position: bench.position, rotation: FLAT }),
+    };
+  });
 });
 
 // ---- Mechanism (MACHINE_SLOT_MAPPINGS §5.3) -------------------------------------------------------------------------
@@ -202,7 +220,12 @@ export function clockTowerBlueprint(options: ClockTowerBlueprintOptions = {}): M
   };
 }
 
-export const CLOCK_TOWER: MachineBlueprint = clockTowerBlueprint();
+/**
+ * The registry's Clock Tower has the escape-wheel target on (owner question Q11, answered for the daily game): a daily puzzle needs a wrong gear to run
+ * wrong, and with the target the correct train (0.1389 rad/s, 6 percent above the beat) is inside the band while every other gear in the two reachable
+ * sockets is outside it. `clockTowerBlueprint()` without options keeps the mapping's no-target form.
+ */
+export const CLOCK_TOWER: MachineBlueprint = clockTowerBlueprint({ escapeTarget: true });
 
 /** The correct assembly as the solver takes it. */
 export const clockTowerCorrectAssembly = (): InstalledPart[] => Object.entries(intended).map(([socketId, id]) => ({ socketId, partId: id }));

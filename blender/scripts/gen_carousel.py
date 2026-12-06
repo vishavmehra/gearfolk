@@ -359,7 +359,30 @@ def build_base(entry, P):
     root, objs = finish(entry, [ring, panel, foot])
     objs.append(empties.add_collider(root, "Case", "box", (0.065, 0.024, 0.065), (0, 0.024, 0)))
     objs.append(empties.add_socket(root, "BaseHandle", (0, 0.0086, 0.0645), ["machine_base_handle"], axis_g=(0, 0, 1)))
+    objs += drive_sockets(root)
     return objs, dict(origin=("centre", "min", "centre"), closed=True)
+
+
+# The two gears of the drive train lie flat in the open base, where the bench camera sees them from above: the 16T on the central axis (it turns the
+# platform's shaft) and the 10T spring pinion 33.5 mm from it (module 2.5 mm x (10 + 16) / 2 + 1.0 mm of backlash), back right. Both sit at one height so
+# they mesh: the big gear's underside rests on the hub ring (top 9.0 mm), the pinion hangs on its arbor. glTF metres; the blueprint (carousel.ts) repeats these
+# poses and tests/l9 holds the two.
+DRIVE_Y_M = 0.0166
+DRIVE_CENTRE_DISTANCE_MM = 33.5
+_DRIVE_ANGLE = math.radians(135.0)                                   # from the front (+Z) towards +X, as everywhere in this file
+FLAT_QUAT = [-0.7071068, 0.0, 0.0, 0.7071068]                         # turns a gear's +Z axle onto +Y
+
+
+def drive_sockets(root):
+    d = DRIVE_CENTRE_DISTANCE_MM / 1000.0
+    common = dict(partFamily="spur_gear", seatsAlong=[0, -1, 0], rotationEulerDeg=[-90, 0, 0], rotationQuat=FLAT_QUAT, centreDistanceMm=DRIVE_CENTRE_DISTANCE_MM,
+                  note="10T/16T pair: 2.5 mm x (10 + 16) / 2 + 1.0 mm; flat gears, axle +Y")
+    return [
+        empties.add_socket(root, "DriveGear", (0.0, DRIVE_Y_M, 0.0), ["spur_gear"], axis_g=(0, 1, 0), slot="drive_gear", intended="gear_spur_16_m1",
+                           dependsOn=["central_shaft"], **common),
+        empties.add_socket(root, "DrivePinion", (round(d * math.sin(_DRIVE_ANGLE), 7), DRIVE_Y_M, round(d * math.cos(_DRIVE_ANGLE), 7)), ["spur_gear"],
+                           axis_g=(0, 1, 0), slot="drive_pinion", intended="gear_spur_10_m1", dependsOn=["spring"], **common),
+    ]
 
 
 # ======================================================================================

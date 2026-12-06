@@ -116,13 +116,15 @@ describe('Letter 6: the decoys of the Clock Tower (build plan)', () => {
 });
 
 describe.skipIf(missing.length > 0)('Letter 6: the decoys of the Clock Tower on the real base GLB', () => {
-  it('has no socket a hand can reach, so every part of the tower is the game\'s and nothing in the tray can be placed', async () => {
+  it('has two sockets a hand can reach (the first stage of the going train, lane L9), so the rest of the tower is the game\'s and no decoy can be placed', async () => {
     const { scene, loader } = setup();
     const machine = await loader.spawnMachine('clock_tower', { parent: scene });
-    expect(machine.sockets.size).toBe(0);
-    expect(machine.unbound().sort()).toEqual(CLOCK_TOWER_SOCKETS.map((s) => s.id).sort());
+    const reachable = ['inter_gear_1', 'large_gear'];
+    expect([...machine.sockets.keys()].sort()).toEqual(reachable);
+    expect(machine.unbound().sort()).toEqual(CLOCK_TOWER_SOCKETS.map((s) => s.id).filter((id) => !reachable.includes(id)).sort());
     const plan = planBuild(CLOCK_TOWER, null, machine.sockets.size, (id) => machine.sockets.has(id));
-    expect(plan.trayIds).toEqual(CLOCK_TOWER_DECOYS);
+    expect(plan.trayIds.filter((id) => CLOCK_TOWER_DECOYS.includes(id))).toEqual(CLOCK_TOWER_DECOYS);
+    expect(plan.trayIds).toHaveLength(CLOCK_TOWER_DECOYS.length + reachable.length);
     expect(plan.handBuilt).toBe(true);
   });
 

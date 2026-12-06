@@ -6,8 +6,13 @@
 //
 // Only the sockets whose parts exist (catalogue and GLB) are here: 24 sockets for the document's slots C04 to C11, C13, C14,
 // C17, C18 and C20. Slots C01 to C03, C12, C15, C16 and C19 (base ring, feet, base panels, poles, upper ring, frieze ring,
-// finial) are K1 pieces with no GLB and no part id yet, so they have no socket (gap). No socket has a position: §8 defers them
-// until after the Music Box milestone. Lamps and horses are one socket per piece (§2 consequence 4, question Q3).
+// finial) are K1 pieces with no GLB and no part id yet, so they have no socket (gap). Lamps and horses are one socket per piece
+// (§2 consequence 4, question Q3).
+//
+// Where a hand can reach (the daily repair, lane L9): the open base carries SOCKET_DriveGear (the 16T on the central axis) and
+// SOCKET_DrivePinion (the 10T spring pinion, 33.5 mm from it, back right), both flat gears seen from above. The two poses below are the
+// GLB's, written out so tests/l9 can hold the two together; the blueprint pose wins at runtime. The big gear does not depend on the pinion:
+// they mesh, they do not carry each other, so pulling the pinion must not throw the gear out of its socket.
 
 import { MACHINE_TARGET_SPECS } from '../../sim';
 import type { FollowerProfile, MechanicalConnection } from '../../sim';
@@ -28,13 +33,38 @@ const KEY = partId('winding_key');
 const HORSE = partId('carousel_horse');
 const LAMP = partId('carousel_lamp');
 
+type Vec3 = readonly [number, number, number];
+/** Base frame, metres (origin at the centre of the floor-contact face, +Y up, +Z towards the player). Mirrors `drive_sockets` of gen_carousel.py. */
+const DRIVE_Y_M = 0.0166; // the 16T's underside rests on the hub ring (top 9.0 mm); the pinion hangs on its arbor at the same height, so they mesh
+/** Module 2.5 mm x (10 + 16) / 2, plus the 1.0 mm that straight-flank teeth need (the Music Box's allowance). */
+export const CAROUSEL_GEAR_CENTRE_DISTANCE_M = 0.0335;
+const PINION_AT = 0.0236881; // 33.5 mm at 135 degrees from the front: back right, and the same length on both axes
+/** Turns a flat gear's local +Z onto +Y (the Carousel's gears lie flat); the GLB empties' rotation. */
+const FLAT = [-0.7071068, 0, 0, 0.7071068] as const;
+
+const POSE: Readonly<Record<string, readonly [Vec3, typeof FLAT]>> = {
+  drive_gear: [[0, DRIVE_Y_M, 0], FLAT],
+  drive_pinion: [[PINION_AT, DRIVE_Y_M, -PINION_AT], FLAT],
+};
+
 const socket = (
   id: string,
   family: SocketDefinition['family'],
   accepts: readonly string[],
   dependencies: readonly string[] = [],
   node?: string,
-): SocketDefinition => ({ id, family, required: true, acceptedPartIds: accepts, dependencies, ...(node === undefined ? {} : { node }) });
+): SocketDefinition => {
+  const pose = POSE[id];
+  return {
+    id,
+    family,
+    required: true,
+    acceptedPartIds: accepts,
+    dependencies,
+    ...(node === undefined ? {} : { node }),
+    ...(pose === undefined ? {} : { position: pose[0], rotation: pose[1] }),
+  };
+};
 
 const indexed = (count: number): number[] => Array.from({ length: count }, (_, i) => i);
 
@@ -46,9 +76,9 @@ const sockets: readonly SocketDefinition[] = [
   socket('spring', 'spring', SPRING_IDS, ['bracket_left', 'bracket_right']), // C06
   socket('bevel_arbor', 'bevel_gear', [BEVEL], ['spring']), // C07, the pair that turns the key onto the arbor
   socket('bevel_key', 'bevel_gear', [BEVEL], ['spring']),
-  socket('drive_pinion', 'spur_gear', SPUR_GEAR_IDS, ['spring']), // C08, 10T intended
+  socket('drive_pinion', 'spur_gear', SPUR_GEAR_IDS, ['spring'], 'DrivePinion'), // C08, 10T intended: SOCKET_DrivePinion of the base
   socket('central_shaft', 'shaft', [partId('shaft_short')], ['bearing_floor', 'bearing_deck']), // C09
-  socket('drive_gear', 'spur_gear', SPUR_GEAR_IDS, ['drive_pinion', 'central_shaft']), // C10, the 16T position
+  socket('drive_gear', 'spur_gear', SPUR_GEAR_IDS, ['central_shaft'], 'DriveGear'), // C10, the 16T position: SOCKET_DriveGear of the base
   socket('platform', 'structural', [partId('carousel_platform')], ['central_shaft']), // C11
   ...indexed(HORSE_COUNT).map((i) => socket(`horse_${i}`, 'follower', [HORSE], ['platform'])), // C13
   socket('column', 'structural', [partId('carousel_column')], ['platform']), // C14

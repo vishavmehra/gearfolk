@@ -179,7 +179,28 @@ def build_base(entry, p):
 
     col = empties.add_collider(root, "Case", "box", (0.0475, 0.030, 0.0475), (0.0, 0.030, 0.0))
     sock = empties.add_socket(root, "BaseHandle", (0.0, 0.030, -0.0452), ["machine_base_handle"], axis_g=(0, 0, -1))
-    return [root, step, arch_e, arch_s, walls, corners, cap, col, sock], dict(origin=("centre", "min", "centre"), closed=True)
+    return [root, step, arch_e, arch_s, walls, corners, cap, col, sock] + going_train_sockets(root), dict(origin=("centre", "min", "centre"), closed=True)
+
+
+# The first stage of the going train lies flat on the capstone, where the bench camera sees it from above (the interior is dark and shut from the front):
+# the 24T large gear over the capstone opening and the 10T pinion that meshes with it, 43.5 mm to its right (module 2.5 mm x (24 + 10) / 2 + 1.0 mm of
+# backlash). Both sit at one height, 8.0 mm above the bead (top 60.0 mm) to the middle of the gear. The finished tower shows its own movement inside, so these are
+# bench poses only. glTF metres; the blueprint (clock-tower.ts) repeats them and tests/l9 holds the two.
+TRAIN_Y_M = 0.068
+TRAIN_CENTRE_DISTANCE_MM = 43.5
+LARGE_GEAR_X_M = -0.013
+FLAT_QUAT = [-0.7071068, 0.0, 0.0, 0.7071068]                         # turns a gear's +Z axle onto +Y
+
+
+def going_train_sockets(root):
+    common = dict(partFamily="spur_gear", seatsAlong=[0, -1, 0], rotationEulerDeg=[-90, 0, 0], rotationQuat=FLAT_QUAT, centreDistanceMm=TRAIN_CENTRE_DISTANCE_MM,
+                  note="24T/10T pair: 2.5 mm x (24 + 10) / 2 + 1.0 mm; flat gears, axle +Y")
+    return [
+        empties.add_socket(root, "LargeGear", (LARGE_GEAR_X_M, TRAIN_Y_M, 0.0), ["spur_gear"], axis_g=(0, 1, 0), slot="large_gear", intended="gear_spur_24_m1",
+                           dependsOn=["barrel"], **common),
+        empties.add_socket(root, "InterGear1", (round(LARGE_GEAR_X_M + TRAIN_CENTRE_DISTANCE_MM / 1000.0, 7), TRAIN_Y_M, 0.0), ["spur_gear"], axis_g=(0, 1, 0),
+                           slot="inter_gear_1", intended="gear_spur_10_m1", dependsOn=["barrel"], **common),
+    ]
 
 
 # ======================================================================================
