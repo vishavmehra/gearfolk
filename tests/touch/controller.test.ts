@@ -97,12 +97,21 @@ describe('touch controller: the repair by taps (tap the faulty part, a tray part
 
   it('a socket that cannot take the chosen part is `rejected`, nothing is recorded, and the part stays chosen', () => {
     const s = setup();
-    s.tap(s.px(s.decoy));
-    s.tap(s.px(s.socketNode.Key)); // the key seat takes only the key
+    s.tap(s.px(s.fix));
+    s.tap(s.px(s.socketNode.Spring)); // the spring seat is empty and takes only the spring
     expect(count('rejected')).toBe(1);
-    expect(s.decoy.hasComponent(SnappedTo)).toBe(false);
+    expect(s.fix.hasComponent(SnappedTo)).toBe(false);
     expect(seen).toEqual([]);
-    expect(s.touch.selected()).toBe('spring_x');
+    expect(s.touch.selected()).toBe('gear_a');
+  });
+
+  it('a socket with a part in it is not a target: with a part chosen, a tap on a seated part still pulls it', () => {
+    const s = setup();
+    s.tap(s.px(s.fix));
+    s.tap(s.px(s.faulty)); // seated in `drive`, which is occupied
+    expect(count('rejected')).toBe(0);
+    expect(s.faulty.hasComponent(SnappedTo)).toBe(false);
+    expect(kinds()).toEqual(['pull']);
   });
 
   it('a tap on nothing lets go of the chosen part', () => {
@@ -225,5 +234,51 @@ describe('touch controller: pointers', () => {
     expect(s.touch.perform({ kind: 'xray', on: true })).toBe(true);
     expect(s.touch.perform({ kind: 'seat', partId: 'gear_a', socket: 'drive' })).toBe(false); // occupied by the faulty gear
     expect(kinds()).toEqual(['xray']);
+  });
+});
+
+describe('touch controller: the machine\'s own parts (userData.gfLocked)', () => {
+  it('a tap on a locked part pulls nothing and records nothing; the same tap on an unlocked one pulls it', () => {
+    const s = setup();
+    (s.faulty.object3D as { userData: Record<string, unknown> }).userData.gfLocked = true;
+    s.tap(s.px(s.faulty));
+    expect(s.faulty.hasComponent(SnappedTo)).toBe(true);
+    expect(count('unsnapped')).toBe(0);
+    expect(seen).toEqual([]);
+    (s.faulty.object3D as { userData: Record<string, unknown> }).userData.gfLocked = false;
+    s.tap(s.px(s.faulty));
+    expect(s.faulty.hasComponent(SnappedTo)).toBe(false);
+    expect(kinds()).toEqual(['pull']);
+  });
+
+  it('a drag on a locked part does not pull it either', () => {
+    const s = setup();
+    (s.faulty.object3D as { userData: Record<string, unknown> }).userData.gfLocked = true;
+    s.drag(s.px(s.faulty), { x: 330, y: 700 });
+    expect(s.faulty.hasComponent(SnappedTo)).toBe(true);
+    expect(seen).toEqual([]);
+  });
+
+  it('a locked winding key still winds on a tap (the machine\'s own key is the one thing a hand does to it), and is never pulled', () => {
+    const s = setup();
+    (s.key.object3D as { userData: Record<string, unknown> }).userData.gfLocked = true;
+    s.tap(s.px(s.key));
+    expect(s.key.getValue(WindKey, 'units')).toBe(1);
+    expect(s.key.hasComponent(SnappedTo)).toBe(true);
+    expect(kinds()).toEqual(['wind']);
+  });
+
+  it('a Run tap reaches the bus once as far as the counters go: the loop and the touch layer both report it, and the controller counts one', async () => {
+    const { reduceCounters, noCounts } = await import('../../src/client/game/counters.js');
+    const s = setup();
+    // The game's own `run` (flow UI -> Gameplay) lands with t = 0 on the bus before the touch layer stamps its own: both are the same press.
+    const off2 = commands.subscribe(() => undefined);
+    s.plaque.addEventListener('click', () => commands.emit({ t: 0, kind: 'run' }));
+    s.tap(s.px(s.plaque));
+    off2();
+    expect(kinds()).toEqual(['run', 'run']);
+    const rules = { unlocked: new Set<string>(), trayParts: new Set<string>() };
+    const counted = seen.reduce((c, cmd) => reduceCounters(c, { ...cmd, t: 5000 }, rules), noCounts());
+    expect(counted.runs).toBe(1);
   });
 });
