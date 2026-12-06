@@ -11,7 +11,7 @@
  *   Relaxed         hardware that arrives with its carrier is seated by the game, 120 ms apart, through the host
  *   the Helper      the ladder and the offers of helper.ts, pointed at the step engine's next move
  *
- * Pure TypeScript: no Three.js, no IWSDK. Everything it touches goes through `DirectorHost`, `HelperScene` and `GhostHands`, which `src/gameplay.ts` implements
+ * Pure TypeScript: no Three.js, no IWSDK. Everything it touches goes through `DirectorHost`, and `HelperScene`, which `src/gameplay.ts` implements
  * over the real scene and which the tests implement with fakes. `begin`, `end`, `snapped`, `unsnapped`, `wrong`, `unitOnStand`, `helperPressed`,
  * `setDifficulty` and `update` are the hooks the game loop calls; nothing here subscribes to anything.
  *
@@ -33,7 +33,7 @@ import { planStages, stepState } from '../../../shared/content/blueprints';
 import type { Assembly, MachineBlueprint, SocketDefinition, StagePlan, StagesPlan, StepState } from '../../../shared/content/blueprints';
 import type { Difficulty } from '../../../shared/game/content';
 import { Helper } from './helper';
-import type { GhostHands, HelperCopy, HelperFrame, HelperPress, HelperScene, HelperState, HelperTarget } from './helper';
+import type { HelperCopy, HelperFrame, HelperPress, HelperScene, HelperState, HelperTarget } from './helper';
 
 /** One piece of hardware seated by the game after the one before it (design §6.1: "fly-in, one soft click each, 120 ms apart"), seconds. */
 export const AUTO_SEAT_GAP_S = 0.12;
@@ -86,8 +86,6 @@ export interface DirectorOptions {
   readonly scene: HelperScene;
   /** `HELPER_COPY` of `src/ui/copy.ts`. */
   readonly copy: HelperCopy;
-  /** The F15 ghost hands, once `src/onboarding` is on this branch. Absent: Demonstrate falls back to the socket pulse and a ghost of the part. */
-  readonly ghost?: GhostHands;
   /** A repair (the machine starts built): no bags and no stage beats, the Helper and the offers work as in a build. */
   readonly repair?: boolean;
   /**
@@ -163,7 +161,7 @@ export class AssemblyDirector {
     this.bags = opt.repair !== true;
     this.socketById = new Map(opt.blueprint.sockets.map((s) => [s.id, s] as const));
     this.labelOf = opt.labelOf ?? defaultLabel;
-    this.helper = new Helper(opt.scene, opt.copy, this.level, opt.ghost);
+    this.helper = new Helper(opt.scene, opt.copy, this.level);
   }
 
   /** The level the build is at now. */

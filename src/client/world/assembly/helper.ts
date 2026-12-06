@@ -3,7 +3,7 @@
  * (`tick` is told how long a frame took), so a test can run a whole build's worth of mistakes and silences in microseconds.
  *
  *   press 1  Show         the next part glows where it lies and its socket pulses in lamp light
- *   press 2  Demonstrate  the ghost hands play that exact move (a ghost part at the socket when the hands are not there)
+ *   press 2  Demonstrate  a ghost part waits at the socket and the socket pulses
  *   press 3  Place        one part flies to its socket and seats; or a long press (hands mode) goes straight to this
  *
  * Never the whole machine: there is no "finish the stage". The wind step is a Show and a Demonstrate only (the third press cycles back to Show), and
@@ -90,14 +90,6 @@ export interface HelperScene {
   update?(dt: number): void;
 }
 
-/** The F15 ghost hands (src/onboarding, branch sprint/w7-onboard), seen through the one call the Helper needs. Absent until that branch merges. */
-export interface GhostHands {
-  /** Plays the move for `target` (a carry of the part to its socket, or the wind). False: it cannot show it now. */
-  demonstrate(target: HelperTarget): boolean;
-  /** Takes the hands away. */
-  stop(): void;
-}
-
 export type HelperPress = 'show' | 'demo' | 'place' | 'none';
 
 /** What the game tells the Helper each frame. */
@@ -130,7 +122,6 @@ export class Helper {
     private readonly scene: HelperScene,
     private readonly copy: HelperCopy,
     level: Difficulty,
-    private readonly ghost?: GhostHands,
   ) {
     this.level = level;
   }
@@ -281,11 +272,9 @@ export class Helper {
 
   private demonstrate(target: HelperTarget): HelperPress {
     this.stopCues();
-    // The ghost hands when they are there; otherwise the socket pulses and a ghost of the part waits at it (design §7.5 "Dependency").
-    if (this.ghost?.demonstrate(target) !== true) {
-      this.scene.glowPart(target);
-      this.scene.ghostPart(target);
-    }
+    // The socket pulses and a ghost of the part waits at it.
+    this.scene.glowPart(target);
+    this.scene.ghostPart(target);
     this.scene.pulseSocket(target);
     this.pulsed = target.socketId;
     return 'demo';
@@ -298,7 +287,6 @@ export class Helper {
   }
 
   private stopCues(): void {
-    this.ghost?.stop();
     this.scene.clear();
     this.pulsed = null;
   }

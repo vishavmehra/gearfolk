@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HELPER_COOLDOWN_S, Helper, IDLE_PULSE_S, LADDER_WINDOW_S, OFFER_RULES, REOFFER_WAIT_S, SLIP_S } from '../../src/client/world/assembly/helper';
-import type { GhostHands, HelperCopy, HelperFrame, HelperScene, HelperTarget } from '../../src/client/world/assembly/helper';
+import type { HelperCopy, HelperFrame, HelperScene, HelperTarget } from '../../src/client/world/assembly/helper';
 import type { Difficulty } from '../../src/shared/game/content';
 
 // The press ladder and the offers of the Helper (design §7, §6.1, ADR-050): pure, so every case runs on a fake scene and a hand-turned clock.
@@ -39,40 +39,26 @@ class FakeScene implements HelperScene {
   }
 }
 
-class FakeHands implements GhostHands {
-  readonly played: string[] = [];
-  stops = 0;
-  canShow = true;
-  demonstrate(t: HelperTarget): boolean {
-    this.played.push(t.socketId);
-    return this.canShow;
-  }
-  stop(): void {
-    this.stops++;
-  }
-}
-
 const last = <T,>(list: readonly T[]): T | undefined => list[list.length - 1];
 
 const FREE: HelperFrame = { held: false, panelOpen: false };
 const HELD: HelperFrame = { held: true, panelOpen: false };
 const PANEL: HelperFrame = { held: false, panelOpen: true };
 
-function make(level: Difficulty = 'standard', withHands = false) {
+function make(level: Difficulty = 'standard') {
   const scene = new FakeScene();
-  const hands = withHands ? new FakeHands() : undefined;
-  const helper = new Helper(scene, COPY, level, hands);
+  const helper = new Helper(scene, COPY, level);
   helper.setTarget(PLACE);
   /** Runs `seconds` of free frames, a second at a time (the clock is turned by hand). */
   const wait = (seconds: number, frame: HelperFrame = FREE): void => {
     for (let left = seconds; left > 0; left -= 1) helper.tick(Math.min(1, left), frame);
   };
-  return { scene, hands, helper, wait };
+  return { scene, helper, wait };
 }
 
 describe('the press ladder (design §7.2)', () => {
   it('shows on the first press, demonstrates on the second and places on the third', () => {
-    const { scene, helper, wait } = make('standard', true);
+    const { scene, helper, wait } = make('standard');
     expect(helper.press(false, true)).toBe('show');
     expect(scene.calls).toEqual(['clear', 'glow:bracket_left', 'pulse:bracket_left']);
     wait(HELPER_COOLDOWN_S + 0.1);
@@ -84,38 +70,24 @@ describe('the press ladder (design §7.2)', () => {
     expect(last(scene.calls)).toBe('fly:bracket_left');
   });
 
-  it('plays the ghost hands for the exact move on the second press, and a ghost of the part at the socket when they are not there', () => {
-    const withHands = make('standard', true);
-    withHands.helper.press(false, true);
-    withHands.wait(2);
-    withHands.helper.press(false, true);
-    expect(withHands.hands?.played).toEqual(['bracket_left']);
-    expect(withHands.scene.count('ghost')).toBe(0);
-
-    const without = make('standard');
-    without.helper.press(false, true);
-    without.wait(2);
-    expect(without.helper.press(false, true)).toBe('demo');
-    expect(without.scene.calls).toContain('ghost:bracket_left');
-    expect(last(without.scene.calls)).toBe('pulse:bracket_left');
-
-    const refused = make('standard', true);
-    if (refused.hands) refused.hands.canShow = false;
-    refused.helper.press(false, true);
-    refused.wait(2);
-    refused.helper.press(false, true);
-    expect(refused.scene.calls).toContain('ghost:bracket_left'); // the hands could not show it: the fallback stands in
+  it('puts a ghost of the part at the socket, and pulses the socket, on the second press', () => {
+    const { scene, helper, wait } = make('standard');
+    helper.press(false, true);
+    wait(2);
+    expect(helper.press(false, true)).toBe('demo');
+    expect(scene.calls).toContain('ghost:bracket_left');
+    expect(last(scene.calls)).toBe('pulse:bracket_left');
   });
 
   it('is inert for 1.2 s after a press: a second press inside the cooldown does nothing and the ladder does not move', () => {
-    const { scene, helper, wait } = make('standard', true);
+    const { scene, helper, wait } = make('standard');
     expect(helper.press(false, true)).toBe('show');
     wait(0.5);
     expect(helper.press(false, true)).toBe('none');
     expect(helper.rungReached).toBe(1);
     wait(HELPER_COOLDOWN_S);
     expect(helper.press(false, true)).toBe('demo');
-    expect(scene.count('glow')).toBe(1);
+    expect(scene.count('glow')).toBe(2); // the first press glowed the part, the demonstration glows it again
   });
 
   it('starts again at Show when the next press comes more than 20 s after the one before', () => {
@@ -198,7 +170,7 @@ describe('the press ladder (design §7.2)', () => {
 
 describe('the slip above the medallion (design §7.1)', () => {
   it('names the step on Show, says what is happening on Demonstrate and Place, and goes after a few seconds', () => {
-    const { helper, wait } = make('standard', true);
+    const { helper, wait } = make('standard');
     helper.press(false, true);
     expect(helper.view.slip).toBe('Next: the left bracket');
     wait(2);
