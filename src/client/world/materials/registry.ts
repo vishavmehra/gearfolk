@@ -19,6 +19,7 @@ import {
 import type { Material, Mesh, Object3D } from '@iwsdk/core';
 import { parseLibrary, TEXTURE_SLOTS } from './library.js';
 import type { LibraryDef, LibraryMaterialDef, TextureSlot } from './library.js';
+import { trimLidWebs } from './lid-webs.js';
 
 export type TextureLoadFn = (url: string) => Promise<Texture>;
 
@@ -175,7 +176,7 @@ export class MaterialRegistry {
     } else {
       m.color.set(d.color);
       m.roughness = d.roughness;
-      m.metalness = d.metalness;
+      m.metalness = Math.min(d.metalness, MAX_METALNESS);
     }
     m.map = t?.baseColor ?? null;
     m.normalMap = t?.normal ?? null;
@@ -235,10 +236,18 @@ export class MaterialRegistry {
 }
 
 /**
+ * The most metallic a textured library material is drawn. A fully metallic surface has no diffuse term, so all the light it can show is a mirror
+ * image of the environment, and the gradient environment is black off the horizon: a flat polished panel the key light does not strike (the
+ * plates inside the music box's lid, see lid-webs.ts) drew pure black. At 0.8 a fifth of the brass's colour stays diffuse, which the hemisphere
+ * and key light still reach, and every metal keeps its shine.
+ */
+export const MAX_METALNESS = 0.8;
+
+/**
  * Walks a loaded GLB scene and replaces every Mat_* proxy by name with the shared material (the vertexColors
  * variant when the mesh geometry has COLOR_0), then disposes the GLB's own proxy materials. Materials whose name
  * is not in the library stay as they are and are listed in the report. Call it once per loaded GLB, before the
- * first clone (clones share materials). Not per frame.
+ * first clone (clones share materials). Not per frame. Also trims the music box lid's brass plates (lid-webs.ts).
  */
 export function applyLibraryMaterials(root: Object3D, registry: MaterialRegistry): ApplyReport {
   const report: ApplyReport = { replaced: 0, byName: {}, alreadyLibrary: 0, unknown: [], disposedProxies: 0 };
@@ -263,6 +272,7 @@ export function applyLibraryMaterials(root: Object3D, registry: MaterialRegistry
       return registry.get(m.name, vc);
     };
     mesh.material = Array.isArray(mesh.material) ? mesh.material.map(swap) : swap(mesh.material);
+    trimLidWebs(mesh);
   });
   for (const p of proxies) p.dispose();
   report.disposedProxies = proxies.size;
