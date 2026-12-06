@@ -1,6 +1,7 @@
 import type { Page, Route } from '@playwright/test';
 import type {
   ApiEndpoints,
+  Command,
   BoardRow,
   Challenge,
   DayKey,
@@ -10,7 +11,7 @@ import type {
   Live,
   ScoreCard,
 } from '../../src/shared/api';
-import { challengeFor } from '../../src/shared/race';
+import { challengeFor, checkBuild } from '../../src/shared/race';
 
 // A stub for the whole `/api` surface, so the e2e tests run against `vite preview` with no server. Every key of `ApiEndpoints`
 // has a typed answer below; a request for an unknown endpoint gets a 404 so a missing stub fails loudly.
@@ -28,6 +29,19 @@ export const DEFAULT_DAY: DayKey = '2026-12-14';
 
 /** The challenge `/api/init` serves for `day`: the same pure function the server and the client use. */
 export const challengeOf = (day: DayKey = DEFAULT_DAY): Challenge => challengeFor(day, SEASON_START);
+
+/** The tray part that mends `challenge`: what the top run seated. */
+export const fixPartOf = (challenge: Challenge): string => challenge.tray.find((t) => checkBuild(challenge, { [challenge.faultySocket]: t.partId }).ok)?.partId ?? challenge.faultyPartId;
+
+/** The day's top run as `/api/replay` serves it: pull the faulty part, seat the fix, wind the key, run. */
+export function topRunOf(challenge: Challenge): Command[] {
+  return [
+    { t: 1_800, kind: 'pull', partId: challenge.faultyPartId, socket: challenge.faultySocket },
+    { t: 4_200, kind: 'seat', partId: fixPartOf(challenge), socket: challenge.faultySocket },
+    { t: 6_000, kind: 'wind', units: 8 },
+    { t: 9_000, kind: 'run' },
+  ];
+}
 
 const board: BoardRow[] = [
   { rank: 1, name: 'brassfox', total: 740, ms: 41_200, guild: 'brass' },
@@ -74,7 +88,15 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
     'POST /api/share': { ok: true },
     'POST /api/flair': { on: true, preview: 'Gearfolk 710' },
     'GET /api/gazette': { gazette },
-    'GET /api/replay': { day: DAY, name: 'brassfox', actions: [{ t: 0, kind: 'run' }] },
+    'GET /api/replay': { day: DAY, name: 'brassfox', actions: topRunOf(challenge), ms: 41_200, total: 740, yourMs: 47_300 },
+    'GET /api/town': { day: DAY, awake: { music_box: '2026-12-06', carousel: '2026-12-08' }, todayMachine: challenge.machine },
+    'GET /api/ribbons': {
+      day: DAY,
+      cards: [{ id: 'c1', name: 'brassfox', total: 740, ms: 41_200, build: { [challenge.faultySocket]: fixPartOf(challenge) }, ribbons: 2, given: false, mine: false }],
+      left: 3,
+      open: true,
+    },
+    'POST /api/ribbon': { ribbons: 3, left: 2 },
     'POST /api/guild': { guild: 'brass' },
     'GET /api/stats': { season: 1, daysRaced: 3, seasonTotal: 1_900, best: 740, longestStreak: 3, last14: Array(14).fill(false) },
   };

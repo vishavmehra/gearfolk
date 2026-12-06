@@ -37,6 +37,22 @@ describe('GrabFeedbackSystem for touch', () => {
     expect(material.emissiveIntensity).toBeCloseTo(0, 3);
   });
 
+  it('puts the glow of a part out when it stops being grabbable (a locked machine part keeps no stuck warm wash)', () => {
+    const { world, scene } = boot();
+    world.registerSystem(GrabFeedbackSystem, { priority: 0 });
+    const { entity, mesh } = litPart(world, scene, 0);
+    run(world, 2);
+    const material = mesh.material as MeshStandardMaterial;
+    world.getSystem(GrabFeedbackSystem)?.highlight(entity, 1);
+    run(world, 2); // the glow is on its way up, not yet at its target
+    expect(material.emissiveIntensity).toBeGreaterThan(0);
+    entity.removeComponent(ReturnsToRest); // the game locks a machine's own part in
+    run(world, 2);
+    expect(material.emissiveIntensity).toBe(0);
+    run(world, 40);
+    expect(material.emissiveIntensity).toBe(0); // and nothing brings it back
+  });
+
   it('sendHome eases a part moved away back to where it lay', () => {
     const { world, scene } = boot();
     world.registerSystem(GrabFeedbackSystem, { priority: 0 });

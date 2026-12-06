@@ -11,7 +11,7 @@ import {
   SRGBColorSpace,
   Texture,
 } from '@iwsdk/core';
-import { applyLibraryMaterials, libraryGpuMiB, MaterialRegistry, parseLibrary, textureGpuMiB } from '../src/client/world/materials';
+import { applyLibraryMaterials, libraryGpuMiB, MAX_METALNESS, MaterialRegistry, parseLibrary, textureGpuMiB } from '../src/client/world/materials';
 
 // @types/node is not installed (tsconfig lists no node types) but Vitest runs in Node: reach fs through a typed shim.
 interface NodeFs {
@@ -204,12 +204,20 @@ describe('MaterialRegistry textures', () => {
     await registry.loadTextures(['Mat_AgedBrass']);
     expect(registry.texturesLoaded('Mat_AgedBrass')).toBe(true);
     expect(brass.color.getHexString()).toBe('ffffff');
-    expect([brass.roughness, brass.metalness]).toEqual([1, 1]);
+    expect([brass.roughness, brass.metalness]).toEqual([1, MAX_METALNESS]); // never a pure metal: it would draw black where no light strikes it
     expect(brass.map).not.toBeNull();
     expect(brass.normalMap).not.toBeNull();
     expect(brass.aoMap).toBe(brass.roughnessMap);
     expect(brass.aoMap).toBe(brass.metalnessMap);
     expect(registry.texturesLoaded('Mat_WarmGlass')).toBe(true); // constants only
+  });
+
+  it('keeps every textured metal below MAX_METALNESS so a flat polished panel never draws black', async () => {
+    const { registry } = makeRegistry();
+    for (const name of registry.names()) {
+      await registry.loadTextures([name]);
+      expect(registry.get(name).metalness).toBeLessThanOrEqual(MAX_METALNESS);
+    }
   });
 
   it('sets colour space, repeat wrapping, flipY and a capped anisotropy', async () => {
@@ -331,6 +339,26 @@ describe('applyLibraryMaterials', () => {
     expect(mats[2]).toBe(registry.get('Mat_VelvetTeal'));
     expect(report.replaced).toBe(2);
     expect(report.unknown).toEqual(['Other']);
+  });
+
+  it('trims the music box lid plates as the lid loads, and nothing else', () => {
+    const { registry } = makeRegistry();
+    const lid = proxyMesh('Mat_PolishedBrass', true);
+    lid.name = 'MusicBoxCase_Lid_2';
+    const g = lid.geometry;
+    const n = g.getAttribute('position').count;
+    g.setAttribute('normal', new BufferAttribute(new Float32Array(n * 3).map((_, i) => (i % 3 === 0 ? 1 : 0)), 3)); // every face a +x plate
+    g.setIndex(Array.from({ length: n - (n % 3) }, (_, i) => i));
+    const before = g.getIndex()!.count;
+    const other = proxyMesh('Mat_PolishedBrass', true);
+    other.name = 'Pin_Taper2';
+    other.geometry = g.clone();
+    other.geometry.userData = {};
+    const root = new Group();
+    root.add(lid, other);
+    applyLibraryMaterials(root, registry);
+    expect(lid.geometry.getIndex()!.count).toBeLessThan(before);
+    expect(other.geometry.getIndex()!.count).toBe(before);
   });
 
   it('is idempotent: a second apply changes and disposes nothing, and clones keep the shared material', () => {

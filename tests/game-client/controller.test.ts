@@ -7,9 +7,9 @@ import type { Command, FinishRequest, ScoreCard } from '../../src/shared/api';
 import { REPAIRS } from '../../src/shared/game/content';
 import { challengeOf, initOf } from './fixture';
 
-// The race core (C-RACE) is a stub on this branch; the controller's local practice card goes through `scoreRun`, so it is replaced here.
+// The controller's local practice card goes through `scoreRun`; it is replaced here by a fixed card, and the rest of the race core stays real.
 const practiceCard: ScoreCard = { fix: 300, speed: 100, precision: 100, thrift: 50, total: 550, ms: 0, ranked: true, practice: false };
-vi.mock('../../src/shared/race', () => ({ scoreRun: vi.fn(() => practiceCard) }));
+vi.mock('../../src/shared/race', async (original) => ({ ...(await original<typeof import('../../src/shared/race')>()), scoreRun: vi.fn(() => practiceCard) }));
 
 const challenge = challengeOf('worn_spring');
 const fix = REPAIRS.worn_spring.correctPartId;

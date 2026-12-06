@@ -381,8 +381,9 @@ export class FlowUi {
   }
 
   /**
-   * Hides the 3D run sign (the post, the Run plaque and the wind slip) while the page's own panels carry Run and the wind count: a phone held upright, where the
-   * sign would sit under the clock. The Run plaque still answers `pressPlaque` (it is only not drawn), so the page's Run medallion works the same.
+   * Hides the 3D run sign (the post, the Run plaque and the wind slip), the blueprint sheet and the lens, Helper and pause medallions while the page's own panels carry
+   * Run, the wind count, the letter and the medallions: a phone held upright, where the sign would sit under the clock, the sheet's text would read sideways and the
+   * medallions beside the bench would float over the timer. The plaques still answer `pressPlaque` (they are only not drawn), so the page's Run and Helper medallions work the same.
    */
   setSignHidden(hidden: boolean): void {
     if (hidden === this.signHidden) return;
@@ -886,7 +887,7 @@ export class FlowUi {
     this.parcel.root.visible = view.parcel !== 'hidden' && this.parcelAway.value < 1;
     this.setHot(this.parcel.hot, free && view.parcel === 'closed');
     this.tray.root.visible = view.tray;
-    this.sheet.root.visible = view.blueprint;
+    this.sheet.root.visible = view.blueprint && !this.signHidden;
     this.poseBench();
     this.signGroup.visible = view.runSign && !this.signHidden;
     if (this.signGroup.visible) this.faceHead(this.signGroup, true);
@@ -894,7 +895,7 @@ export class FlowUi {
     if (view.blueprint) this.paintBlueprint();
 
     // Medallions and the hint slip
-    this.pauseMed.mesh.visible = view.pauseButton;
+    this.pauseMed.mesh.visible = view.pauseButton && !this.signHidden;
     this.giftMed.mesh.visible = view.giftButton;
     this.dailyMed.mesh.visible = view.dailyButton;
     this.faceIfShown(this.pauseMed.mesh, view.pauseButton);
@@ -903,8 +904,8 @@ export class FlowUi {
     this.setHot(this.pauseHot, free && view.pauseButton);
     this.setHot(this.giftHot, free && view.giftButton);
     this.setHot(this.dailyHot, free && view.dailyButton);
-    this.lensMed.mesh.visible = view.lens;
-    this.faceIfShown(this.lensMed.mesh, view.lens);
+    this.lensMed.mesh.visible = view.lens && !this.signHidden;
+    this.faceIfShown(this.lensMed.mesh, view.lens && !this.signHidden);
     this.setHot(this.lensHot, free && view.lens);
     this.paintLens();
     this.showXrayHint(view);
@@ -1140,7 +1141,7 @@ export class FlowUi {
 
   /** The X-ray hint: a slip above the lens after a run that did not work out, worded for the way the player acts (a press of the lens, or gaze, or a pointer). */
   private showXrayHint(view: View): void {
-    const show = view.xrayHint && view.panel === 'none';
+    const show = view.xrayHint && view.panel === 'none' && !this.signHidden;
     this.lensHint.mesh.visible = show;
     if (!show) return;
     const { gazeMode, rayMode } = this.session.save.settings; // at most one is on (the toggle turns the other off)
@@ -1402,14 +1403,15 @@ export class FlowUi {
   private showHelper(view: View | null): void {
     const shown = view?.helperButton === true;
     const free = view?.panel === 'none';
-    this.helperMed.mesh.visible = shown;
-    this.faceIfShown(this.helperMed.mesh, shown);
+    const drawn = shown && !this.signHidden; // the page's own Helper medallion carries it while the stage is turned
+    this.helperMed.mesh.visible = drawn;
+    this.faceIfShown(this.helperMed.mesh, drawn);
     this.setHot(this.helperHot, shown && free && this.helperCooldown <= 0);
-    if (!shown) {
+    if (!drawn) {
       this.helperHalo.visible = false;
       this.helperHold = -1;
     }
-    const slip = shown && free ? this.helperState.slip : null;
+    const slip = drawn && free ? this.helperState.slip : null;
     this.helperHint.mesh.visible = slip !== null;
     if (slip !== null) {
       this.helperHint.paint(`slip|${slip}`, (c, w, h) => paintSlip(c, w, h, slip, '', 'good'));
@@ -1433,7 +1435,7 @@ export class FlowUi {
       this.helperHold += dt;
       if (this.helperHold >= HELPER_HOLD_S && !this.session.save.settings.gazeMode) this.pressHelper(true); // gaze and ray taps only; a hold there means "remove"
     }
-    const glow = this.helperState.offer && this.helperCooldown <= 0;
+    const glow = this.helperState.offer && this.helperCooldown <= 0 && !this.signHidden;
     this.helperHalo.visible = glow;
     if (glow) {
       this.helperOfferAge += dt;

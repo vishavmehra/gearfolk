@@ -1,6 +1,9 @@
 // The race controller's view of the 3D bench: `Gameplay` behind the `RaceBenchPort` the controller asks for. Thin on purpose; the logic is Gameplay's.
 
+import type { Entity } from '@iwsdk/core';
+import { Socket } from '../world/interaction/components';
 import type { Gameplay } from '../world/gameplay';
+import { partIdOf } from '../touch/executor';
 import type { RaceBenchPort, RaceVerdict } from './race';
 
 /** The bench as the controller sees it, and the winding key's count for the panels: `byHand` is false for a machine with no key to turn. */
@@ -31,6 +34,10 @@ export function benchPortOf(gameplay: Gameplay): RaceBench {
     setXray: (on) => gameplay.setXray(on),
     xrayOn: () => gameplay.xrayOn(),
     reset: () => gameplay.resetRace(),
+    occupantOf: (socket) => {
+      const occupant = gameplay.benchSockets().get(socket)?.getValue(Socket, 'occupant') as Entity | null | undefined;
+      return occupant?.active ? partIdOf(occupant) || null : null;
+    },
     onRunStart: subscribe(runStarts),
     onVerdict: subscribe(verdicts),
     onXray: subscribe(xrays),

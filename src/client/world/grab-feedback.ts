@@ -54,6 +54,8 @@ export class GrabFeedbackSystem extends createSystem({
     this.queries.parts.subscribe('qualify', (entity) => this.register(entity));
     // The scene is loaded before systems register, so its entities never fire 'qualify': pick them up now.
     this.queries.parts.entities.forEach((entity) => this.register(entity));
+    // A part that stops being grabbable (the machine's own parts are locked in) is no longer updated: put its glow out, or it keeps whatever it had at that moment, a warm wash on the whole machine.
+    this.queries.parts.subscribe('disqualify', (entity) => this.putOut(entity));
     this.queries.held.subscribe('qualify', (entity) => {
       this.settling = this.settling.filter((s) => s.entity !== entity);
     });
@@ -117,6 +119,13 @@ export class GrabFeedbackSystem extends createSystem({
     });
     this.materials.set(entity, own);
     this.glow.set(entity, 0);
+  }
+
+  private putOut(entity: Entity): void {
+    this.chosen.delete(entity);
+    if (!this.glow.has(entity)) return;
+    this.glow.set(entity, 0);
+    for (const material of this.materials.get(entity) ?? []) material.emissiveIntensity = 0;
   }
 
   private beginSettling(entity: Entity): void {
