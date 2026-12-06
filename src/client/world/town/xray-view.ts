@@ -56,6 +56,20 @@ export const XRAY_GLOW = 0.2;
 const WARM = new Color(0xffc66d);
 const _glow = new Color();
 
+/** How strong the lens is: the casing's opacity and the mechanism's glow while X-ray shows. */
+export interface XRayLook {
+  readonly opacity: number;
+  readonly glow: number;
+}
+/** The lens as authored, and the phone's: the casing is a faint veil and the mechanism keeps its brass (a phone's bench is seen from above, where a 15% casing reads as floating panels and a 20% glow as a wash). */
+export const XRAY_LOOK: XRayLook = { opacity: XRAY_OPACITY, glow: XRAY_GLOW };
+export const XRAY_LOOK_PHONE: XRayLook = { opacity: 0.06, glow: 0.1 };
+let look: XRayLook = XRAY_LOOK;
+/** Sets the lens's strength for every machine (the shown amount follows on the next `setAmount`); call with no argument for the authored one. */
+export function setXRayLook(next: XRayLook = XRAY_LOOK): void {
+  look = next;
+}
+
 /** Machines whose mechanism is not a rig rotor: node names whose whole subtree is the moving mechanism (the Clock Tower's movement, escapement and pendulum). */
 export const XRAY_MECHANISM: Readonly<Record<string, readonly string[]>> = {
   clock_tower: ['ClockTowerMovement'],
@@ -234,11 +248,11 @@ export class XRayShell {
     for (let i = 0; i < this.casing.list.length; i++) {
       const g = this.casing.list[i];
       const m = g.material;
-      m.opacity = g.opacity + (XRAY_OPACITY - g.opacity) * amount;
+      m.opacity = g.opacity + (look.opacity - g.opacity) * amount;
       m.color.copy(g.color).lerp(CREAM, TINT * amount);
       m.emissive.copy(g.emissive).lerp(COOL, amount);
     }
-    _glow.copy(WARM).multiplyScalar(XRAY_GLOW * amount);
+    _glow.copy(WARM).multiplyScalar(look.glow * amount);
     for (let i = 0; i < this.glow.list.length; i++) {
       const g = this.glow.list[i];
       g.material.emissive.copy(g.emissive).add(_glow);

@@ -8,7 +8,7 @@
 //   4. The shaders are built behind the page, then the first picture is drawn, and only then does the race clock start and `/api/race/start` stamp the server.
 //   5. The DOM panels (letter, HUD medallions, score card, board) mount over the page, and the touch layer reads the bench: a tap or a drag on the canvas becomes
 //      pull / seat / wind commands on the bus the controller records. The day's channel feeds the board live (game/live-board.ts).
-import { World } from '@iwsdk/core';
+import { Vector3, World } from '@iwsdk/core';
 import projectOptions from 'virtual:iwsdk-project';
 import { AudioEngine, bindInteractionAudio } from '../world/audio/index.js';
 import { demoRequest, DEMO_HINT, installDemo } from '../world/debug/demo.js';
@@ -23,8 +23,9 @@ import { machineAssetIds, PartLoader } from '../world/parts/index.js';
 import { preloadRaceMachine, preloadRaceWorkshop } from '../world/preload.js';
 import { installRenderBudget, type RenderBudget } from '../world/render-budget.js';
 import { compileBehindLanding, installRenderGate, type RenderGate } from '../world/render-gate.js';
-import { StageSystem } from '../world/stage.js';
-import { BENCH_ROLL, benchFrame, benchRolled } from '../world/stage-framing.js';
+import { STAGE_NODE_ID, StageSystem } from '../world/stage.js';
+import { setXRayLook, XRAY_LOOK, XRAY_LOOK_PHONE } from '../world/town/xray-view.js';
+import { benchFrame, benchPortrait, benchView, type CameraPose } from '../world/stage-framing.js';
 import { installFlowUi } from '../world/ui/index.js';
 import { commandClock, installTouch } from '../touch/index.js';
 import type { BenchView } from '../touch/index.js';
@@ -61,23 +62,41 @@ function loadLibraryTextures(materials: MaterialRegistry): Promise<void> {
     .catch((e: unknown) => console.warn('[gearfolk] library textures did not load:', e));
 }
 
-/** Whether the camera is turned a quarter (a phone held upright: the tray below the machine). */
-let rolled = false;
-/** Told whenever the bench is rolled or turned back (the race's flow UI hides its 3D run sign while it is rolled). */
-let onRolled: ((rolled: boolean) => void) | null = null;
+/** Whether the stage is turned a quarter (a phone held upright: the tray below the machine). */
+let portrait = false;
+/** The camera the page last looked through (a tower is seen from a lower one). */
+let seen: CameraPose | undefined;
+/** Today's machine, for the portrait framing (a tower needs more height than a mill). */
+let machineId: string | undefined;
+/** Told whenever the bench is turned or turned back (the race's flow UI hides its 3D run sign and the blueprint sheet while it is turned). */
+let onPortrait: ((portrait: boolean) => void) | null = null;
 
 /** Frames the 2D view: the workbench, in the part of the window the panels leave free (the top of the page held upright, see `benchInsets`). */
 function fitStand(): void {
   if (!world) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const want = benchRolled(w, h);
-  if (want !== rolled) {
-    world.camera.rotateZ(want ? BENCH_ROLL : -BENCH_ROLL);
-    rolled = want;
-    onRolled?.(rolled);
+  const want = benchPortrait(w, h);
+  const view = benchView(w, h, machineId);
+  if (want !== portrait || view.camera !== seen) {
+    // A phone held upright turns the stage a quarter and looks at it from above and in front; the preview camera is the authored one (the camera may sit under a rig, hence the local position).
+    const stage = world.getSceneObject(STAGE_NODE_ID);
+    if (stage) stage.rotation.y = view.yaw;
+    const camera = world.camera;
+    const eye = new Vector3(...view.camera.position);
+    camera.parent?.worldToLocal(eye);
+    camera.position.copy(eye);
+    camera.up.set(0, 1, 0);
+    camera.updateWorldMatrix(true, false);
+    camera.lookAt(...view.camera.lookAt);
+    seen = view.camera;
+    if (want !== portrait) {
+      portrait = want;
+      setXRayLook(want ? XRAY_LOOK_PHONE : XRAY_LOOK);
+      onPortrait?.(portrait);
+    }
   }
-  const frame = benchFrame(w, h);
+  const frame = benchFrame(w, h, undefined, machineId);
   world.camera.zoom = frame.zoom;
   world.camera.setViewOffset(w, h, frame.offsetX, frame.offsetY, w, h);
   world.camera.updateProjectionMatrix();
@@ -113,8 +132,9 @@ async function installRace(
   });
   installGameplay(gameWorld, gameplay);
   const bench = benchPortOf(gameplay);
-  onRolled = (on) => gameplay.ui.setSignHidden(on); // a rolled bench has no room for the 3D run sign: the page's own panels carry Run and the wind count
-  onRolled(rolled);
+  machineId = init.challenge.machine;
+  onPortrait = (on) => gameplay.ui.setSignHidden(on); // a turned bench has no room for the 3D run sign, and its blueprint would read sideways: the page's own panels carry Run, the wind count and the letter
+  onPortrait(portrait);
   const controller = createRaceController({
     init,
     bench,
