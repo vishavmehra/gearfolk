@@ -1,0 +1,142 @@
+// The DOM layer over the 3D bench (lane L5). `mountRaceUi` builds the HUD, letter card, results sheet and coach marks, wires them to the
+// race controller (C-CTRL) and the API (C-API), and hands back a small handle. It reads `RaceState`; it never reaches into the 3D world.
+
+import '../styles/tokens.css';
+import '../styles/race-ui.css';
+
+import type { BoardRow, InitResponse, Live } from '../../shared/api';
+import type { RaceController, RaceState } from '../game/race';
+import { createCoach } from './coach';
+import { h, Skins } from './dom';
+import { displayMs } from './format';
+import { createHud, type ControlId } from './hud';
+import { createLetter } from './letter';
+import { createSheet } from './sheet';
+
+export interface RaceUiHandle {
+  /** Replaces the board and live line (feed it the realtime `FinishMessage`: `top` and `live`). */
+  pushBoard(rows: BoardRow[], live: Live): void;
+  /** Opens the Board tab. */
+  openBoard(): void;
+  /** Removes the panels and stops every timer. */
+  dispose(): void;
+}
+
+/** A controller may add `begin()`: called when the player dismisses the opening letter (the contract does not require it). */
+type MaybeBegin = RaceController & { begin?: () => void };
+
+const CLOCK_TICK_MS = 250;
+const HINT_MS = 3200;
+
+/**
+ * Mounts the panels into `root` (any element; the panels are fixed-position and let taps through to the 3D canvas except where a control
+ * stands). Returns the handle. `init` is the `/api/init` answer: the letter, the viewer, the board.
+ */
+export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitResponse): RaceUiHandle {
+  const skins = new Skins();
+  let state: RaceState = { phase: 'loading', elapsedMs: 0, status: null, canFinish: false, xray: false, ranked: false };
+  let receivedAt = performance.now();
+  let letterSeen = false;
+  let sending = false;
+  let hintOverride: string | null = null;
+  let hintTimer: number | undefined;
+  let wasFinished = false;
+
+  const flashHint = (text: string): void => {
+    hintOverride = text;
+    window.clearTimeout(hintTimer);
+    hintTimer = window.setTimeout(() => {
+      hintOverride = null;
+      apply();
+    }, HINT_MS);
+    apply();
+  };
+
+  const press = (id: ControlId): void => {
+    if (id === 'run') ctrl.run();
+    else if (id === 'xray') ctrl.toggleXray();
+    else if (id === 'helper') ctrl.helper();
+    else void finish();
+  };
+
+  async function finish(): Promise<void> {
+    if (sending) return;
+    sending = true;
+    apply();
+    try {
+      const card = await ctrl.finish();
+      if (state.phase !== 'finished') onState({ ...state, phase: 'finished', card: state.card ?? card });
+    } catch {
+      flashHint('Could not send your time. Check your connection and press Finish again.');
+    }
+    sending = false;
+    apply();
+  }
+
+  const hud = createHud(skins, init.user !== null, {
+    press,
+    letter: () => letter.open(false),
+    board: () => sheet.open('board'),
+    results: () => sheet.open('score'),
+    finishBlocked: () => flashHint('It has to run true first. Press Run to test it.'),
+  });
+  const letter = createLetter(
+    skins,
+    init.challenge,
+    () => {
+      letterSeen = true;
+      (ctrl as MaybeBegin).begin?.();
+    },
+    () => {
+      letterSeen = true;
+      apply();
+    }
+  );
+  const sheet = createSheet(skins, ctrl, init, () => apply());
+  const coach = createCoach(skins, hud.controls);
+
+  const rootEl = h('div', 'gf-root', hud.el, coach.el, letter.el, sheet.el);
+  root.append(rootEl);
+
+  /** The state the HUD draws: once the letter is dismissed, a stalled `letter` phase counts as the first working phase. */
+  function apply(): void {
+    const shown: RaceState = state.phase === 'letter' && letterSeen ? { ...state, phase: 'diagnose' } : state;
+    hud.render(shown, { sending, hintOverride });
+    hud.setClock(displayMs(state, receivedAt, performance.now()));
+    sheet.setState(state);
+    const playing = shown.phase === 'diagnose' || shown.phase === 'fixing' || shown.phase === 'runsTrue';
+    if (letterSeen && playing && !letter.isOpen() && !sheet.isOpen()) coach.start();
+  }
+
+  function onState(s: RaceState): void {
+    // A note about the old situation ("it has to run true first") must not outlive it.
+    if (s.phase !== state.phase || s.status !== state.status) hintOverride = null;
+    state = s;
+    receivedAt = performance.now();
+    if (!letterSeen && !letter.isOpen() && s.phase !== 'loading' && s.phase !== 'finished') letter.open(true);
+    apply();
+    const finished = s.phase === 'finished' && s.card !== undefined;
+    if (finished && !wasFinished) sheet.open('score');
+    wasFinished = finished;
+  }
+
+  const off = ctrl.onState(onState);
+  apply();
+  const tick = window.setInterval(() => {
+    if (!document.hidden) hud.setClock(displayMs(state, receivedAt, performance.now()));
+  }, CLOCK_TICK_MS);
+
+  return {
+    pushBoard: (rows, live) => sheet.pushBoard(rows, live),
+    openBoard: () => sheet.open('board'),
+    dispose() {
+      off();
+      window.clearInterval(tick);
+      window.clearTimeout(hintTimer);
+      sheet.dispose();
+      coach.dispose();
+      skins.dispose();
+      rootEl.remove();
+    },
+  };
+}

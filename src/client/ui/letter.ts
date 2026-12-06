@@ -1,0 +1,59 @@
+// The letter card: today's symptom letter on cream paper, over a scrim. Shown when the race opens and again from the HUD's Letter plaque.
+
+import type { Challenge } from '../../shared/api';
+import { MACHINE_TITLES, symptomLine } from './format';
+import { button, h, PAPER_INSET, type Skins } from './dom';
+
+export interface LetterCard {
+  el: HTMLElement;
+  /** `first` is the opening read (the button begins the repair); otherwise it is a re-read (the button returns to the bench). */
+  open(first: boolean): void;
+  close(): void;
+  isOpen(): boolean;
+}
+
+export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => void, onClosed: () => void): LetterCard {
+  const { sender, message } = challenge.letter;
+  const begin = button('gf-primary', 'Begin the repair', () => {
+    const first = begin.dataset.first === '1';
+    card.close();
+    if (first) onBegin();
+  });
+  skins.plaque(begin);
+
+  const body = h(
+    'div',
+    'gf-content',
+    h('p', 'gf-eyebrow', `Repair no. ${challenge.seasonDay}, ${MACHINE_TITLES[challenge.machine]}`),
+    h('h2', 'gf-title', `A letter from ${sender}`),
+    h('p', 'gf-letter-body', message),
+    h('p', 'gf-symptom', h('strong', '', 'What you will notice. '), symptomLine(challenge.symptom)),
+    begin
+  );
+  const sheet = h('section', 'gf-card gf-letter', body);
+  sheet.setAttribute('role', 'dialog');
+  sheet.setAttribute('aria-modal', 'true');
+  sheet.setAttribute('aria-label', `Letter from ${sender}`);
+  sheet.tabIndex = -1;
+  skins.paper(sheet, PAPER_INSET);
+
+  const el = h('div', 'gf-overlay gf-overlay--center', sheet);
+  el.hidden = true;
+
+  const card: LetterCard = {
+    el,
+    open(first) {
+      begin.dataset.first = first ? '1' : '0';
+      begin.textContent = first ? 'Begin the repair' : 'Back to the bench';
+      el.hidden = false;
+      sheet.focus({ preventScroll: true });
+    },
+    close() {
+      if (el.hidden) return;
+      el.hidden = true;
+      onClosed();
+    },
+    isOpen: () => !el.hidden,
+  };
+  return card;
+}

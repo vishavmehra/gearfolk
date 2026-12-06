@@ -3,7 +3,7 @@
 // the webview's CSP for `data:` and `blob:` images is not documented. The element should use `.plaque`, `.medallion` or `.paper`
 // (tokens.css), which give it the flat fallback and `isolation: isolate`.
 
-import { ensureFonts } from '../world/ui/palette.js';
+import { ensureFonts, FONT_BODY, PALETTE } from '../world/ui/palette.js';
 import {
   paintMedallion as drawMedallion,
   paintPaper as drawPaper,
@@ -38,6 +38,15 @@ export interface MedallionOpts {
 export interface PaperOpts {
   /** The brass rule inset from the edge; default true. */
   rule?: boolean;
+  /** How far in the outer rule sits, in CSS pixels; default 16 (the 3D card's). Compact panels use less, to keep their content room. */
+  inset?: number;
+}
+
+export interface SealOpts {
+  /** The small word above the figure. */
+  label: string;
+  /** The figure: a rank, a streak, a count. */
+  figure: number;
 }
 
 /** The medallion painter draws on a fixed 256 px face; the canvas is scaled to the element. */
@@ -78,6 +87,17 @@ function paintInto(
   draw(ctx, logicalW, logicalH);
 }
 
+/** A rounded-rectangle path from `arcTo`, which every browser has (`roundRect` is newer). */
+function roundedRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
 /** Runs `paint` now, and again once the brand fonts have loaded (canvas text never waits for a font on its own). */
 function withFonts(paint: () => void): void {
   paint();
@@ -115,9 +135,56 @@ export function paintMedallion(el: HTMLElement, opts: MedallionOpts): void {
 export function paintPaper(el: HTMLElement, opts: PaperOpts = {}): void {
   const go = (): void => {
     const { width, height } = el.getBoundingClientRect();
-    paintInto(el, width, height, (ctx, w, h) =>
-      drawPaper(ctx, w, h, opts.rule ?? true)
-    );
+    paintInto(el, width, height, (ctx, w, h) => {
+      const rule = opts.rule ?? true;
+      if (opts.inset === undefined || !rule) return drawPaper(ctx, w, h, rule);
+      drawPaper(ctx, w, h, false);
+      ctx.strokeStyle = PALETTE.brass;
+      for (const [offset, line, radius] of [
+        [opts.inset, 3, 8],
+        [opts.inset + 8, 1, 4],
+      ] as const) {
+        ctx.lineWidth = line;
+        roundedRect(ctx, offset, offset, w - 2 * offset, h - 2 * offset, radius);
+        ctx.stroke();
+      }
+    });
   };
+  withFonts(go);
+}
+
+/** Paints a round brass seal (a rank stamp) with a small word and a figure behind `el` (a square element, 56 px or more). */
+export function paintSeal(el: HTMLElement, opts: SealOpts): void {
+  const S = 128;
+  const go = (): void =>
+    paintInto(el, S, S, (ctx) => {
+      const c = S / 2;
+      ctx.clearRect(0, 0, S, S);
+      const g = ctx.createRadialGradient(c, c * 0.8, S * 0.05, c, c, c);
+      g.addColorStop(0, PALETTE.brassLit);
+      g.addColorStop(0.7, PALETTE.brass);
+      g.addColorStop(1, PALETTE.brassDark);
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.arc(c, c, c - 2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(c, c, c - 6, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(c, c, c - 14, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.ink;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      const figure = String(Math.max(0, Math.floor(opts.figure)));
+      ctx.font = `700 18px ${FONT_BODY}`;
+      ctx.fillText(opts.label.toUpperCase(), c, c - 28);
+      ctx.font = `700 ${figure.length > 2 ? 40 : 54}px ${FONT_BODY}`;
+      ctx.fillText(figure, c, c + 12);
+    });
   withFonts(go);
 }

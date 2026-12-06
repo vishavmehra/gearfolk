@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- Fixture page for the DOM panels: served by `npx vite --config tests/ui/vite.preview.config.ts`, driven by tests/ui/shots.ts. Not part of the build. -->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Gearfolk panels preview</title>
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: #1c3030; }
+      /* A stand-in for the 3D bench: a flat walnut table under a teal wall, so the panels are judged over something busy. */
+      #bench { position: fixed; inset: 0; background: linear-gradient(#1f4a4a 0 55%, #5b3a24 55% 100%); }
+      #bench i { position: absolute; border: 10px solid #c9a227; border-radius: 50%; opacity: 0.55; }
+    </style>
+  </head>
+  <body>
+    <div id="bench">
+      <i style="left: 18%; top: 40%; width: 38vmin; height: 38vmin"></i>
+      <i style="left: 50%; top: 52%; width: 24vmin; height: 24vmin; border-style: dashed"></i>
+      <i style="left: 30%; top: 72%; width: 16vmin; height: 16vmin"></i>
+    </div>
+    <div id="ui"></div>
+    <script type="module" src="./preview.ts"></script>
+  </body>
+</html>
