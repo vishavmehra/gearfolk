@@ -1,7 +1,7 @@
 import { context, redis, reddit } from '@devvit/web/server';
-import type { Challenge, DayKey } from '../../shared/api';
+import type { DayKey } from '../../shared/api';
 import { isDateKey } from '../../shared/game/date';
-import { challengeFor } from '../../shared/race';
+import { ApiError } from './errors';
 import { k } from './keys';
 import { today } from './time';
 
@@ -39,10 +39,11 @@ export async function ensureSeasonStart(): Promise<DayKey> {
   return seasonStart();
 }
 
-/** The challenge for a day, with the season's start clamped so an old post never sees a negative season day. */
-export async function challengeOf(day: DayKey): Promise<Challenge> {
-  const s = await seasonStart();
-  return challengeFor(day, s <= day ? s : day);
+/** The logged-in player's id, or a 401. */
+export function needUser(): string {
+  const uid = context.userId;
+  if (!uid) throw new ApiError(401, 'log in first');
+  return uid;
 }
 
 /** The viewer's display name, or 'anonymous' when Reddit does not give one. */

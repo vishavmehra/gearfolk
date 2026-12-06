@@ -1,7 +1,9 @@
 import { Hono } from 'hono';
-import type { OnCommentDeleteRequest, OnPostDeleteRequest, TriggerResponse, UiResponse } from '@devvit/web/shared';
+import type { OnCommentDeleteRequest, OnPostDeleteRequest, SettingsValidationRequest, SettingsValidationResponse, TriggerResponse, UiResponse } from '@devvit/web/shared';
+import { isDateKey } from '../../shared/game/date';
 import { dropPost } from '../core/post';
 import { closeDayNow, ensureRacePost, rollover, setUp } from '../core/rollover';
+import { validPostHour } from '../core/settings';
 import { dropComment } from '../core/share';
 import { today } from '../core/time';
 
@@ -13,6 +15,21 @@ export const internal = new Hono();
 internal.post('/cron/rollover', async (c) => {
   const r = await rollover(today());
   return c.json({ status: r.ran ? 'done' : 'already done' });
+});
+
+// The race post at the mod's hour: a one-off job the rollover schedules when the hour is later than midnight. Repeating it is harmless, because the post has its own guard.
+internal.post('/cron/race-post', async (c) => {
+  const body = (await c.req.json().catch(() => null)) as { data?: { day?: unknown } } | null;
+  const day = body?.data?.day;
+  if (!isDateKey(day) || day !== today()) return c.json({ status: 'ignored' }); // a stale job from another day must not post
+  const r = await ensureRacePost(day);
+  return c.json({ status: r.created ? 'done' : 'already done' });
+});
+
+// The setting's validation: a whole hour 0-23.
+internal.post('/settings/validate-post-hour', async (c) => {
+  const body = (await c.req.json().catch(() => null)) as SettingsValidationRequest<number> | null;
+  return c.json<SettingsValidationResponse>(validPostHour(body?.value));
 });
 
 // ---- Mod menu (the same functions the job calls) -------------------------------------------------------------------------

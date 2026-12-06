@@ -1,9 +1,14 @@
-import { redis } from '@devvit/web/server';
+import { reddit, redis } from '@devvit/web/server';
 import type { DayKey, GazetteData } from '../../shared/api';
 import { dayNumber } from '../../shared/game/date';
+import { GUILD_LABELS } from '../../shared/lists';
 import { readBoard, readLive } from './board';
+import { challengeOf } from './challenge';
+import type { Closing } from './close';
+import { cupFor, duelFor, standings } from './guild';
 import { k } from './keys';
-import { challengeOf } from './post';
+import { seasonStart } from './post';
+import { saboteurPick } from './saboteur';
 import { MACHINE_NAMES, clock } from './share';
 import { touch } from './store';
 
@@ -19,16 +24,36 @@ const TEASERS = [
 
 export const teaserFor = (day: DayKey): string => TEASERS[dayNumber(day) % TEASERS.length] ?? TEASERS[0]!;
 
-/** Collects the day's results into the Gazette: podium, fastest hands, truest tick, streak honours and the town teaser. */
-export async function buildGazette(day: DayKey): Promise<GazetteData> {
-  const [challenge, live, podium, stats, streakRows] = await Promise.all([
+/** The snoovatar image of each name, or null where Reddit has none or will not say; the page draws a monogram medallion for a null (P1.7). */
+async function snoovatars(names: string[]): Promise<Record<string, string | null>> {
+  const out: Record<string, string | null> = {};
+  await Promise.all(
+    [...new Set(names)].map(async (name) => {
+      try {
+        out[name] = (await reddit.getSnoovatarUrl(name)) ?? null;
+      } catch {
+        out[name] = null;
+      }
+    })
+  );
+  return out;
+}
+
+/** Collects the day's results into the Gazette: podium, honours, streaks, the town teaser, and what the close learned (rare build, how it was solved, guilds, cup, duel, ribbons, badges, Saboteur credit). */
+export async function buildGazette(day: DayKey, closing?: Closing): Promise<GazetteData> {
+  const [challenge, live, podium, stats, streakRows, table, cup, duel, pick] = await Promise.all([
     challengeOf(day),
     readLive(day),
     readBoard(day, 3),
     redis.hGetAll(k.stats(day)),
     redis.zRange(k.streaks(day), 0, 2, { by: 'rank', reverse: true }),
+    standings(day),
+    cupFor(day),
+    duelFor(day),
+    seasonStart().then((s) => saboteurPick(day, s <= day ? s : day)),
   ]);
   const names = streakRows.length ? await redis.hMGet(k.names(day), streakRows.map((r) => r.member)) : [];
+  const avatars = await snoovatars([...podium.map((r) => r.name), ...(closing?.ribbonsPodium ?? []).map((r) => r.name)]);
   return {
     day,
     machine: challenge.machine,
@@ -40,6 +65,16 @@ export async function buildGazette(day: DayKey): Promise<GazetteData> {
       .map((r, i) => ({ name: names[i] ?? 'anonymous', value: r.score }))
       .filter((s) => s.value >= 2),
     townTeaser: teaserFor(day),
+    ...(closing?.rareBuild ? { rareBuild: closing.rareBuild } : {}),
+    ...(closing && closing.solutions.length > 0 ? { solutions: closing.solutions } : {}),
+    ...(closing && closing.rareFinders.length > 0 ? { rareFinders: closing.rareFinders } : {}),
+    ...(table.length > 0 ? { guilds: table } : {}),
+    ...(closing && closing.ribbonsPodium.length > 0 ? { ribbonsPodium: closing.ribbonsPodium } : {}),
+    ...(closing && closing.badges.length > 0 ? { badges: closing.badges } : {}),
+    ...(cup ? { cup } : {}),
+    ...(duel ? { duel } : {}),
+    ...(Object.keys(avatars).length > 0 ? { snoovatars: avatars } : {}),
+    ...(pick ? { saboteur: { credit: pick.name, machine: pick.design.machine, votes: pick.votes } } : {}),
   };
 }
 
@@ -66,6 +101,20 @@ export function gazetteMarkdown(g: GazetteData): string {
   if (g.streaks.length > 0) {
     lines.push(`**Streak honours:** ${g.streaks.map((s) => `${esc(s.name)} (${s.value} days)`).join(', ')}`, '');
   }
+  if (g.rareBuild) {
+    const more = g.rareFinders && g.rareFinders.length > 1 ? ` and ${g.rareFinders.length - 1} more` : '';
+    lines.push(`**Rare build:** ${esc(g.rareBuild.name)}${more}`, '');
+  }
+  if (g.guilds && g.guilds.length > 0) lines.push(`**Guilds:** ${g.guilds.map((s) => `${GUILD_LABELS[s.guild]} ${s.score}`).join(', ')}`, '');
+  if (g.cup && g.cup.standings.length > 0) {
+    lines.push(`**Guild Cup, ${g.cup.week}:** ${g.cup.standings.map((s) => `${GUILD_LABELS[s.guild]} ${s.total}`).join(', ')}`, '');
+  }
+  if (g.duel) {
+    const verdict = g.duel.winner ? `${GUILD_LABELS[g.duel.winner]} wins the weekend` : 'still to be settled';
+    lines.push(`**Weekend duel:** ${GUILD_LABELS[g.duel.a]} ${g.duel.scoreA} against ${GUILD_LABELS[g.duel.b]} ${g.duel.scoreB}, ${verdict}`, '');
+  }
+  if (g.ribbonsPodium && g.ribbonsPodium.length > 0) lines.push(`**Crowd ribbons:** ${g.ribbonsPodium.map((r) => `${esc(r.name)} (${r.value})`).join(', ')}`, '');
+  if (g.saboteur) lines.push(`**Saboteur Saturday:** the fault was designed by ${esc(g.saboteur.credit)}, with ${g.saboteur.votes} votes`, '');
   lines.push(`*${g.townTeaser}*`);
   return lines.join('\n');
 }

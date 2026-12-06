@@ -1,8 +1,11 @@
 import { reddit, redis } from '@devvit/web/server';
 import type { DayKey, PostData } from '../../shared/api';
+import { closeDay } from './close';
 import { buildGazette, gazetteMarkdown, saveGazette } from './gazette';
 import { k } from './keys';
-import { challengeOf, ensureSeasonStart, rememberPost } from './post';
+import { challengeOf } from './challenge';
+import { ensureSeasonStart, rememberPost } from './post';
+import { postHourUtc, schedulePost } from './settings';
 import { touch } from './store';
 import { addDays, today } from './time';
 
@@ -55,7 +58,7 @@ export async function ensureRacePost(day: DayKey): Promise<Ensured> {
 export async function ensureGazettePost(day: DayKey): Promise<Ensured> {
   const have = await redis.get(k.gazPost(day));
   if (have) return { postId: have, created: false };
-  const data = await buildGazette(day);
+  const data = await buildGazette(day, await closeDay(day));
   await saveGazette(data);
   const postData: PostData = { kind: 'gazette', day };
   const post = await reddit.submitCustomPost({
@@ -75,6 +78,14 @@ export interface RolloverResult {
   ran: boolean;
   gazette?: Ensured;
   race?: Ensured;
+  /** True when the mod's post hour is later than now and the race post was handed to the scheduler instead of being created. */
+  scheduled?: boolean;
+}
+
+/** Today's race post at the mod's chosen hour (P2): at midnight (the default, or the fallback) it goes up now; later it is left to a one-off scheduled job. */
+async function openRace(day: DayKey): Promise<{ race?: Ensured; scheduled?: boolean }> {
+  if (await schedulePost(day, await postHourUtc())) return { scheduled: true };
+  return { race: await ensureRacePost(day) };
 }
 
 /**
@@ -89,8 +100,7 @@ export async function rollover(newDay: DayKey = today()): Promise<RolloverResult
     const prev = addDays(newDay, -1);
     const raced = !!(await redis.get(k.dayPost(prev)));
     const gazette = raced ? await ensureGazettePost(prev) : undefined; // no Gazette for a day the app had no race on
-    const race = await ensureRacePost(newDay);
-    return { ran: true, gazette, race };
+    return { ran: true, gazette, ...(await openRace(newDay)) };
   } catch (e) {
     await redis.del(k.rollover(newDay)); // let the next try start over
     throw e;

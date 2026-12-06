@@ -1,11 +1,11 @@
 import { redis } from '@devvit/web/server';
 import type { DayKey, Guild } from '../../shared/api';
 import { dayNumber, isDateKey } from '../../shared/game/date';
+import { isBadgeId, isGuild } from '../../shared/lists';
+import type { BadgeId } from '../../shared/lists';
 import { k } from './keys';
 import { touch } from './store';
-
-export const GUILDS: readonly Guild[] = ['brass', 'walnut', 'teal', 'lamplight'];
-export const isGuild = (v: unknown): v is Guild => GUILDS.includes(v as Guild);
+import { addDays } from './time';
 
 /** One player's saved record (`user:{uid}`). `days` is 14 characters, the last one being `last`. */
 export interface UserRec {
@@ -16,6 +16,11 @@ export interface UserRec {
   days: string;
   flairOn: boolean;
   guild?: Guild;
+  /** The day the guild was last chosen or left: a guild can be changed once a week. */
+  guildDay?: DayKey;
+  /** The category badge won at the last close, and the day that close was for; it shows the day after (P1.6). */
+  badge?: BadgeId;
+  badgeDay?: DayKey;
   seasonTotal: number;
   daysRaced: number;
   longest: number;
@@ -49,13 +54,16 @@ export async function loadUser(uid: string): Promise<UserRec | null> {
     days: /^[01]{14}$/.test(h.days ?? '') ? (h.days as string) : BLANK_DAYS,
     flairOn: h.flairOn === '1',
     guild: isGuild(h.guild) ? h.guild : undefined,
+    guildDay: isDateKey(h.guildDay) ? h.guildDay : undefined,
+    badge: isBadgeId(h.badge) && isDateKey(h.badgeDay) ? h.badge : undefined,
+    badgeDay: isBadgeId(h.badge) && isDateKey(h.badgeDay) ? h.badgeDay : undefined,
     seasonTotal: num(h.seasonTotal),
     daysRaced: num(h.daysRaced),
     longest: num(h.longest),
   };
 }
 
-/** Writes the record (guild is kept apart: it has its own endpoint) and refreshes the 30-day expiry. */
+/** Writes the record (guild and badge are kept apart: they have their own writers) and refreshes the 30-day expiry. */
 export async function saveUser(uid: string, r: UserRec): Promise<void> {
   const key = k.user(uid);
   await redis.hSet(key, {
@@ -78,6 +86,10 @@ export function daysAt(r: UserRec, day: DayKey): string {
   const gap = Math.min(Math.max(dayNumber(day) - dayNumber(r.last), 0), 14);
   return (r.days + '0'.repeat(gap)).slice(-14);
 }
+
+/** The one-day category badge to show on `day`: the one won at yesterday's close. */
+export const activeBadge = (r: UserRec | null, day: DayKey): BadgeId | undefined =>
+  r?.badge && r.badgeDay === addDays(day, -1) ? r.badge : undefined;
 
 /** The streak to show on `day`: it lives while the last ranked day is today or yesterday. */
 export function shownStreak(r: UserRec | null, day: DayKey): number {

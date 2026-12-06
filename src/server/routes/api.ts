@@ -2,10 +2,18 @@ import { Hono } from 'hono';
 import type { FlairRequest, FlairResponse, FinishResponse, GuildRequest, ShareResponse, StartResponse } from '../../shared/api';
 import { ApiError } from '../core/errors';
 import { setFlair } from '../core/flair';
+import { guildState, setGuild } from '../core/guild';
+import { resolvePost } from '../core/post';
 import { finishRace, MAX_BODY, startRace } from '../core/race';
+import { replay } from '../core/replay';
+import { giveRibbon, ribbons } from '../core/ribbons';
+import { saboteurDay, saboteurState, submitSaboteur, voteSaboteur } from '../core/saboteur';
+import { stats } from '../core/season';
 import { shareScore } from '../core/share';
 import { today } from '../core/time';
-import { board, dayParam, gazette, init, replay, setGuild, stats } from '../core/views';
+import { town } from '../core/town';
+import { board, dayParam, gazette, init } from '../core/views';
+import { context } from '@devvit/web/server';
 
 /** Endpoints the client calls (`/api/*`). Request and response shapes are in `shared/api.ts` (`ApiEndpoints`). */
 export const api = new Hono();
@@ -38,7 +46,7 @@ api.post('/flair', async (c) => {
 
 api.get('/gazette', async (c) => c.json(await gazette(c.req.query('day'))));
 
-api.get('/replay', async (c) => c.json(await replay(c.req.query('day'))));
+api.get('/replay', async (c) => c.json(await replay(dayParam(c.req.query('day'), (await resolvePost()).day))));
 
 api.post('/guild', async (c) => {
   const body = (await c.req.json().catch(() => null)) as Partial<GuildRequest> | null;
@@ -46,3 +54,20 @@ api.post('/guild', async (c) => {
 });
 
 api.get('/stats', async (c) => c.json(await stats()));
+
+api.get('/guild', async (c) => c.json(await guildState(dayParam(c.req.query('day'), today()))));
+
+/** The JSON body of a POST, or null when it is missing or malformed (the handlers answer 400 for a null). */
+const bodyOf = (c: { req: { json: () => Promise<unknown> } }): Promise<unknown> => c.req.json().catch(() => null);
+
+api.get('/ribbons', async (c) => c.json(await ribbons(dayParam(c.req.query('day'), (await resolvePost()).day))));
+
+api.post('/ribbon', async (c) => c.json(await giveRibbon(await bodyOf(c))));
+
+api.get('/town', async (c) => c.json(await town((await resolvePost()).day)));
+
+api.get('/saboteur', async (c) => c.json(await saboteurState(saboteurDay(c.req.query('day')), context.userId)));
+
+api.post('/saboteur', async (c) => c.json(await submitSaboteur(await bodyOf(c))));
+
+api.post('/saboteur/vote', async (c) => c.json(await voteSaboteur(await bodyOf(c))));
