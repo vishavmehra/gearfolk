@@ -21,6 +21,8 @@ declare module '@devvit/web/server' {
     hIncrBy(key: string, field: string, value: number): Promise<number>;
     zAdd(key: string, ...members: Member[]): Promise<number>;
     zCard(key: string): Promise<number>;
+    zIncrBy(key: string, member: string, value: number): Promise<number>;
+    zRem(key: string, members: string[]): Promise<number>;
     zScore(key: string, member: string): Promise<number | undefined>;
     zRank(key: string, member: string): Promise<number | undefined>;
     zRange(key: string, start: number | string, stop: number | string, options?: { by: 'score' | 'lex' | 'rank'; reverse?: boolean }): Promise<Member[]>;
@@ -32,7 +34,12 @@ declare module '@devvit/web/server' {
     setUserFlair(opts: { subredditName: string; username: string; text?: string }): Promise<void>;
     removeUserFlair(subredditName: string, username: string): Promise<void>;
     getCurrentUsername(): Promise<string | undefined>;
+    getSnoovatarUrl(username: string): Promise<string | undefined>;
   };
+
+  export const scheduler: { runJob(job: { name: string; data?: JsonObject; runAt: Date }): Promise<string> };
+
+  export const settings: { get<T = string | number | boolean | string[] | undefined>(name: string): Promise<T | undefined> };
 
   export const realtime: { send(channel: string, msg: JsonValue): Promise<void> };
 

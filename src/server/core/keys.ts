@@ -19,4 +19,20 @@ export const k = {
   user: (uid: string) => `user:${uid}`,
   share: (d: DayKey) => `share:${d}`,
   gazette: (d: DayKey) => `gazette:${d}`,
+  // P1 and P2
+  fp: (d: DayKey) => `fp:${d}`, // fingerprint -> how many finishers share it (P1.1)
+  gld: (d: DayKey) => `gld:${d}`, // uid -> the guild the player was in when they finished (P1.4)
+  gm: (d: DayKey, guild: string) => `gm:${d}:${guild}`, // uid -> total, one zset per guild (P1.4)
+  guildDay: (d: DayKey) => `g:${d}`, // guild -> that day's guild score (P1.4)
+  cup: (week: string) => `cup:${week}`, // guild -> the week's total (P1.5)
+  season: (n: number) => `season:${n}`, // uid -> season total (P1.10)
+  town: 'town', // district -> awake day (P1.8); holds no user data, no TTL
+  rib: (d: DayKey) => `rib:${d}`, // uid -> ribbons received (P1.3)
+  ribv: (d: DayKey, uid: string) => `ribv:${d}:${uid}`, // card uid -> '1' for each ribbon this giver has given (P1.3)
+  closed: (d: DayKey) => `closed:${d}`, // set when the day's close began: ribbons stop
+  badges: (d: DayKey) => `badges:${d}`, // uid -> badge won at that day's close (P1.6)
+  sab: (sat: DayKey) => `sab:${sat}`, // designer uid -> JSON design (P2)
+  sabv: (sat: DayKey) => `sabv:${sat}`, // designer uid -> votes (P2)
+  sabu: (sat: DayKey, uid: string) => `sabu:${sat}:${uid}`, // designer uid -> '1' for each vote this voter cast (P2)
+  sabPick: (sat: DayKey) => `sabpick:${sat}`, // JSON of the chosen design and its challenge (P2)
 } as const;

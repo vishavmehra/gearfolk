@@ -1,9 +1,9 @@
 // Test harness for the server lane: a Map-backed fake Redis that records expiries, fakes for the Reddit client, realtime and request
 // context, and a fake race core (so these tests do not depend on the real generator, solver or scoring).
 import { vi } from 'vitest';
-import type { Challenge, ScoreCard } from '../../src/shared/api';
+import type { Challenge, PartClass, SaboteurDesign, SaboteurOption, ScoreCard } from '../../src/shared/api';
 import { dayNumber } from '../../src/shared/game/date';
-import type { ScoreInput } from '../../src/shared/race';
+import type { SaboteurCheck, ScoreInput } from '../../src/shared/race';
 
 type Zmember = { member: string; score: number };
 
@@ -106,6 +106,19 @@ export class FakeRedis {
     for (const m of members) z.set(m.member, m.score);
     return members.length;
   }
+  async zIncrBy(key: string, member: string, n: number): Promise<number> {
+    const z = this.zset(key);
+    const v = (z.get(member) ?? 0) + n;
+    z.set(member, v);
+    return v;
+  }
+  async zRem(key: string, members: string[]): Promise<number> {
+    const z = this.zsets.get(key);
+    let n = 0;
+    for (const m of members) if (z?.delete(m)) n++;
+    if (z && z.size === 0) this.zsets.delete(key);
+    return n;
+  }
   async zCard(key: string): Promise<number> {
     return this.zsets.get(key)?.size ?? 0;
   }
@@ -124,7 +137,7 @@ export class FakeRedis {
   async zRange(key: string, start: number, stop: number, opts?: { reverse?: boolean; by?: string }): Promise<Zmember[]> {
     const all = this.sorted(key);
     if (opts?.reverse) all.reverse();
-    return all.slice(start, stop + 1);
+    return all.slice(start, stop < 0 ? all.length + stop + 1 : stop + 1);
   }
 }
 
@@ -144,6 +157,13 @@ export class FakeReddit {
   setUserFlair = vi.fn(async (_o: unknown) => undefined);
   removeUserFlair = vi.fn(async (_s: string, _u: string) => undefined);
   getCurrentUsername = vi.fn(async () => fake.context.username);
+  /** Snoovatar urls by name; a name that is missing has none, and `'throw'` makes the lookup fail. */
+  snoovatars: Record<string, string | 'throw'> = {};
+  getSnoovatarUrl = vi.fn(async (name: string) => {
+    const url = this.snoovatars[name];
+    if (url === 'throw') throw new Error('account unavailable');
+    return url;
+  });
 
   async submitCustomPost(o: { title: string; entry?: string; postData?: Record<string, unknown>; textFallback?: { text: string } }) {
     const id = `t3_post${this.posts.length + 1}`;
@@ -166,6 +186,7 @@ export class FakeReddit {
     Reflect.deleteProperty(this, 'submitCustomPost'); // drop a test's override
     this.setUserFlair.mockClear();
     this.removeUserFlair.mockClear();
+    this.snoovatars = {};
   }
 }
 
@@ -173,6 +194,25 @@ export class FakeRealtime {
   sent: { channel: string; msg: unknown }[] = [];
   send = vi.fn(async (channel: string, msg: unknown) => {
     this.sent.push({ channel, msg });
+  });
+}
+
+export class FakeScheduler {
+  jobs: { name: string; data?: Record<string, unknown>; runAt: Date }[] = [];
+  fail = false;
+  runJob = vi.fn(async (job: { name: string; data?: Record<string, unknown>; runAt: Date }) => {
+    if (this.fail) throw new Error('scheduler down');
+    this.jobs.push(job);
+    return `job${this.jobs.length}`;
+  });
+}
+
+export class FakeSettings {
+  values: Record<string, unknown> = {};
+  fail = false;
+  get = vi.fn(async (name: string) => {
+    if (this.fail) throw new Error('settings down');
+    return this.values[name];
   });
 }
 
@@ -188,15 +228,26 @@ export const fake = {
   redis: new FakeRedis(),
   reddit: new FakeReddit(),
   realtime: new FakeRealtime(),
+  scheduler: new FakeScheduler(),
+  settings: new FakeSettings(),
   context: { userId: undefined, username: undefined, postId: undefined, postData: undefined, subredditName: 'gearfolk_race_dev' } as FakeContext,
 };
 
 /** The factory for `vi.mock('@devvit/web/server', ...)`. */
-export const devvitServerMock = () => ({ redis: fake.redis, reddit: fake.reddit, realtime: fake.realtime, context: fake.context });
+export const devvitServerMock = () => ({
+  redis: fake.redis,
+  reddit: fake.reddit,
+  realtime: fake.realtime,
+  scheduler: fake.scheduler,
+  settings: fake.settings,
+  context: fake.context,
+});
 
 // ---- The fake race core ------------------------------------------------------------------------------------------------
 
 export const GOOD_PART = 'p_good';
+/** An in-band alternative: it runs, and the classifier calls it `near`. */
+export const NEAR_PART = 'p_near';
 
 export const fakeChallenge = (day: string, seasonStart: string): Challenge => ({
   day,
@@ -222,20 +273,54 @@ export const fakeRace = {
   precision: 100,
   challengeFor: vi.fn(fakeChallenge),
   checkBuild: vi.fn((_c: Challenge, build: Record<string, string>) =>
-    build.s1 === GOOD_PART ? { ok: true as const, solve: {} as never } : { ok: false as const, reason: 'not_running' as const }
+    build.s1 === GOOD_PART || build.s1 === NEAR_PART ? { ok: true as const, solve: {} as never } : { ok: false as const, reason: 'not_running' as const }
   ),
   scoreRun: vi.fn(fakeScore),
 };
 
-/** The factory for `vi.mock('../../src/shared/race', ...)`: the real `fingerprint` and `isToday`, fake generator, checker and scorer. */
+/** The race-core P1 functions, as simple stand-ins: the real ones are the race lane's and have their own tests. */
+export const fakeClassify = (c: Challenge): Record<string, PartClass> =>
+  Object.fromEntries(c.tray.map((t) => [t.partId, t.partId === GOOD_PART ? 'exact' : t.partId === NEAR_PART ? 'near' : 'wrong']));
+/** 0 when everyone built alike, up to 100 for a build nobody else made. */
+export const fakeOriginality = (count: number, total: number): number => (total <= 1 ? 0 : Math.round(100 * (1 - count / total)));
+export const fakeRare = (count: number, total: number): boolean => total >= 3 && count / total <= 0.34;
+/** 10 points for each decor item put on a real anchor, at most 50. */
+export const fakeStyle = (decor: Record<string, string> | undefined, anchors: readonly string[]): number =>
+  Math.min(50, 10 * Object.keys(decor ?? {}).filter((a) => anchors.includes(a)).length);
+
+export const FAKE_OPTIONS: SaboteurOption[] = [{ machine: 'belfry', sockets: [{ socket: 's1', partIds: ['p_bad', GOOD_PART, NEAR_PART, 'p_other'] }] }];
+/** Accepts any part of the list except the working one (it "runs fine"), on the one repairable socket. */
+export const fakeValidateSaboteur = (d: SaboteurDesign, day: string, start: string): SaboteurCheck => {
+  const opt = FAKE_OPTIONS.find((o) => o.machine === d.machine);
+  if (!opt || !opt.sockets.some((s) => s.partIds.includes(d.partId))) return { ok: false, reason: d.socket === 'hardware' ? 'unreachable' : 'unknown' };
+  if (!opt.sockets.some((s) => s.socket === d.socket)) return { ok: false, reason: 'unreachable' };
+  if (d.partId === GOOD_PART || d.partId === NEAR_PART) return { ok: false, reason: 'runs_fine' };
+  return { ok: true, fault: {} as never, challenge: { ...fakeChallenge(day, start), faultyPartId: d.partId, letter: { sender: 'Saboteur', message: 'A fault from the town.' } } };
+};
+
+/** The factory for `vi.mock('../../src/shared/race', ...)`: the real `fingerprint`, `isToday`, `flourishAnchors` and `isValidDecor`; a fake generator, checker, scorer and the fake P1 functions above. */
 export const raceMock = (orig: Record<string, unknown>) => ({
   ...orig,
   challengeFor: (...a: Parameters<typeof fakeChallenge>) => fakeRace.challengeFor(...a),
   checkBuild: (...a: Parameters<typeof fakeRace.checkBuild>) => fakeRace.checkBuild(...a),
   scoreRun: (i: ScoreInput) => fakeRace.scoreRun(i),
+  classifyTray: fakeClassify,
+  originalityPoints: fakeOriginality,
+  isRareBuild: fakeRare,
+  stylePoints: fakeStyle,
+  saboteurOptions: () => FAKE_OPTIONS,
+  validateSaboteur: (...a: Parameters<typeof fakeValidateSaboteur>) => fakeValidateSaboteur(...a),
 });
 
 // ---- Scenario helpers ---------------------------------------------------------------------------------------------------
+
+/** A challenge whose tray holds the intended part, an in-band alternative and a wrong one: what the classifier needs to tell apart. */
+export const useNearTray = (): void => {
+  fakeRace.challengeFor.mockImplementation((day, start) => ({
+    ...fakeChallenge(day, start),
+    tray: [GOOD_PART, NEAR_PART, 'p_bad'].map((partId) => ({ partId, quantity: 1 })),
+  }));
+};
 
 export const DAY = '2026-12-08';
 export const NOON = `${DAY}T12:00:00.000Z`;
@@ -246,11 +331,17 @@ export function resetWorld(at: string = NOON): void {
   fake.reddit.reset();
   fake.realtime.sent = [];
   fake.realtime.send.mockClear();
+  fake.scheduler.jobs = [];
+  fake.scheduler.fail = false;
+  fake.scheduler.runJob.mockClear();
+  fake.settings.values = {};
+  fake.settings.fail = false;
   fake.context.userId = undefined;
   fake.context.username = undefined;
   fake.context.postId = undefined;
   fake.context.postData = undefined;
   fakeRace.precision = 100;
+  fakeRace.challengeFor.mockImplementation(fakeChallenge);
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(at));
 }
@@ -276,6 +367,6 @@ export function openPost(postId: string, kind: 'race' | 'gazette', day: string):
 
 /** Every key must expire within 30 days, except the config hash, which holds no user data. */
 export function keysWithoutTtl(): string[] {
-  const exempt = (k: string) => k === 'cfg' || k.startsWith('post:');
+  const exempt = (k: string) => k === 'cfg' || k === 'town' || k.startsWith('post:');
   return fake.redis.keys().filter((key) => !exempt(key) && !((fake.redis.ttl.get(key) ?? 0) > 0 && (fake.redis.ttl.get(key) ?? 0) <= 2_592_000));
 }

@@ -21,7 +21,19 @@
   },
   "scheduler": {
     "tasks": {
-      "rollover": { "endpoint": "/internal/cron/rollover", "cron": "0 0 * * *" }
+      "rollover": { "endpoint": "/internal/cron/rollover", "cron": "0 0 * * *" },
+      "race-post": { "endpoint": "/internal/cron/race-post" }
+    }
+  },
+  "settings": {
+    "subreddit": {
+      "postHourUtc": {
+        "type": "number",
+        "label": "Race post hour (UTC, 0-23)",
+        "helpText": "The hour the daily race post goes up. 0 posts it at midnight UTC with the Gazette. A later hour is scheduled by the app; if scheduling fails the post goes up at midnight.",
+        "defaultValue": 0,
+        "validationEndpoint": "/internal/settings/validate-post-hour"
+      }
     }
   },
   "menu": {

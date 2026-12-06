@@ -1,21 +1,36 @@
 import { context, redis } from '@devvit/web/server';
-import type { Command, DayKey, FinishRequest, FinishResponse, ScoreCard, StartResponse } from '../../shared/api';
+import type { Challenge, Command, DayKey, FinishRequest, FinishResponse, Guild, ScoreCard, StartResponse } from '../../shared/api';
 import { isDateKey } from '../../shared/game/date';
-import { checkBuild, fingerprint, isToday, scoreRun } from '../../shared/race';
+import { REPLAY_MAX_BYTES } from '../../shared/lists';
+import {
+  checkBuild,
+  classifyTray,
+  fingerprint,
+  flourishAnchors,
+  isRareBuild,
+  isToday,
+  isValidDecor,
+  originalityPoints,
+  scoreRun,
+  stylePoints,
+} from '../../shared/race';
 import { publish, boardScore, rankOf, readBoard, readLive, TOP_N } from './board';
 import { ApiError } from './errors';
-import { refreshFlair } from './flair';
+import { flairExtras, refreshFlair } from './flair';
+import { refreshGuildScore } from './guild';
 import { k } from './keys';
-import { challengeOf, resolvePost, viewerName } from './post';
+import { SEASON } from './season';
+import { wakeDistrict } from './town';
+import { challengeOf } from './challenge';
+import { resolvePost, viewerName } from './post';
 import { touch } from './store';
-import { now } from './time';
+import { now, today } from './time';
 import { blankUser, loadUser, recordRankedDay, saveUser } from './user';
 
 /** Largest finish body, in characters. */
 export const MAX_BODY = 16 * 1024;
 const MAX_BUILD_ENTRIES = 40;
 const MAX_ACTIONS = 300;
-const MAX_ACTIONS_JSON = 4096;
 const MAX_COUNT = 200;
 /** What a practice run is timed as when the client sent no actions: the end of the speed scale, so it scores no speed points. */
 const PRACTICE_DEFAULT_MS = 600_000;
@@ -60,12 +75,11 @@ function cleanCommand(v: unknown): Command | null {
   }
 }
 
-/** Keeps the well-formed actions, at most 300, and trims the tail until the stored JSON fits in 4 KB. */
+/** Keeps the well-formed actions while they are at most 300 and their JSON fits in `REPLAY_MAX_BYTES`; a longer record is dropped whole, because a replay that stops half way shows nothing. */
 export function cleanActions(v: unknown): Command[] {
-  if (!Array.isArray(v)) return [];
-  const list = v.slice(0, MAX_ACTIONS).map(cleanCommand).filter((c): c is Command => c !== null);
-  while (list.length > 0 && JSON.stringify(list).length > MAX_ACTIONS_JSON) list.pop();
-  return list;
+  if (!Array.isArray(v) || v.length > MAX_ACTIONS) return [];
+  const list = v.map(cleanCommand).filter((c): c is Command => c !== null);
+  return JSON.stringify(list).length > REPLAY_MAX_BYTES ? [] : list;
 }
 
 export interface ParsedFinish {
@@ -133,6 +147,19 @@ function practiceMs(req: ParsedFinish): number {
   return last > 0 ? Math.min(last, PRACTICE_MAX_MS) : PRACTICE_DEFAULT_MS;
 }
 
+/** The card of a run: the scorer's marks, the style points of the flourishes (counted in the total from the finish) and whether the fix is the intended part or a near one. */
+function cardOf(challenge: Challenge, req: ParsedFinish, ms: number): ScoreCard {
+  const base = scoreRun({ challenge, build: req.build, ms, swaps: req.swaps, runs: req.runs, helper: req.helper });
+  const flourish = req.decor && Object.keys(req.decor).length > 0 ? stylePoints(req.decor, flourishAnchors(challenge.machine)) : 0;
+  const fixed = classifyTray(challenge)[req.build[challenge.faultySocket] ?? ''];
+  return {
+    ...base,
+    total: base.total + flourish,
+    ...(flourish > 0 ? { flourish } : {}),
+    ...(fixed === 'exact' || fixed === 'near' ? { fixClass: fixed } : {}),
+  };
+}
+
 /**
  * `POST /api/race/finish`. Ranked only for a logged-in player on the post's day when that day is today (UTC), the first time, and only
  * with a start stamp: the elapsed time is the server's finish stamp minus its start stamp. Anything else is practice and writes nothing.
@@ -152,13 +179,11 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
     if (!Number(await redis.hGet(runKey, 'start'))) throw new ApiError(409, 'start the race before finishing it');
   }
 
+  if (!isValidDecor(challenge.machine, req.decor)) throw new ApiError(400, 'decor is not allowed on this machine');
   const checked = checkBuild(challenge, req.build);
   if (!checked.ok) throw new ApiError(422, 'that build does not run', checked.reason);
 
-  if (!rankable) {
-    const card = scoreRun({ challenge, build: req.build, ms: practiceMs(req), swaps: req.swaps, runs: req.runs, helper: req.helper });
-    return respond(post.day, { ...card, ranked: false, practice: true });
-  }
+  if (!rankable) return respond(post.day, { ...cardOf(challenge, req, practiceMs(req)), ranked: false, practice: true });
 
   // The claim: only the request that wins this hSetNX ranks the run, so a repeat or a parallel finish can never score twice.
   if (!(await redis.hSetNX(runKey, 'finish', String(t)))) {
@@ -167,34 +192,46 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
     return respond(post.day, await withRank(post.day, uid, JSON.parse(stored) as ScoreCard));
   }
   const ms = Math.max(0, t - Number(await redis.hGet(runKey, 'start')));
+  const name = await viewerName();
+  const prev = (await loadUser(uid)) ?? blankUser(name);
+
+  // The fingerprint count and the racer count are taken first, so the card can say how rare the build is among the finishers so far.
+  const fp = fingerprint(req.build, req.decor);
+  const [count, racers] = await Promise.all([redis.hIncrBy(k.fp(post.day), fp, 1), redis.hIncrBy(k.stats(post.day), 'racers', 1)]);
   const card: ScoreCard = {
-    ...scoreRun({ challenge, build: req.build, ms, swaps: req.swaps, runs: req.runs, helper: req.helper }),
+    ...cardOf(challenge, req, ms),
     ranked: true,
     practice: false,
+    originality: originalityPoints(count, racers), // provisional, and not in `total`: the close adds the final figure (and the ribbons)
+    ...(isRareBuild(count, racers) ? { rareBuild: true } : {}),
   };
-  const name = await viewerName();
-  await recordRank(post.day, uid, name, card, req, ms);
+  await recordRank(post.day, uid, name, card, req, fp, ms, prev.guild);
 
-  const rec = recordRankedDay((await loadUser(uid)) ?? blankUser(name), post.day, card.total);
+  const rec = recordRankedDay(prev, post.day, card.total);
   await saveUser(uid, { ...rec, name });
   await redis.zAdd(k.streaks(post.day), { member: uid, score: rec.streak });
-  await touch(k.streaks(post.day));
-  if (rec.flairOn) await refreshFlair(name, rec.streak);
+  await redis.zIncrBy(k.season(SEASON), uid, card.total);
+  await touch(k.streaks(post.day), k.season(SEASON));
+  await wakeDistrict(challenge.machine, post.day);
+  if (rec.flairOn) await refreshFlair(name, rec.streak, await flairExtras(rec, today()));
 
   const out = await respond(post.day, await withRank(post.day, uid, card));
   await publish(post.day, out.board, out.live);
   return out;
 }
 
-/** Writes a ranked run: the run hash, the board entry, the day's stats. Every key gets the 30-day expiry. */
-async function recordRank(day: DayKey, uid: string, name: string, card: ScoreCard, req: ParsedFinish, ms: number): Promise<void> {
+/** Writes a ranked run: the run hash, the board entry, the guild's table, the day's stats. Every key gets the 30-day expiry. */
+async function recordRank(day: DayKey, uid: string, name: string, card: ScoreCard, req: ParsedFinish, fp: string, ms: number, guild: Guild | undefined): Promise<void> {
   const runKey = k.run(day, uid);
   await redis.hSet(runKey, {
     total: String(card.total),
+    base: String(card.total), // the total at the finish: the close adds the bonus to this
+    bonus: '0',
     card: JSON.stringify(card),
     build: JSON.stringify(req.build),
-    fp: fingerprint(req.build, req.decor),
+    fp,
     actions: JSON.stringify(req.actions),
+    ...(req.decor && Object.keys(req.decor).length > 0 ? { decor: JSON.stringify(req.decor) } : {}),
   });
   await redis.zAdd(k.lb(day), { member: uid, score: boardScore(card.total, ms) });
   await redis.hSet(k.names(day), { [uid]: name });
@@ -202,11 +239,16 @@ async function recordRank(day: DayKey, uid: string, name: string, card: ScoreCar
 
   const statsKey = k.stats(day);
   const s = await redis.hGetAll(statsKey);
-  await redis.hIncrBy(statsKey, 'racers', 1);
   await redis.hIncrBy(statsKey, 'sum', Math.round(card.total));
   // ponytail: read-then-write for the day's best marks; a rare tie of two simultaneous finishers keeps one of them, which is harmless
   if (s.bestMs === undefined || ms < Number(s.bestMs)) await redis.hSet(statsKey, { bestMs: String(ms), fastName: name });
   if (s.tickPts === undefined || card.precision > Number(s.tickPts)) await redis.hSet(statsKey, { tickPts: String(card.precision), tickName: name });
 
-  await touch(runKey, k.lb(day), k.names(day), k.ms(day), statsKey);
+  if (guild) {
+    await redis.zAdd(k.gm(day, guild), { member: uid, score: card.total });
+    await redis.hSet(k.gld(day), { [uid]: guild });
+    await touch(k.gm(day, guild), k.gld(day));
+    await refreshGuildScore(day, guild);
+  }
+  await touch(runKey, k.lb(day), k.names(day), k.ms(day), statsKey, k.fp(day));
 }

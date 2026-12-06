@@ -167,7 +167,7 @@ describe('POST /api/race/finish', () => {
     expect((await call('POST', '/api/race/finish', { ...goodFinish(), pad: 'x'.repeat(17_000) })).status).toBe(413);
   });
 
-  it('clamps the counters and keeps at most 4 KB of well-formed actions', async () => {
+  it('clamps the counters and drops a record of actions longer than 4 KB whole', async () => {
     login(1);
     await call('POST', '/api/race/start');
     advance(20_000);
@@ -179,9 +179,7 @@ describe('POST /api/race/finish', () => {
     const r = await call<FinishResponse>('POST', '/api/race/finish', goodFinish({ swaps: 1e9, runs: -4, helper: 'yes', actions }));
     expect(r.status).toBe(200);
     expect(fakeRace.scoreRun).toHaveBeenLastCalledWith(expect.objectContaining({ swaps: 200, runs: 0, helper: false }));
-    const stored = JSON.parse((await fake.redis.hGet(`run:${DAY}:${uidOf(1)}`, 'actions')) ?? '[]') as { kind: string }[];
-    expect(stored.length).toBeGreaterThan(0);
-    expect(JSON.stringify(stored).length).toBeLessThanOrEqual(4096);
-    expect(stored.every((a) => a.kind === 'seat')).toBe(true);
+    // 150 actions of about 70 bytes are far over 4 KB: a replay cut short shows nothing, so none is kept
+    expect(await fake.redis.hGet(`run:${DAY}:${uidOf(1)}`, 'actions')).toBe('[]');
   });
 });

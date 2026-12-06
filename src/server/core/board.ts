@@ -2,8 +2,10 @@ import { realtime, redis } from '@devvit/web/server';
 import type { JsonValue } from '@devvit/web/shared';
 import type { BoardRow, DayKey, FinishMessage, Live } from '../../shared/api';
 import { raceChannel } from '../../shared/channel';
+import { leadingGuild } from './guild';
 import { k } from './keys';
 import { now } from './time';
+import { isGuild } from '../../shared/lists';
 
 /** Rows shown on init, after a finish and in a realtime message (the message stays well under 2 KB). */
 export const TOP_N = 10;
@@ -22,25 +24,30 @@ export async function readBoard(day: DayKey, n: number): Promise<BoardRow[]> {
   const rows = await redis.zRange(k.lb(day), 0, n - 1, { by: 'rank', reverse: true });
   if (rows.length === 0) return [];
   const uids = rows.map((r) => r.member);
-  const [names, mss] = await Promise.all([redis.hMGet(k.names(day), uids), redis.hMGet(k.ms(day), uids)]);
-  return rows.map((r, i) => ({
-    rank: i + 1,
-    name: names[i] ?? 'anonymous',
-    total: Math.floor(r.score / SCORE_BASE),
-    ms: Number(mss[i] ?? 0),
-  }));
+  const [names, mss, guilds] = await Promise.all([redis.hMGet(k.names(day), uids), redis.hMGet(k.ms(day), uids), redis.hMGet(k.gld(day), uids)]);
+  return rows.map((r, i) => {
+    const guild = guilds[i];
+    return {
+      rank: i + 1,
+      name: names[i] ?? 'anonymous',
+      total: Math.floor(r.score / SCORE_BASE),
+      ms: Number(mss[i] ?? 0),
+      ...(isGuild(guild) ? { guild } : {}),
+    };
+  });
 }
 
 /** One player's own row on the day's board, or undefined when they have no ranked run that day. */
 export async function readRow(day: DayKey, uid: string): Promise<BoardRow | undefined> {
-  const [score, rank, name, ms] = await Promise.all([
+  const [score, rank, name, ms, guild] = await Promise.all([
     redis.zScore(k.lb(day), uid),
     rankOf(day, uid),
     redis.hGet(k.names(day), uid),
     redis.hGet(k.ms(day), uid),
+    redis.hGet(k.gld(day), uid),
   ]);
   if (score === undefined || rank === undefined) return undefined;
-  return { rank, name: name ?? 'anonymous', total: Math.floor(score / SCORE_BASE), ms: Number(ms ?? 0) };
+  return { rank, name: name ?? 'anonymous', total: Math.floor(score / SCORE_BASE), ms: Number(ms ?? 0), ...(isGuild(guild) ? { guild } : {}) };
 }
 
 /** A player's place on the day's board (1 is the top), or undefined when they have no ranked run. */
@@ -50,10 +57,10 @@ export async function rankOf(day: DayKey, uid: string): Promise<number | undefin
   return (await redis.zCard(k.lb(day))) - asc;
 }
 
-/** The live line: finishers so far and the fastest finish. */
+/** The live line: finishers so far, the fastest finish and the guild ahead. */
 export async function readLive(day: DayKey): Promise<Live> {
-  const s = await redis.hGetAll(k.stats(day));
-  return { racers: Number(s.racers ?? 0), bestMs: s.bestMs === undefined ? null : Number(s.bestMs) };
+  const [s, leading] = await Promise.all([redis.hGetAll(k.stats(day)), leadingGuild(day)]);
+  return { racers: Number(s.racers ?? 0), bestMs: s.bestMs === undefined ? null : Number(s.bestMs), ...(leading ? { leadingGuild: leading } : {}) };
 }
 
 /**
