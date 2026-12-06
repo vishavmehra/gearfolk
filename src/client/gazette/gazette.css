@@ -39,6 +39,11 @@ body {
 html:not(.mode-expanded) #gazette {
   height: 100%;
 }
+@media (min-width: 900px) {
+  .mode-expanded #gazette {
+    max-width: 960px;
+  }
+}
 
 .gz {
   flex: 1;
@@ -89,9 +94,10 @@ html:not(.mode-expanded) #gazette {
   list-style: none;
 }
 .gz-row,
-.gz-streak {
+.gz-streak,
+.gz-line {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto auto;
+  grid-template-columns: 28px 34px minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 8px;
   min-height: 36px;
@@ -101,6 +107,9 @@ html:not(.mode-expanded) #gazette {
 }
 .gz-streak {
   grid-template-columns: minmax(0, 1fr) auto;
+}
+.gz-line {
+  grid-template-columns: 34px minmax(0, 1fr) auto;
 }
 /* Inline: the three rows sit in the middle of the space between the masthead and the button. */
 .gz-inline .gz-podium {
@@ -212,6 +221,273 @@ html:not(.mode-expanded) #gazette {
   min-height: 48px;
 }
 
+/* ---- Medallions: a brass disc with a painted monogram; a snoovatar, when there is one, fades in over it ---- */
+.gz-medal {
+  --d: 34px;
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 38%, var(--brass-lit), var(--brass) 68%, var(--brass-dark));
+}
+.gz-medal::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+  opacity: 0.7;
+  pointer-events: none;
+}
+.gz-mono {
+  color: var(--ink);
+  font: 400 calc(var(--d) * 0.5) / 1 var(--font-display);
+  font-variant-ligatures: none;
+  transform: translateY(-1px);
+}
+.gz-snoo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.2s ease-out;
+}
+.gz-snoo.is-loaded {
+  opacity: 1;
+}
+
+/* ---- Tags, bars and pips ---- */
+.gz-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 1px 7px;
+  border: 1.5px solid currentColor;
+  border-radius: 999px;
+  font: 700 0.75rem/1.35 var(--font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.gz-tag-exact,
+.gz-tag-badge {
+  color: var(--teal);
+}
+.gz-tag-near {
+  color: var(--brass-dark);
+}
+.gz-tag-wrong {
+  color: var(--walnut);
+}
+.gz-tag-lead {
+  color: var(--ink);
+}
+.gz-bar {
+  display: block;
+  width: 100%;
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: var(--paper-shade);
+}
+.gz-bar rect {
+  fill: var(--walnut);
+  fill-opacity: 0.55;
+}
+.gz-bar-exact rect {
+  fill: var(--teal);
+  fill-opacity: 1;
+}
+.gz-bar-near rect {
+  fill: var(--brass);
+  fill-opacity: 1;
+}
+.gz-pip {
+  flex: none;
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+}
+.gz-pip-brass {
+  background: var(--brass);
+}
+.gz-pip-walnut {
+  background: var(--walnut);
+}
+.gz-pip-teal {
+  background: var(--teal);
+}
+.gz-pip-lamplight {
+  background: var(--lamp);
+}
+.gz-sub {
+  margin: 0;
+  color: var(--walnut);
+  font: 700 0.75rem/1.3 var(--font-body);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.gz-quiet {
+  color: var(--walnut);
+  font-style: italic;
+}
+
+/* ---- How the subreddit solved it ---- */
+.gz-solve {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--paper-shade);
+}
+.gz-solve .gz-bar {
+  grid-column: 1 / -1;
+}
+.gz-solve-part {
+  min-width: 0;
+  font-weight: 700;
+}
+.gz-solve .gz-fig {
+  color: var(--ink);
+  font-weight: 700;
+}
+.gz-solve .gz-tag {
+  margin-left: 8px;
+}
+
+/* ---- Rare build finders ---- */
+.gz-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gz-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 14px 3px 3px;
+  border: 2px solid var(--brass);
+  border-radius: 999px;
+}
+.gz-chip .gz-medal {
+  --d: 28px;
+}
+
+/* ---- Guild tables: the leader's row is lit like the board's "you" row ---- */
+.gz-guild,
+.gz-side {
+  display: grid;
+  grid-template-columns: 14px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 44px;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--paper-shade);
+  font-variant-numeric: tabular-nums;
+}
+.gz-gcell {
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 4px;
+}
+.gz-gcell .gz-tag {
+  margin-left: 4px;
+}
+.gz-members {
+  flex-basis: 100%;
+  color: var(--walnut);
+  font-size: 0.8125rem;
+  line-height: 1.2;
+}
+.gz-lead {
+  margin: 0 -8px;
+  padding-inline: 8px;
+  border-radius: 6px;
+  border-bottom-color: transparent;
+  background: var(--lamp);
+}
+.gz-lead .gz-members {
+  color: var(--ink);
+}
+.gz-side .gz-bar {
+  grid-column: 1 / -1;
+}
+.gz-won .gz-name {
+  color: var(--teal);
+}
+.gz-verdict {
+  font-weight: 700;
+}
+.gz-crowned {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-weight: 700;
+}
+.gz-crown {
+  flex: none;
+  width: 24px;
+  height: 16px;
+  fill: var(--brass);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+/* ---- The inline highlight ---- */
+.gz-high {
+  margin: 0;
+  padding: 5px 10px;
+  overflow: hidden;
+  border: 2px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--paper-shade);
+  font: 400 0.875rem/1.25 var(--font-body);
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gz-high strong {
+  color: var(--teal);
+  letter-spacing: 0.02em;
+}
+
+/* ---- The expanded edition's body: a single column, two on a wide screen like a newspaper ---- */
+.gz-cols {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+@media (min-width: 900px) {
+  .mode-expanded .gz-cols {
+    display: block;
+    column-count: 2;
+    column-gap: 36px;
+    column-rule: 1px solid var(--paper-shade);
+  }
+  .mode-expanded .gz-cols .gz-section {
+    break-inside: avoid;
+    margin-bottom: 20px;
+  }
+}
+
 /* A short inline frame (the regular height). */
 @media (max-height: 400px) {
   #gazette {
@@ -226,5 +502,11 @@ html:not(.mode-expanded) #gazette {
   }
   .gz-inline .gz-row {
     min-height: 34px;
+  }
+  .gz-inline .gz-medal {
+    --d: 28px;
+  }
+  .gz-high {
+    padding-block: 3px;
   }
 }

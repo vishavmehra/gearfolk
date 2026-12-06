@@ -29,7 +29,7 @@ body {
   margin: 0 auto;
   padding: 10px 12px;
   display: grid;
-  grid-template-rows: auto minmax(88px, 1fr) auto auto auto;
+  grid-template-rows: auto minmax(88px, 1fr) auto auto auto auto;
   gap: 8px;
 }
 
@@ -138,6 +138,36 @@ body {
   text-align: center;
 }
 
+/* A stamp for the days with a flavour (Saboteur Saturday, Grand Build): a cream tag with a brass rule, pinned to the window's corner. */
+.stamp {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 4px 10px 5px;
+  border: 2px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--cream);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.stamp-label {
+  font: 400 1rem/1.1 var(--font-display);
+  font-variant-ligatures: none;
+  color: var(--teal);
+}
+.stamp-credit {
+  font: 700 0.75rem/1.2 var(--font-body);
+  color: var(--walnut);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* ---- The letter and the Start medallion ---- */
 .desk {
   display: grid;
@@ -212,6 +242,63 @@ body {
   width: 9px;
   height: 9px;
   border-radius: 50%;
+  background: var(--lamp);
+}
+/* The guilds, one small plaque each: the leader's is lit. Cream on walnut for the rest (8:1), ink on lamp for the leader (11:1). */
+.guilds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  gap: 6px;
+}
+.guild {
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px 3px 6px;
+  border: 2px solid var(--brass);
+  border-radius: 999px;
+  color: var(--cream);
+  font: 400 0.8125rem/1.2 var(--font-body);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.guild b {
+  font-weight: 700;
+}
+.guild em {
+  font: 700 0.6875rem/1 var(--font-body);
+  font-style: normal;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.guild.is-lead {
+  background: var(--lamp);
+  border-color: var(--cream);
+  color: var(--ink);
+}
+.pip {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+.guild:not(.is-lead) .pip {
+  border-color: var(--cream);
+}
+.pip-brass {
+  background: var(--brass);
+}
+.pip-walnut {
+  background: var(--walnut);
+}
+.pip-teal {
+  background: var(--teal);
+}
+.pip-lamplight {
   background: var(--lamp);
 }
 .note {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLabel, formatMs, liveLine, startNote, symptomLine } from '../../src/client/splash/format';
+import { dayLabel, dayStamp, formatMs, guildChips, guildSummary, liveLine, startNote, symptomLine } from '../../src/client/splash/format';
 import { loopUrls, symptomPlayback } from '../../src/client/splash/video';
 import { asLive, liveFromMessage } from '../../src/client/splash/live';
 import { raceChannel } from '../../src/shared/channel';
@@ -78,5 +78,55 @@ describe('realtime', () => {
     expect(liveFromMessage(null)).toBeNull();
     expect(liveFromMessage('finish')).toBeNull();
     expect(asLive({ racers: 2.9, bestMs: null })).toEqual({ racers: 2, bestMs: null });
+    expect(asLive({ racers: 2, bestMs: 9000, leadingGuild: 'teal' })).toEqual({ racers: 2, bestMs: 9000, leadingGuild: 'teal' });
+    expect(asLive({ racers: 2, bestMs: 9000, leadingGuild: 'purple' })).toEqual({ racers: 2, bestMs: 9000 }); // not one of the four: dropped
+  });
+});
+
+describe('the day stamp', () => {
+  it('stamps a Saboteur Saturday with its designer, and a Grand Build without one', () => {
+    expect(dayStamp({ isSaboteurDay: true, saboteurCredit: 'brass_owl' })).toEqual({ label: 'Saboteur Saturday', credit: 'Fault by u/brass_owl' });
+    expect(dayStamp({ isSaboteurDay: true })).toEqual({ label: 'Saboteur Saturday' });
+    expect(dayStamp({ isSaboteurDay: true, saboteurCredit: '  ' })).toEqual({ label: 'Saboteur Saturday' });
+    expect(dayStamp({ isGrandBuildDay: true })).toEqual({ label: 'Grand Build' });
+  });
+
+  it('leaves an ordinary day bare, and a Saboteur day outranks a Grand Build flag', () => {
+    expect(dayStamp({})).toBeNull();
+    expect(dayStamp({ isSaboteurDay: false, isGrandBuildDay: false, saboteurCredit: 'x' })).toBeNull();
+    expect(dayStamp({ isSaboteurDay: true, isGrandBuildDay: true })?.label).toBe('Saboteur Saturday');
+  });
+});
+
+describe('the guild strip', () => {
+  const standings = [
+    { guild: 'brass', score: 790, rank: 2 },
+    { guild: 'teal', score: 812, rank: 1 },
+    { guild: 'walnut', score: 0, rank: 3 },
+  ] as const;
+
+  it('orders by rank, labels each guild and lights the first once it has scored', () => {
+    const chips = guildChips(standings);
+    expect(chips.map((c) => c.label)).toEqual(['Teal', 'Brass', 'Walnut']);
+    expect(chips.filter((c) => c.lead).map((c) => c.guild)).toEqual(['teal']);
+    expect(chips[1]).toEqual({ guild: 'brass', label: 'Brass', score: 790, lead: false });
+  });
+
+  it('follows the live line\'s leader when it has moved, and lights nobody before anyone has scored', () => {
+    expect(guildChips(standings, 'brass').filter((c) => c.lead).map((c) => c.guild)).toEqual(['brass']);
+    expect(guildChips([{ guild: 'teal', score: 0 }, { guild: 'brass', score: 0 }]).some((c) => c.lead)).toBe(false);
+  });
+
+  it('shows just the leader when only the live line knows it, and nothing when it knows nothing', () => {
+    expect(guildChips(undefined, 'lamplight')).toEqual([{ guild: 'lamplight', label: 'Lamplight', score: null, lead: true }]);
+    expect(guildChips([], 'teal')).toHaveLength(1);
+    expect(guildChips([])).toEqual([]);
+    expect(guildChips(undefined)).toEqual([]);
+  });
+
+  it('reads the strip aloud', () => {
+    expect(guildSummary(guildChips(standings))).toBe('Guilds today: Teal leads with 812, Brass 790, Walnut 0.');
+    expect(guildSummary(guildChips(undefined, 'teal'))).toBe('Guilds today: Teal leads.');
+    expect(guildSummary([])).toBe('');
   });
 });
