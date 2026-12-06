@@ -3,7 +3,7 @@
 
 import type { DayKey } from '../api';
 
-export type { CheckResult, ScoreInput } from './types';
+export type { CheckResult, GrandBuildInput, SaboteurCheck, ScoreInput, TrayClasses } from './types';
 
 // The implementations live beside this file; this one is the contract the server and the client import.
 export { challengeFor, challengeFrom, startAssembly } from './challenge';
@@ -12,6 +12,18 @@ export { scoreRun } from './score';
 // Additive: what the content lets a day be (the machines, their repair sockets, the faults), for the splash, the bench and the tests.
 export { allFaults, eligibleMachines, repairSockets } from './faults';
 export type { Fault, Tone } from './faults';
+// P1 and P2 (stubs until the race-core lane lands them; see p1.ts): classifier, originality, style, flourish anchors, Saboteur proof, Grand Build score.
+export {
+  classifyTray,
+  flourishAnchors,
+  grandBuildScore,
+  isRareBuild,
+  isValidDecor,
+  originalityPoints,
+  saboteurOptions,
+  stylePoints,
+  validateSaboteur,
+} from './p1';
 
 const pairs = (m: Record<string, string>): string =>
   Object.keys(m)

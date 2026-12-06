@@ -20,6 +20,21 @@ export type RacePhase =
   | 'runsTrue'
   | 'finished';
 
+/** Where the ghost replay is (P1.12). The panels show your time beside the top time from the `/api/replay` answer and the score card. */
+export interface ReplayState {
+  /** True while the recorded actions are being fed to the bench. */
+  playing: boolean;
+  /** True once the last action has been applied. */
+  done: boolean;
+  /** Milliseconds into the replay, on the recorded clock. */
+  t: number;
+  /** The time of the last recorded action, milliseconds. */
+  durationMs: number;
+}
+
+/** Where the "See Tockton" view is (P1.8): shut, loading the town, showing it, or it could not be loaded (the card stays). */
+export type TownPhase = 'closed' | 'loading' | 'open' | 'failed';
+
 /** The state every panel renders from. */
 export interface RaceState {
   /** The current phase. */
@@ -36,6 +51,16 @@ export interface RaceState {
   ranked: boolean;
   /** The score card, once the phase is `finished`. */
   card?: ScoreCard;
+  /** The ghost replay, once one has been started (P1.12). */
+  replayState?: ReplayState;
+  /** The town view, once it has been asked for (P1.8). */
+  townPhase?: TownPhase;
+  /** The flourishes placed so far: anchor id to decor id (P1.2). The controller sends them as `FinishRequest.decor`. */
+  decor?: Record<string, string>;
+  /** The decor item armed for the next tap on an anchor, or null when none is (P1.2). */
+  armedDecor?: string | null;
+  /** True while another player's build is on the bench (P1.3). */
+  viewing?: boolean;
 }
 
 /** The panels' handle on the race. `run` and `helper` reuse the Run plaque and Helper paths, emitting `click` and the `helper` event. */
@@ -52,8 +77,22 @@ export interface RaceController {
   finish(): Promise<ScoreCard>;
   /** Resets the bench for another, unranked go. */
   practiceAgain(): void;
-  /** Replays recorded actions on the bench (P1.12). */
+  /** Replays recorded actions on the bench (P1.12). Progress is in `RaceState.replayState`. */
   replay?(actions: Command[]): void;
+  /** Stops a replay and puts the finished bench back. */
+  stopReplay?(): void;
+  /** Loads the town after the finish and plays today's wake ripple ("See Tockton", P1.8); resolves once it is showing or has failed (`RaceState.townPhase`). */
+  seeTown?(): Promise<void>;
+  /** Leaves the town and returns to the score card. */
+  leaveTown?(): void;
+  /** Arms a decor item for the next tap on a flourish anchor, or puts it down when null (P1.2). */
+  armDecor?(item: string | null): void;
+  /** Puts a decor item on a flourish anchor, or clears the anchor when `item` is null; false when either id is not on the fixed lists. Updates `RaceState.decor`. */
+  placeDecor?(anchor: string, item: string | null): boolean;
+  /** Re-seats another player's finished build, and their flourishes, on the bench through the executor ("View", P1.3); false when it could not be shown. */
+  viewBuild?(build: Record<string, string>, decor?: Record<string, string>): Promise<boolean>;
+  /** Puts the viewer's own finished build back after `viewBuild`. */
+  endView?(): void;
   /** The player tapped "Begin the repair" on the letter: the letter goes, the race clock starts and the server is asked for its start stamp. Does nothing outside the letter. */
   begin?(): void;
 }
