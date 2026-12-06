@@ -3,6 +3,7 @@ import { finishBuild, planRace, repairOf, sheetSlots } from '../../src/client/ga
 import { getBlueprint } from '../../src/shared/content/blueprints';
 import { requirePart } from '../../src/shared/content/parts';
 import { REPAIRS } from '../../src/shared/game/content';
+import { challengeFor } from '../../src/shared/race';
 import { ALL_REPAIRS, challengeOf } from './fixture';
 
 // The challenge becomes a bench: for each of the seven repair sockets, the machine starts faulty, only the challenge's sockets are free, and the tray is the generator's.
@@ -93,5 +94,18 @@ describe('repairOf and planRace errors', () => {
 
   it('refuses a tray part the catalogue does not know', () => {
     expect(() => planRace({ ...challenge, tray: [{ partId: 'no_such_part', quantity: 1 }] }, 99, () => true)).toThrow();
+  });
+});
+
+// Every real day of a season is a bench: a machine that holds one part twice (the Clock Tower's 10-tooth gear) must still name its faulty socket.
+describe('planRace over a season of real challenges', () => {
+  it('plans every day of 120 without throwing, and the faulty socket holds the faulty part', () => {
+    const first = Date.UTC(2026, 11, 6);
+    for (let d = 0; d < 120; d++) {
+      const day = new Date(first + d * 86_400_000).toISOString().slice(0, 10);
+      const challenge = challengeFor(day, '2026-12-06');
+      const plan = planRace(challenge, 999, () => true);
+      expect(plan.start[challenge.faultySocket], `${day} ${challenge.machine}`).toBe(challenge.faultyPartId);
+    }
   });
 });
