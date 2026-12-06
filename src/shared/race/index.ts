@@ -1,30 +1,17 @@
 // The race core (contract C-RACE): the pure functions the server and the client share. Everything here is deterministic and
-// has no DOM, no clock and no randomness other than the seeded generator. The race-core lane replaces the stubs.
+// has no DOM, no clock and no randomness other than the seeded generator.
 
-import type { Challenge, DayKey, ScoreCard } from '../api';
-import type { CheckResult, ScoreInput } from './types';
+import type { DayKey } from '../api';
 
 export type { CheckResult, ScoreInput } from './types';
 
-const NOT_IMPLEMENTED = 'race core: not implemented';
-
-/** The challenge for a UTC day. `seasonStart` is the day the season began (it sets `seasonDay`). Same inputs, same challenge, always. */
-export function challengeFor(_day: DayKey, _seasonStart: DayKey): Challenge {
-  throw new Error(NOT_IMPLEMENTED);
-}
-
-/** Validates a build against the challenge (unlocked sockets, tray parts and quantities, known ids) and runs the solver on it. */
-export function checkBuild(
-  _c: Challenge,
-  _build: Record<string, string>
-): CheckResult {
-  throw new Error(NOT_IMPLEMENTED);
-}
-
-/** Scores a run: fix, speed, precision, thrift and their total. `ranked` and `practice` are left for the caller to set. */
-export function scoreRun(_i: ScoreInput): ScoreCard {
-  throw new Error(NOT_IMPLEMENTED);
-}
+// The implementations live beside this file; this one is the contract the server and the client import.
+export { challengeFor, challengeFrom, startAssembly } from './challenge';
+export { checkBuild } from './check';
+export { scoreRun } from './score';
+// Additive: what the content lets a day be (the machines, their repair sockets, the faults), for the splash, the bench and the tests.
+export { allFaults, eligibleMachines, repairSockets } from './faults';
+export type { Fault, Tone } from './faults';
 
 const pairs = (m: Record<string, string>): string =>
   Object.keys(m)
