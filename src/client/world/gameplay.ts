@@ -103,6 +103,8 @@ export interface RaceHooks {
   verdict(status: SolveStatus | null, build: Record<string, string>): void;
   /** The X-ray lens flipped. */
   xray(on: boolean): void;
+  /** The winding key stands at `units` of `max`. `byHand` is false for a machine with no key to turn (it comes wound). */
+  wind(units: number, max: number, byHand: boolean): void;
 }
 
 /** The race this page runs: today's challenge, its plan, and the machine that ran true (kept until the next go). */
@@ -125,6 +127,9 @@ const RACE_HELPER_SLIP = 'The glowing part goes where it pulses.';
 const RACE_READY_TIMEOUT_MS = 5000;
 /** After a part is seated, the machine's own parts that came off with the one the player pulled go back over this many frames. */
 const RACE_SETTLE_FRAMES = 120;
+
+/** Whether the machine has a winding key a hand can reach (the Windmill has none, the Carousel's is not placeable yet): else it comes wound. */
+const keyByHand = (build: Build): boolean => build.blueprint.sockets.some((s) => s.family === 'winding_key' && !(s.id in build.fixed));
 
 interface Carried {
   readonly rig: MachineRig;
@@ -760,9 +765,8 @@ export class Gameplay {
     if (!build.blueprint.sockets.every((s) => !s.required || assembly[s.id] !== undefined)) return;
     if (this.session.assemblyComplete()) {
       // No key a hand can reach (the Windmill has none, the Carousel's is not placeable yet): the machine comes wound.
-      const keyByHand = build.blueprint.sockets.some((s) => s.family === 'winding_key' && !(s.id in build.fixed));
-      if (!keyByHand) this.windUnits = MAX_WIND_UNITS;
-      this.ui.setWind(this.windUnits, MAX_WIND_UNITS);
+      if (!keyByHand(build)) this.windUnits = MAX_WIND_UNITS;
+      this.reportWind(this.windUnits);
       this.ui.onModeChange();
     }
   }
@@ -820,6 +824,7 @@ export class Gameplay {
           intent.part.removeComponent(WindKey);
           build.key = null;
           this.windUnits = 0;
+          this.reportWind(0);
         }
         // Whatever stood on this part comes loose with it (MUSIC_BOX_BLUEPRINT §7.1 "Removal"); `unsnapped` repeats for each.
         for (const dependent of filledDependents(build.blueprint, build.machine.assembly(), socketId)) {
@@ -838,7 +843,7 @@ export class Gameplay {
       case 'wind':
       case 'windEnd':
         this.windUnits = intent.units;
-        if (this.build) this.ui.setWind(intent.units, MAX_WIND_UNITS);
+        if (this.build) this.reportWind(intent.units);
         this.opt.keepAwake();
         break;
       default:
@@ -849,7 +854,13 @@ export class Gameplay {
   private resetWind(): void {
     this.windUnits = 0;
     this.build?.key?.setValue(WindKey, 'units', 0);
-    this.ui.setWind(0, MAX_WIND_UNITS);
+    this.reportWind(0);
+  }
+
+  /** The wind counter of the 3D sign, and the same count for the race's own panels. */
+  private reportWind(units: number): void {
+    this.ui.setWind(units, MAX_WIND_UNITS);
+    this.raceHooks?.wind(units, MAX_WIND_UNITS, this.build !== null && keyByHand(this.build));
   }
 
   // ---- Run ----------------------------------------------------------------------------------------------------------
@@ -982,6 +993,7 @@ export class Gameplay {
       race.ready = resolve;
     });
     await this.setBench(blueprint, repairOf(race.challenge, blueprint), null, (socketCount, hasSocket) => planRace(race.challenge, socketCount, hasSocket));
+    this.reportWind(0); // the panels learn whether this machine has a key to turn
     this.opt.keepAwake(); // the parts are seated by the frames that follow
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<void>((resolve) => {

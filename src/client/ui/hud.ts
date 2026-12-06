@@ -5,6 +5,7 @@ import type { RaceState } from '../game/race';
 import { controlStates, formatTime, phaseHint, type ControlStates } from './format';
 import { button, h, setEnabled, type Skins } from './dom';
 import type { MedallionGlyph } from './paint-dom';
+import { createWindDial } from './wind';
 
 export type ControlId = keyof ControlStates;
 
@@ -32,6 +33,8 @@ export interface Hud {
   setClock(ms: number): void;
   /** Shows or hides the logged-out banner. */
   setBanner(show: boolean): void;
+  /** The key has been turned `units` of `max` times; `byHand` is false for a machine with no key to turn (the dial is hidden). */
+  setWind(units: number, max: number, byHand: boolean): void;
 }
 
 export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud {
@@ -71,8 +74,9 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
     wraps.push(wrap);
   }
   const dock = h('div', 'gf-dock', ...wraps);
+  const dial = createWindDial();
 
-  const el = h('div', 'gf-hud', top, banner, hint, dock);
+  const el = h('div', 'gf-hud', top, banner, hint, dial.el, dock);
 
   return {
     el,
@@ -80,6 +84,7 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
     setBanner(show) {
       banner.hidden = !show;
     },
+    setWind: (units, max, byHand) => dial.set(units, max, byHand),
     setClock(ms) {
       const t = formatTime(ms);
       if (clock.textContent !== t) clock.textContent = t;
@@ -95,6 +100,7 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
       letterBtn.hidden = finished;
       resultsBtn.hidden = !finished;
       dock.hidden = finished;
+      dial.el.classList.toggle('is-off', finished || s.phase === 'loading' || s.phase === 'letter');
       const on = controlStates(s, o.sending);
       for (const c of CONTROLS) {
         setEnabled(controls[c.id], on[c.id]);

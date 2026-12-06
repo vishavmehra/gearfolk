@@ -117,6 +117,75 @@
   margin: 0;
 }
 
+/* The winding dial: a brass-bezelled gauge and its words, just above the medallions. Only a phone held upright shows it (the bench is rolled there and its own
+   run sign is hidden); a wide window keeps the 3D sign. It lets taps through to the key. */
+.gf-wind {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  margin-top: auto;
+  box-sizing: border-box;
+  min-height: var(--tap);
+  padding: 5px 16px 5px 6px;
+  border: 3px solid var(--brass);
+  border-radius: 999px;
+  background: var(--walnut);
+  box-shadow: 0 3px 0 var(--shadow);
+  color: var(--cream);
+}
+@media (orientation: portrait) {
+  .gf-wind {
+    display: flex;
+  }
+  .gf-wind:not([hidden]) + .gf-dock {
+    margin-top: 0;
+  }
+}
+.gf-wind.is-off {
+  visibility: hidden;
+}
+.gf-wind-dial {
+  flex: none;
+  width: 44px;
+  height: 44px;
+}
+.gf-wind-bezel {
+  fill: var(--ink);
+  stroke: var(--brass);
+  stroke-width: 3;
+}
+.gf-wind-pip {
+  fill: none;
+  stroke: var(--cream);
+  stroke-opacity: 0.55;
+  stroke-width: 4;
+  stroke-linecap: round;
+  transition: stroke 0.2s ease-out;
+}
+.gf-wind-pip.is-lit {
+  stroke: var(--lamp);
+  stroke-opacity: 1;
+}
+.gf-wind-count {
+  fill: var(--cream);
+  font: 700 13px var(--font-body);
+}
+.gf-wind-words {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.gf-wind-title {
+  font: 700 0.9375rem/1.1 var(--font-body);
+  letter-spacing: 0.02em;
+}
+.gf-wind-hint {
+  font: 400 0.8125rem/1.15 var(--font-body);
+}
+.gf-wind.is-full .gf-wind-title {
+  color: var(--lamp);
+}
+
 /* The thumb zone: four medallions along the bottom of a portrait screen. */
 .gf-dock {
   margin-top: auto;

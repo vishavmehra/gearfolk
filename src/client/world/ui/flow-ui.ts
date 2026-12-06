@@ -254,6 +254,7 @@ export class FlowUi {
   private hint!: Surface;
   private signGroup!: Group;
   private signSlip!: Surface;
+  private signHidden = false;
   private runPlaque!: Plaque;
   private adjustPlaque!: Plaque;
   private pauseMed!: Surface;
@@ -376,6 +377,16 @@ export class FlowUi {
   setTownLoad(state: TownLoad): void {
     if (state === this.townLoad) return;
     this.townLoad = state;
+    this.sync();
+  }
+
+  /**
+   * Hides the 3D run sign (the post, the Run plaque and the wind slip) while the page's own panels carry Run and the wind count: a phone held upright, where the
+   * sign would sit under the clock. The Run plaque still answers `pressPlaque` (it is only not drawn), so the page's Run medallion works the same.
+   */
+  setSignHidden(hidden: boolean): void {
+    if (hidden === this.signHidden) return;
+    this.signHidden = hidden;
     this.sync();
   }
 
@@ -877,8 +888,8 @@ export class FlowUi {
     this.tray.root.visible = view.tray;
     this.sheet.root.visible = view.blueprint;
     this.poseBench();
-    this.signGroup.visible = view.runSign;
-    if (view.runSign) this.faceHead(this.signGroup, true);
+    this.signGroup.visible = view.runSign && !this.signHidden;
+    if (this.signGroup.visible) this.faceHead(this.signGroup, true);
     this.paintSign();
     if (view.blueprint) this.paintBlueprint();
 
@@ -1127,7 +1138,7 @@ export class FlowUi {
     this.lensMed.paint(`lens|${lit}|${hover}`, (c, w) => paintMedallion(c, w, 'lens', 'X-ray', hover, lit));
   }
 
-  /** The X-ray hint: a slip above the lens after a run that did not work out, worded for the way the player acts (palm, or gaze and pinch). */
+  /** The X-ray hint: a slip above the lens after a run that did not work out, worded for the way the player acts (a press of the lens, or gaze, or a pointer). */
   private showXrayHint(view: View): void {
     const show = view.xrayHint && view.panel === 'none';
     this.lensHint.mesh.visible = show;

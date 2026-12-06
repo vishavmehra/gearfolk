@@ -3,8 +3,12 @@
 import type { Gameplay } from '../world/gameplay';
 import type { RaceBenchPort, RaceVerdict } from './race';
 
+/** The bench as the controller sees it, and the winding key's count for the panels: `byHand` is false for a machine with no key to turn. */
+export type RaceBench = RaceBenchPort & { onWind(cb: (units: number, max: number, byHand: boolean) => void): () => void };
+
 /** Wraps the loop as the controller's bench. Takes over `gameplay.raceHooks`: one controller per page. */
-export function benchPortOf(gameplay: Gameplay): RaceBenchPort {
+export function benchPortOf(gameplay: Gameplay): RaceBench {
+  const winds = new Set<(units: number, max: number, byHand: boolean) => void>();
   const runStarts = new Set<() => void>();
   const verdicts = new Set<(v: RaceVerdict) => void>();
   const xrays = new Set<(on: boolean) => void>();
@@ -12,6 +16,7 @@ export function benchPortOf(gameplay: Gameplay): RaceBenchPort {
     runStart: () => runStarts.forEach((cb) => cb()),
     verdict: (status, build) => verdicts.forEach((cb) => cb({ status, build })),
     xray: (on) => xrays.forEach((cb) => cb(on)),
+    wind: (units, max, byHand) => winds.forEach((cb) => cb(units, max, byHand)),
   };
   const subscribe =
     <T>(set: Set<T>) =>
@@ -29,5 +34,6 @@ export function benchPortOf(gameplay: Gameplay): RaceBenchPort {
     onRunStart: subscribe(runStarts),
     onVerdict: subscribe(verdicts),
     onXray: subscribe(xrays),
+    onWind: subscribe(winds),
   };
 }
