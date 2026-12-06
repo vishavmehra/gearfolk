@@ -1,6 +1,8 @@
-// Measures the bytes a race first loads, per machine (P0.14, LANE L7).
-// What a race loads: STARTUP_MODELS (preload.ts), the machine's housing GLBs (town/machines.ts), its parts' GLBs (parts/models.ts), and the
-// library textures of the finishes its parts use (materials/library.json). The town is excluded. Run: node tools/assets/measure-race-path.mjs
+// Measures the bytes a race first loads, per machine (P0.14, LANE L7), at the worst day.
+// A day's load is what src/client/game/main.ts queues: preloadRaceWorkshop() (RACE_WORKSHOP_MODELS) and preloadRaceMachine(machineAssetIds(
+// blueprint, [faultyPartId, ...tray])) for that day's challenge, plus the housing (town/machines.ts) and the library textures of the finishes
+// those parts use (materials/library.json). The town is excluded. Each machine's row is its heaviest day in the first DAYS days of the season.
+// Run: node tools/assets/measure-race-path.mjs
 import { build } from 'esbuild';
 import { readFile, stat, writeFile, rm } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
@@ -10,15 +12,19 @@ import { tmpdir } from 'node:os';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const pub = join(root, 'src/client/public/assets');
 const MAX_MIB = 6;
+const SEASON_START = '2026-12-01';
+const DAYS = 400;
 
-// Bundle the pure shared content and the preload list (no DOM, no three.js) into one module and import it.
+// Bundle the pure shared content, the challenge and the preload/asset-id helpers (no DOM, no three.js) into one module and import it.
 const entry = join(root, 'tools/assets/.measure-entry.ts');
 await writeFile(
   entry,
   [
     "export * from '../../src/shared/content/blueprints/index.ts';",
     "export * from '../../src/shared/content/parts/index.ts';",
-    "export { STARTUP_MODELS, TOWN_MODELS } from '../../src/client/world/preload.ts';",
+    "export { challengeFor } from '../../src/shared/race/challenge.ts';",
+    "export { machineAssetIds } from '../../src/client/world/parts/assets.ts';",
+    "export { RACE_WORKSHOP_MODELS, raceMachineModels } from '../../src/client/world/preload.ts';",
   ].join('\n'),
 );
 const out = join(tmpdir(), `gf-measure-${process.pid}.mjs`);
@@ -42,30 +48,26 @@ const housingByMachine = {
 };
 
 const materialsLib = JSON.parse(await readFile(join(pub, 'materials/library.json'), 'utf8'));
-
+const partById = new Map(mod.PART_DEFINITIONS.map((p) => [p.id, p]));
+const sizes = new Map();
 async function sizeOf(rel) {
-  return (await stat(join(pub, rel))).size;
+  if (!sizes.has(rel)) sizes.set(rel, (await stat(join(pub, rel))).size);
+  return sizes.get(rel);
 }
 
-const rows = [];
-for (const blueprint of mod.BLUEPRINTS) {
-  const id = blueprint.id;
-  const glbs = new Set(mod.STARTUP_MODELS.map((m) => `models/${m}`));
-  for (const f of housingByMachine[id] ?? []) glbs.add(`models/${f}`);
-  // Housing GLB by asset id (MODEL_PATHS), then every part the blueprint names (intended build, tray, decoys) through its asset id.
-  const housing = mod.MODEL_PATHS[blueprint.housing.assetId];
-  if (housing) glbs.add(`models/${housing}`);
-  const blueprintJson = JSON.stringify(blueprint);
-  const finishes = new Set();
-  for (const part of mod.PART_DEFINITIONS) {
-    if (!blueprintJson.includes(`"${part.id}"`)) continue;
-    const rel = mod.MODEL_PATHS[part.visual.assetId];
-    if (rel) glbs.add(`models/${rel}`);
-    finishes.add(part.visual.finish);
-  }
+// The bytes one day's race loads on its machine.
+async function loadOf(challenge) {
+  const blueprint = mod.BLUEPRINTS.find((b) => b.id === challenge.machine);
+  const faultyAndTray = [challenge.faultyPartId, ...challenge.tray.map((t) => t.partId)];
+  const glbs = new Set(mod.RACE_WORKSHOP_MODELS.map((m) => `models/${m}`));
+  for (const f of housingByMachine[blueprint.id] ?? []) glbs.add(`models/${f}`);
+  for (const rel of mod.raceMachineModels(mod.machineAssetIds(blueprint, faultyAndTray))) glbs.add(`models/${rel}`);
+  // Library textures: each finish's material, each file once (baseColor, normal, orm).
+  const finishes = new Set(
+    [...Object.values(blueprint.intended), ...faultyAndTray].map((id) => partById.get(id)?.visual.finish).filter((f) => f !== undefined),
+  );
   let glbBytes = 0;
   for (const g of glbs) glbBytes += await sizeOf(g);
-  // Library textures: each finish's material, each file once (baseColor, normal, orm).
   let texBytes = 0;
   const seenTex = new Set();
   for (const finish of finishes) {
@@ -78,8 +80,18 @@ for (const blueprint of mod.BLUEPRINTS) {
       texBytes += await sizeOf(rel);
     }
   }
-  rows.push({ id, files: glbs.size, glbBytes, texBytes, total: glbBytes + texBytes });
+  return { id: blueprint.id, day: challenge.day, files: glbs.size, glbBytes, texBytes, total: glbBytes + texBytes };
 }
+
+// The heaviest day per machine over the season's first DAYS days.
+const worst = new Map();
+const start = Date.parse(`${SEASON_START}T00:00:00Z`);
+for (let i = 0; i < DAYS; i++) {
+  const day = new Date(start + i * 86_400_000).toISOString().slice(0, 10);
+  const row = await loadOf(mod.challengeFor(day, SEASON_START));
+  if (!worst.has(row.id) || row.total > worst.get(row.id).total) worst.set(row.id, row);
+}
+const rows = [...worst.values()];
 
 // `--json` prints the rows for tests/assets; the table is for people.
 if (process.argv.includes('--json')) {
@@ -87,10 +99,10 @@ if (process.argv.includes('--json')) {
   process.exit(0);
 }
 const mib = (b) => (b / 1048576).toFixed(2);
-console.log('machine        files  GLB MiB  textures MiB  total MiB  <= 6 MiB');
+console.log('machine        files  GLB MiB  textures MiB  total MiB  worst day   <= 6 MiB');
 for (const r of rows) {
   console.log(
-    `${r.id.padEnd(14)} ${String(r.files).padStart(5)}  ${mib(r.glbBytes).padStart(7)}  ${mib(r.texBytes).padStart(12)}  ${mib(r.total).padStart(9)}  ${r.total / 1048576 <= MAX_MIB ? 'yes' : 'NO'}`,
+    `${r.id.padEnd(14)} ${String(r.files).padStart(5)}  ${mib(r.glbBytes).padStart(7)}  ${mib(r.texBytes).padStart(12)}  ${mib(r.total).padStart(9)}  ${r.day}  ${r.total / 1048576 <= MAX_MIB ? 'yes' : 'NO'}`,
   );
 }
 if (rows.some((r) => r.total / 1048576 > MAX_MIB)) process.exitCode = 1;
