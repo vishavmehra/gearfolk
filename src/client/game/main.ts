@@ -32,7 +32,7 @@ import { mountRaceUi } from '../ui/race-ui.js';
 import { getBlueprint } from '../../shared/content/blueprints/index.js';
 import type { InitResponse } from '../../shared/api.js';
 import { callApi } from './api.js';
-import { benchPortOf } from './bench.js';
+import { benchPortOf, type RaceBench } from './bench.js';
 import { watchBoard } from './live-board.js';
 import { benchProbe } from './probe.js';
 import { createRaceController, type RaceControllerHandle } from './race.js';
@@ -63,6 +63,8 @@ function loadLibraryTextures(materials: MaterialRegistry): Promise<void> {
 
 /** Whether the camera is turned a quarter (a phone held upright: the tray below the machine). */
 let rolled = false;
+/** Told whenever the bench is rolled or turned back (the race's flow UI hides its 3D run sign while it is rolled). */
+let onRolled: ((rolled: boolean) => void) | null = null;
 
 /** Frames the 2D view: the workbench, in the part of the window the panels leave free (the top of the page held upright, see `benchInsets`). */
 function fitStand(): void {
@@ -73,6 +75,7 @@ function fitStand(): void {
   if (want !== rolled) {
     world.camera.rotateZ(want ? BENCH_ROLL : -BENCH_ROLL);
     rolled = want;
+    onRolled?.(rolled);
   }
   const frame = benchFrame(w, h);
   world.camera.zoom = frame.zoom;
@@ -91,7 +94,7 @@ async function installRace(
   budget: RenderBudget,
   gate: RenderGate,
   init: InitResponse,
-): Promise<{ controller: RaceControllerHandle; gameplay: Gameplay }> {
+): Promise<{ controller: RaceControllerHandle; gameplay: Gameplay; bench: RaceBench }> {
   const session = new GameSession({ storage: null });
   session.beginRace();
   session.setSetting('easySnap', true); // touch first: a part released near its socket seats
@@ -109,9 +112,12 @@ async function installRace(
     onEvent: (event) => gameplay.onFlow(event),
   });
   installGameplay(gameWorld, gameplay);
+  const bench = benchPortOf(gameplay);
+  onRolled = (on) => gameplay.ui.setSignHidden(on); // a rolled bench has no room for the 3D run sign: the page's own panels carry Run and the wind count
+  onRolled(rolled);
   const controller = createRaceController({
     init,
-    bench: benchPortOf(gameplay),
+    bench,
     // The race starts when the bench can be seen: the shaders are built behind the page, then the first picture is drawn.
     visible: async () => {
       await texturesReady;
@@ -123,7 +129,7 @@ async function installRace(
       fitStand();
     },
   });
-  return { controller, gameplay };
+  return { controller, gameplay, bench };
 }
 
 try {
@@ -171,12 +177,13 @@ try {
     }
     mark('init');
     say('Setting out today\'s repair…');
-    const { controller, gameplay } = await installRace(world, materials, texturesReady, budget, gate, init);
+    const { controller, gameplay, bench } = await installRace(world, materials, texturesReady, budget, gate, init);
     // The panels first: the controller replays its current state to a panel that subscribes, and its first state is `loading`.
     const panels = mountRaceUi(document.body, controller, init);
+    bench.onWind(panels.setWind);
     // Then the finger: tap, drag and wind on the bench, reported on the command bus the controller counts from. The HUD's Run, X-ray and Helper medallions go
     // through the controller to the same plaques, so every route to a command ends on that one bus.
-    const view: BenchView = { sockets: () => gameplay.guideView().build()?.machine.sockets ?? new Map(), pressables: () => gameplay.ui.pressables() };
+    const view: BenchView = { sockets: () => gameplay.benchSockets(), pressables: () => gameplay.ui.pressables() };
     const touch = installTouch(world, view, { wake: () => budget.wake() });
     // The command clock runs from the race's own start: "Begin the repair" (or the first touch), and again for a practice go.
     let phase = controller.snapshot().phase;

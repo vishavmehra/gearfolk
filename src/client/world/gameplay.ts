@@ -21,13 +21,13 @@
  * The daily repair (ADR-027) is a build that starts from the town's "Repair" medallion: the same housing, tray and run as a story repair,
  * and `session.dailyRepairVerified` instead of a letter when it runs correctly.
  */
-import { AdditiveBlending, createSystem, DistanceGrabbable, Grabbed, Mesh, MeshBasicMaterial, OneHandGrabbable, PlaneGeometry, Quaternion, Vector3, VisibilityState } from '@iwsdk/core';
+import { AdditiveBlending, createSystem, DistanceGrabbable, Grabbed, Mesh, MeshBasicMaterial, OneHandGrabbable, PlaneGeometry, Quaternion, Vector3 } from '@iwsdk/core';
 import type { Entity, Object3D, World } from '@iwsdk/core';
 import type { Challenge } from '../../shared/api';
 import type { SolveStatus } from '../../shared/sim';
 import { commands } from '../touch/commands';
 import type { Command } from '../touch/commands';
-import { finishBuild, planRace, repairOf, sheetSlots } from '../game/race-plan';
+import { finishBuild, planRace, repairOf, settleWave, sheetSlots } from '../game/race-plan';
 import type { RacePlan } from '../game/race-plan';
 import { HelperCues } from './assembly/helper-cues';
 import { needsDirector } from './assembly/director';
@@ -41,7 +41,7 @@ import { ReturnsToRest } from './returns-to-rest-component';
 import { getBlueprint, giftPlacements, INTRICATE_ASSEMBLY, solveAssembly, unmetDependencies, filledDependents } from '../../shared/content/blueprints';
 import type { Assembly, MachineBlueprint, StagesPlan } from '../../shared/content/blueprints';
 import { isFastener, requirePart } from '../../shared/content/parts';
-import { LESSON_IDS, MACHINE_PLOT, REPAIRS } from '../../shared/game/content';
+import { MACHINE_PLOT, REPAIRS } from '../../shared/game/content';
 import type { Difficulty, EngravingId, LetterDef, MachineId, PlotId, RepairDef } from '../../shared/game/content';
 import type { Gift } from '../../shared/game/gift';
 import type { GameSession } from './game/session';
@@ -52,7 +52,6 @@ import { CLOCK_TOWER_MODEL_PATHS, ClockTowerRigComponent, ClockTowerSystem, cloc
 import { WELL_MODEL_PATHS } from './machines/well';
 import { applyLibraryMaterials } from './materials';
 import type { MaterialRegistry } from './materials';
-import type { GameplayView, GhostGuide } from './onboarding';
 import { machineAssetIds, PartLoader } from './parts';
 import type { MachineInstance, PartInstance } from './parts';
 import { MAX_WIND_UNITS } from '../../shared/sim';
@@ -103,6 +102,8 @@ export interface RaceHooks {
   verdict(status: SolveStatus | null, build: Record<string, string>): void;
   /** The X-ray lens flipped. */
   xray(on: boolean): void;
+  /** The winding key stands at `units` of `max`. `byHand` is false for a machine with no key to turn (it comes wound). */
+  wind(units: number, max: number, byHand: boolean): void;
 }
 
 /** The race this page runs: today's challenge, its plan, and the machine that ran true (kept until the next go). */
@@ -112,8 +113,10 @@ interface RaceRun {
   rig: MachineRig | null;
   /** Called once the bench is interactive (every part seated); `startRace` waits on it. */
   ready: (() => void) | null;
-  /** Frames left in which the machine's own parts that a refused seating left loose are put back, wave by wave (see `settleRace`). */
+  /** Frames left in which the machine's own parts that a refused seating (or a pulled part that carried them) left loose are put back, wave by wave (see `settleRace`). */
   settle: number;
+  /** The wave may also put back the unlocked sockets' parts (the debug solver's spring unit); a player's own pull of an unlocked part is never undone. */
+  settleUnlocked?: boolean;
 }
 
 /** The fix the Helper shows fades by itself after this many seconds. */
@@ -121,6 +124,11 @@ const HELPER_SHOW_S = 8;
 const RACE_HELPER_SLIP = 'The glowing part goes where it pulses.';
 /** The bench is handed over after this long even if a part has not seated, milliseconds. */
 const RACE_READY_TIMEOUT_MS = 5000;
+/** After a part is seated, the machine's own parts that came off with the one the player pulled go back over this many frames. */
+const RACE_SETTLE_FRAMES = 120;
+
+/** Whether the machine has a winding key a hand can reach (the Windmill has none, the Carousel's is not placeable yet): else it comes wound. */
+const keyByHand = (build: Build): boolean => build.blueprint.sockets.some((s) => s.family === 'winding_key' && !(s.id in build.fixed));
 
 interface Carried {
   readonly rig: MachineRig;
@@ -227,8 +235,6 @@ export class Gameplay {
   private helperShown = 0;
   private xrayWas = false;
   private frameTime = 0;
-  /** The ghost-hand onboarding (src/onboarding, PRODUCT_SPEC F15): set by `installGameplay` once the town and the UI exist. */
-  guide: GhostGuide | null = null;
   /** The theatre facade's doors (PIV_DoorL, PIV_DoorR), opened by the tower's hour; `doorsWereOpen` shuts them once it stops. */
   private readonly doors = new TheatreDoors();
   private doorsWereOpen = false;
@@ -350,7 +356,6 @@ export class Gameplay {
   /** FlowUi's `onEvent`. */
   readonly onFlow = (event: FlowEvent): void => {
     this.opt.keepAwake();
-    this.lessonDone(event.type);
     switch (event.type) {
       case 'trunk-opened':
         this.townShown = true;
@@ -402,14 +407,6 @@ export class Gameplay {
     if (system) system.config.level.value = level ?? 'standard';
   }
 
-  /** The player did what a ghost-hand lesson shows: the flow event is the proof (a press on the latch, the letter, the parcel, Run). */
-  private lessonDone(event: FlowEvent['type']): void {
-    if (event === 'trunk-opened') this.guide?.complete('latch');
-    else if (event === 'letter-accepted') this.guide?.complete('letter');
-    else if (event === 'parcel-opened') this.guide?.complete('parcel');
-    else if (event === 'run') this.guide?.complete('run');
-  }
-
   private cue(cue: 'latch' | 'paper' | 'button'): void {
     const audio = this.opt.audio;
     if (cue === 'latch') audio.snap();
@@ -444,7 +441,6 @@ export class Gameplay {
     if (carried?.pending && this.session.mode === 'place') this.commitPlacement(carried, carried.pending.machine, carried.pending.plot);
     this.updateGlow(dt);
     this.updateArrival(dt);
-    this.guide?.update(dt);
     for (let i = this.runs.length - 1; i >= 0; i--) {
       const run = this.runs[i];
       run.left -= dt;
@@ -756,9 +752,8 @@ export class Gameplay {
     if (!build.blueprint.sockets.every((s) => !s.required || assembly[s.id] !== undefined)) return;
     if (this.session.assemblyComplete()) {
       // No key a hand can reach (the Windmill has none, the Carousel's is not placeable yet): the machine comes wound.
-      const keyByHand = build.blueprint.sockets.some((s) => s.family === 'winding_key' && !(s.id in build.fixed));
-      if (!keyByHand) this.windUnits = MAX_WIND_UNITS;
-      this.ui.setWind(this.windUnits, MAX_WIND_UNITS);
+      if (!keyByHand(build)) this.windUnits = MAX_WIND_UNITS;
+      this.reportWind(this.windUnits);
       this.ui.onModeChange();
     }
   }
@@ -791,6 +786,7 @@ export class Gameplay {
         if (!this.bench) this.opt.audio.snap(); // an intricate build's bench plays it, in the voice of the part's material, and reads the step engine (bench.ts)
         if (!isFastener(intent.partId)) this.ui.setSlotFilled(socketId, true); // hardware is not a slot (ADR-050)
         if (build.race?.locked.has(socketId)) this.lockPart(build, intent.part);
+        this.armSettle(build);
         this.clearHelperCues();
         this.checkComplete();
         break;
@@ -815,6 +811,7 @@ export class Gameplay {
           intent.part.removeComponent(WindKey);
           build.key = null;
           this.windUnits = 0;
+          this.reportWind(0);
         }
         // Whatever stood on this part comes loose with it (MUSIC_BOX_BLUEPRINT §7.1 "Removal"); `unsnapped` repeats for each.
         for (const dependent of filledDependents(build.blueprint, build.machine.assembly(), socketId)) {
@@ -833,7 +830,7 @@ export class Gameplay {
       case 'wind':
       case 'windEnd':
         this.windUnits = intent.units;
-        if (this.build) this.ui.setWind(intent.units, MAX_WIND_UNITS);
+        if (this.build) this.reportWind(intent.units);
         this.opt.keepAwake();
         break;
       default:
@@ -844,7 +841,13 @@ export class Gameplay {
   private resetWind(): void {
     this.windUnits = 0;
     this.build?.key?.setValue(WindKey, 'units', 0);
-    this.ui.setWind(0, MAX_WIND_UNITS);
+    this.reportWind(0);
+  }
+
+  /** The wind counter of the 3D sign, and the same count for the race's own panels. */
+  private reportWind(units: number): void {
+    this.ui.setWind(units, MAX_WIND_UNITS);
+    this.raceHooks?.wind(units, MAX_WIND_UNITS, this.build !== null && keyByHand(this.build));
   }
 
   // ---- Run ----------------------------------------------------------------------------------------------------------
@@ -977,6 +980,7 @@ export class Gameplay {
       race.ready = resolve;
     });
     await this.setBench(blueprint, repairOf(race.challenge, blueprint), null, (socketCount, hasSocket) => planRace(race.challenge, socketCount, hasSocket));
+    this.reportWind(0); // the panels learn whether this machine has a key to turn
     this.opt.keepAwake(); // the parts are seated by the frames that follow
     let timer: ReturnType<typeof setTimeout> | undefined;
     const late = new Promise<void>((resolve) => {
@@ -1070,18 +1074,26 @@ export class Gameplay {
 
   /**
    * A part whose carrier is not in yet is refused its socket and goes back to the tray (the pinion and key of the spring unit are the case). The machine's own
-   * parts go in again once what they need is seated: one wave a frame until nothing the start holds is left out.
+   * parts go in again once what they need is seated: one wave a frame until nothing the start holds is left out. After the start only the machine's own sockets
+   * are put back (a part the player pulled stays out), and its own loose parts go before a tray part of the same id.
    */
   private settleRace(race: RaceRun, plan: RacePlan): void {
     const build = this.build;
     if (!build || this.seating) return;
-    if (race.settle > 0) race.settle--;
+    if (race.settle > 0 && --race.settle === 0) race.settleUnlocked = false;
     const assembly = this.assembly();
-    const loose = build.parts.filter((p) => !p.entity.hasComponent(SnappedTo) && !p.entity.hasComponent(Grabbed));
-    const next = Object.entries(plan.start).filter(
-      ([id, partId]) => assembly[id] === undefined && build.machine.sockets.has(id) && unmetDependencies(build.blueprint, assembly, id).length === 0 && loose.some((p) => p.partId === partId),
-    );
+    const own = (p: PartInstance): number => (p.object.userData.gfLocked === true ? 0 : 1);
+    const loose = build.parts.filter((p) => !p.entity.hasComponent(SnappedTo) && !p.entity.hasComponent(Grabbed)).sort((a, b) => own(a) - own(b));
+    const next = settleWave(plan, assembly, loose.map((p) => p.partId), (id) => build.machine.sockets.has(id), race.ready !== null || race.settleUnlocked === true);
     if (next.length > 0) this.seat(build, loose, next);
+  }
+
+  /** A seat may have met what a loose part of the machine's own was waiting for (a pulled gear takes what stood on it with it): the wave goes round again. */
+  private armSettle(build: Build): void {
+    const plan = build.race;
+    if (!this.race || !plan) return;
+    const assembly = this.assembly();
+    if ([...plan.locked].some((id) => assembly[id] === undefined)) this.race.settle = RACE_SETTLE_FRAMES;
   }
 
   /**
@@ -1147,7 +1159,6 @@ export class Gameplay {
       this.runs.push({ rig: carried.rig, left: keepsRunning(machine, full) ? Infinity : Math.min(full.runSeconds, PLACED_RUN_CAP_S) });
     }
     if (machine === 'clock_tower') this.towerPlaced();
-    this.guide?.complete('place');
     this.daily = null;
     this.ui.onModeChange();
     this.preload(this.session.letter);
@@ -1210,25 +1221,11 @@ export class Gameplay {
     this.townShown = false;
     this.runtime?.reset();
     if (this.runtime) this.runtime.town.group.visible = false;
-    this.guide?.reset(this.session.save.learned);
   }
 
-  /** Read-only windows onto the loop for the onboarding guide (src/onboarding/host.ts). */
-  guideView(): GameplayView {
-    return {
-      world: this.world,
-      session: this.session,
-      ui: this.ui,
-      town: () => this.runtime,
-      stage: this.stage,
-      townScale: () => this.townScale,
-      // The stage root is hidden until the table (or the stand) is chosen, and a 2D page has no hands to teach: no lesson before both hold.
-      presenting: () => this.stage.visible && this.world.visibilityState.peek() !== VisibilityState.NonImmersive,
-      build: () => this.build,
-      carried: () => this.carried,
-      windUnits: () => this.windUnits,
-      assembly: () => this.assembly(),
-    };
+  /** The sockets of the machine on the bench, by blueprint id (the touch layer's view of the bench). Empty while there is no bench. */
+  benchSockets(): ReadonlyMap<string, Entity> {
+    return this.build?.machine.sockets ?? new Map();
   }
 
   /** The gift panel's machine: what the player built, or the intended build for one restored from a save. Null for a machine without a blueprint. */
@@ -1245,7 +1242,6 @@ export class Gameplay {
   }
 
   dispose(): void {
-    this.guide?.dispose();
     this.unsubscribe();
     this.unbindTowerAudio();
     this.disposeBuild();
@@ -1292,10 +1288,6 @@ export class Gameplay {
         letter: this.session.letter?.id ?? null,
         daily: this.daily?.repair.id ?? null,
       }),
-      /** The ghost-hand cue on show (lesson, kind, seconds, variant), or null. */
-      guide: () => this.guide?.state() ?? null,
-      /** Which lessons are learned: the tracker's and the save's. */
-      lessons: () => ({ learned: [...this.session.save.learned], tracker: this.guide ? LESSON_IDS.filter((id) => this.guide?.tracker.isLearned(id)) : [] }),
       /** A click on the UI target named `name` (a ray or poke), as pointer events deliver it; `hit` names the child that was hit (the trunk's `COL_Latch`). */
       press: (name: string, hit?: string): boolean => {
         // The three props keep their GLB's root name (`Scene`): they are the first three targets, in build order.
@@ -1357,7 +1349,7 @@ export class Gameplay {
         const loose = build.parts.filter((p) => !p.entity.hasComponent(SnappedTo) || p === fix);
         const unit = [...plan.unlocked].filter((id) => id !== plan.faultySocket).map((id) => [id, plan.start[id]] as const);
         this.seat(build, loose, [[plan.faultySocket, fix.partId], ...unit.filter(([, partId]) => loose.some((p) => p.partId === partId))]);
-        if (this.race) this.race.settle = 120; // the unit's own parts that the first wave could not seat go in after the spring
+        if (this.race) Object.assign(this.race, { settle: RACE_SETTLE_FRAMES, settleUnlocked: true }); // the unit's own parts that the first wave could not seat go in after the spring
         this.opt.keepAwake();
         return fix.partId;
       },

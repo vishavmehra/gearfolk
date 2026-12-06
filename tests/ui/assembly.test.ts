@@ -108,7 +108,7 @@ describe('difficulty and Helper words', () => {
   });
 
   it('gives the Helper one line per rung, in plain words with no counts or scores', () => {
-    expect(HELPER_COPY.offer).toBe('Need a hand?');
+    expect(HELPER_COPY.offer).toBe('Need a hint?');
     expect(HELPER_COPY.next('the left bracket')).toBe('Next: the left bracket');
     for (const line of [HELPER_COPY.offer, HELPER_COPY.demo, HELPER_COPY.place, HELPER_COPY.wind, DIFFICULTY_ROW.hint, DIFFICULTY_CARD.note, STEP_SHEET.done]) {
       expect(line).not.toMatch(/\d|score|point|hint\(s\)/i);

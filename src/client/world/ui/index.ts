@@ -9,8 +9,6 @@ export type { AssemblyStage, AssemblyStep, AssemblyView, HelperView } from './as
 export { DIFFICULTY_COPY, HELPER_COPY, MASTER_AVAILABLE } from './copy.js';
 export { browserShareEnv, createGiftLink, resolveGift } from './gift-flow.js';
 export type { GiftHost, GiftModel, LinkOutcome, ShareEnv } from './gift-flow.js';
-export { mountGiftViewer } from './gift-viewer.js';
-export type { GiftViewer, GiftViewerOptions } from './gift-viewer.js';
 export type { ResultHints, ResultView } from './copy.js';
 export type { TownLoad, View } from './view.js';
 

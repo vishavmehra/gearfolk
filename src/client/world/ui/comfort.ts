@@ -1,5 +1,3 @@
-import { REACH_MAX_M } from '../placement.js';
-
 /** Comfort checks of INTERACTION_SPEC §3 and TOCKTON_DIMENSIONS §1: pure geometry, in stage-local metres (+Y up, +Z towards the player). */
 export interface V3 {
   readonly x: number;
@@ -9,7 +7,8 @@ export interface V3 {
 
 export const CHEST_BELOW_EYE_M = 0.3;
 export const CHEST_BEHIND_EYE_M = 0.05;
-export const COMFORT_REACH_M = REACH_MAX_M;
+/** "About 40 to 60 cm horizontally from the eyes": the farthest a comfortable reach goes, metres. */
+export const COMFORT_REACH_M = 0.6;
 export const COMFORT_ANGLE_DEG = 35;
 
 /** Eyes `below` metres above the surface and `ahead` metres in front of the town centre (the stage origin), facing it. */

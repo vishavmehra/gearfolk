@@ -4,7 +4,8 @@ import type { DayKey } from '../../src/shared/api';
 import { challengeOf, installApiFixture, SEASON_START } from './fixture-api';
 
 // Every machine is a daily puzzle (the Music Box, the Windmill, the Carousel, the Clock Tower and the rest): each one boots, and on a phone the repair works with
-// three taps, the faulty part out, the right tray part, its socket. One day per machine, found by walking the season from its start.
+// three taps, the faulty part out, the right tray part, its socket. One day per machine, found by walking the season from its start. Pulling the Well's
+// cam gear takes six of the machine's own parts out with it; seating the fix must put every one of them back (the whole machine is seated again).
 
 const addDays = (day: DayKey, n: number): DayKey => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10) as DayKey;
 const dayOf = new Map<string, DayKey>();
@@ -21,17 +22,10 @@ type Gf = {
 };
 const gf = <T>(page: Page, read: (g: Gf) => T): Promise<T> => page.evaluate((src) => new Function('g', `return (${src})(g)`)((window as unknown as { __gf: Gf }).__gf) as T, read.toString());
 
-/** Machines whose repair does not yet go through on a phone, and why (found by this spec; none is fixed in this lane). */
-const KNOWN_BROKEN: Record<string, string> = {
-  well: 'after the faulty part is pulled the tap on its socket does not seat the chosen part (the machine is left with 5 of 11 parts seated)',
-  belfry: 'after the faulty part is pulled the tap on its socket does not seat the chosen part (10 of 11 parts seated)',
-};
-
 test.describe('every machine, one day each', () => {
   for (const [machine, day] of dayOf) {
     test(`${machine} (${day}): boots, and the faulty part comes out and the right one goes in`, async ({ page }, info) => {
       test.skip(info.project.name !== 'phone', 'a touch repair on the phone is the case that matters');
-      test.fixme(machine in KNOWN_BROKEN, KNOWN_BROKEN[machine]);
       test.setTimeout(180_000);
       const errors: string[] = [];
       page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));

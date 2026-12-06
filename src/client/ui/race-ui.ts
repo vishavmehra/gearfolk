@@ -18,6 +18,8 @@ export interface RaceUiHandle {
   pushBoard(rows: BoardRow[], live: Live): void;
   /** Opens the Board tab. */
   openBoard(): void;
+  /** The winding key has been turned `units` of `max` times (`byHand` false: the machine has no key to turn). */
+  setWind(units: number, max: number, byHand: boolean): void;
   /** Removes the panels and stops every timer. */
   dispose(): void;
 }
@@ -93,7 +95,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     }
   );
   const sheet = createSheet(skins, ctrl, init, () => apply());
-  const coach = createCoach(skins, hud.controls);
+  const coach = createCoach(skins, hud.controls, () => rootEl.classList.toggle('is-coaching', !coach.el.hidden));
 
   const rootEl = h('div', 'gf-root', hud.el, coach.el, letter.el, sheet.el);
   root.append(rootEl);
@@ -106,6 +108,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     sheet.setState(state);
     const playing = shown.phase === 'diagnose' || shown.phase === 'fixing' || shown.phase === 'runsTrue';
     if (letterSeen && playing && !letter.isOpen() && !sheet.isOpen()) coach.start();
+    coach.observe(state);
   }
 
   function onState(s: RaceState): void {
@@ -129,6 +132,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
   return {
     pushBoard: (rows, live) => sheet.pushBoard(rows, live),
     openBoard: () => sheet.open('board'),
+    setWind: (units, max, byHand) => hud.setWind(units, max, byHand),
     dispose() {
       off();
       window.clearInterval(tick);

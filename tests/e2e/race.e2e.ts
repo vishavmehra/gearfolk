@@ -92,7 +92,10 @@ test.describe('the daily race, start to share', () => {
     expect(api.bodies('POST /api/race/start')).toHaveLength(1);
     await expect.poll(() => gf(page, (g) => g.race.snapshot().ranked), { message: 'the server stamped the start: a ranked run' }).toBe(true);
     const skip = page.getByRole('button', { name: 'Skip' });
-    if (await skip.isVisible()) await press(skip); // the coach marks are for a first visit; a player who knows the game skips them
+    if (await skip.isVisible()) {
+      await shot('2b-coach');
+      await press(skip); // the coach marks are for a first visit; a player who knows the game skips them
+    }
     await still();
 
     // ---- X-ray ----------------------------------------------------------------------------------------------------------
@@ -131,6 +134,8 @@ test.describe('the daily race, start to share', () => {
 
     // ---- Run ---------------------------------------------------------------------------------------------------------------
     await press(page.getByRole('button', { name: 'Run the machine' }));
+    await expect.poll(() => gf(page, (g) => g.race.snapshot().phase)).toMatch(/running|runsTrue/);
+    await shot('8a-running');
     await expect.poll(() => gf(page, (g) => g.race.snapshot().phase), { timeout: 150_000, message: 'it runs true' }).toBe('runsTrue');
     await expect.poll(() => gf(page, (g) => g.race.snapshot().canFinish)).toBe(true);
     await shot('8-runs');

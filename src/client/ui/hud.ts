@@ -5,6 +5,7 @@ import type { RaceState } from '../game/race';
 import { controlStates, formatTime, phaseHint, type ControlStates } from './format';
 import { button, h, setEnabled, type Skins } from './dom';
 import type { MedallionGlyph } from './paint-dom';
+import { createWindDial } from './wind';
 
 export type ControlId = keyof ControlStates;
 
@@ -32,6 +33,8 @@ export interface Hud {
   setClock(ms: number): void;
   /** Shows or hides the logged-out banner. */
   setBanner(show: boolean): void;
+  /** The key has been turned `units` of `max` times; `byHand` is false for a machine with no key to turn (the dial is hidden). */
+  setWind(units: number, max: number, byHand: boolean): void;
 }
 
 export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud {
@@ -52,7 +55,7 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
   const hintText = h('span', '', '');
   const hint = h('p', 'gf-hint slip', hintText);
   hint.setAttribute('role', 'status');
-  const bannerText = h('p', '', 'Signed out: you can play for practice, but your time will not be ranked. Log in to Reddit to race the board.');
+  const bannerText = h('p', '', 'Signed out: this run is for practice. Log in to Reddit to rank your time.');
   const banner = h('div', 'gf-banner slip slip--warn', bannerText, button('gf-link', 'Hide', () => (banner.hidden = true)));
   banner.hidden = loggedIn;
 
@@ -71,14 +74,26 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
     wraps.push(wrap);
   }
   const dock = h('div', 'gf-dock', ...wraps);
+  const dial = createWindDial();
+  // The dial says what to do with the key, so it waits until the diagnosis is over (or the key has been turned already).
+  let phase: RaceState['phase'] = 'loading';
+  let wound = 0;
+  const syncDial = (): void => {
+    dial.el.classList.toggle('is-off', phase === 'finished' || phase === 'loading' || phase === 'letter' || (phase === 'diagnose' && wound === 0));
+  };
 
-  const el = h('div', 'gf-hud', top, banner, hint, dock);
+  const el = h('div', 'gf-hud', top, banner, hint, dial.el, dock);
 
   return {
     el,
     controls,
     setBanner(show) {
       banner.hidden = !show;
+    },
+    setWind(units, max, byHand) {
+      wound = units;
+      dial.set(units, max, byHand);
+      syncDial();
     },
     setClock(ms) {
       const t = formatTime(ms);
@@ -95,6 +110,8 @@ export function createHud(skins: Skins, loggedIn: boolean, act: HudActions): Hud
       letterBtn.hidden = finished;
       resultsBtn.hidden = !finished;
       dock.hidden = finished;
+      phase = s.phase;
+      syncDial();
       const on = controlStates(s, o.sending);
       for (const c of CONTROLS) {
         setEnabled(controls[c.id], on[c.id]);

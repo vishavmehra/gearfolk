@@ -295,10 +295,62 @@ describe('board tab and flair', () => {
   });
 });
 
+describe('winding dial', () => {
+  const dial = (): HTMLElement => q('.gf-wind');
+  it('stays out of sight until the machine reports a key to turn', () => {
+    mount(fakeController());
+    expect(dial().hidden).toBe(true);
+    ui?.setWind(0, 8, false); // the Windmill: it comes wound
+    expect(dial().hidden).toBe(true);
+  });
+  it('says how far the key has been turned, one lit pip for each unit, and what to do next', () => {
+    mount(fakeController());
+    ui?.setWind(0, 8, true);
+    expect(dial().hidden).toBe(false);
+    expect(dial().textContent).toContain('Wound 0 of 8');
+    expect(dial().textContent).toContain('Tap the key to wind it');
+    expect(dial().querySelectorAll('.gf-wind-pip')).toHaveLength(8);
+    ui?.setWind(3, 8, true);
+    expect(dial().textContent).toContain('Wound 3 of 8');
+    expect(dial().querySelectorAll('.gf-wind-pip.is-lit')).toHaveLength(3);
+    expect(dial().textContent).toContain('press Run');
+    ui?.setWind(8, 8, true);
+    expect(dial().querySelectorAll('.gf-wind-pip.is-lit')).toHaveLength(8);
+    expect(dial().textContent).toContain('Fully wound');
+    expect(dial().classList.contains('is-full')).toBe(true);
+  });
+  it('waits out the diagnosis: its advice about the key comes once a part is out, or the key has been turned', () => {
+    const ctrl = fakeController({ phase: 'diagnose' });
+    mount(ctrl);
+    ui?.setWind(0, 8, true);
+    expect(dial().classList.contains('is-off')).toBe(true);
+    ui?.setWind(1, 8, true);
+    expect(dial().classList.contains('is-off')).toBe(false);
+    ui?.setWind(0, 8, true);
+    ctrl.set({ phase: 'fixing' });
+    expect(dial().classList.contains('is-off')).toBe(false);
+  });
+  it('goes quiet when the race is over', () => {
+    const ctrl = fakeController();
+    mount(ctrl);
+    ui?.setWind(2, 8, true);
+    ctrl.set({ phase: 'finished', card: CARD });
+    expect(dial().classList.contains('is-off')).toBe(true);
+  });
+});
+
 describe('coach marks', () => {
+  it('step the hint slip aside while they are up (it says the same), and give it back after', () => {
+    localStorage.removeItem(COACH_KEY);
+    mount(fakeController({ phase: 'diagnose' }));
+    const root = q<HTMLElement>('.gf-root');
+    expect(root.classList.contains('is-coaching')).toBe(true);
+    q<HTMLButtonElement>('.gf-coach-actions .gf-link').click(); // Skip
+    expect(root.classList.contains('is-coaching')).toBe(false);
+  });
   it('walk three steps once, then never again', () => {
     localStorage.removeItem(COACH_KEY);
-    mount(fakeController());
+    mount(fakeController({ phase: 'diagnose' })); // the marks begin with the diagnosis; a player already fixing has done the first
     const coach = q<HTMLElement>('.gf-coach');
     expect(coach.hidden).toBe(false);
     const next = (): HTMLButtonElement => q('.gf-coach-actions button:last-child');
@@ -323,6 +375,32 @@ describe('coach marks', () => {
     q<HTMLButtonElement>('.gf-coach-actions button:first-child').click();
     expect(q<HTMLElement>('.gf-coach').hidden).toBe(true);
     expect(localStorage.getItem(COACH_KEY)).toBe('1');
+  });
+  it('go as the player does what each asks: the lens, a Run, the time sent', () => {
+    localStorage.removeItem(COACH_KEY);
+    const ctrl = fakeController({ phase: 'diagnose' });
+    mount(ctrl);
+    const coach = q<HTMLElement>('.gf-coach');
+    expect(coach.textContent).toContain('Step 1 of 3');
+    ctrl.set({ xray: true });
+    expect(coach.textContent).toContain('Step 2 of 3');
+    ctrl.set({ phase: 'running' });
+    expect(coach.textContent).toContain('Step 3 of 3');
+    ctrl.set({ phase: 'finished', card: CARD });
+    expect(coach.hidden).toBe(true);
+    expect(localStorage.getItem(COACH_KEY)).toBe('1');
+  });
+  it('skip the lens mark for a player who went straight to the parts, and never show the Run mark after a run', () => {
+    localStorage.removeItem(COACH_KEY);
+    const ctrl = fakeController({ phase: 'diagnose' });
+    mount(ctrl);
+    const coach = q<HTMLElement>('.gf-coach');
+    ctrl.set({ phase: 'fixing' }); // a part was pulled
+    expect(coach.textContent).toContain('Step 2 of 3');
+    expect(coach.textContent).toContain('Tap a part in the tray');
+    ctrl.set({ phase: 'runsTrue', status: 'runs', canFinish: true }); // wound and run in one go
+    expect(coach.textContent).toContain('Step 3 of 3');
+    expect(coach.textContent).not.toContain('The lens shows');
   });
   it('wait until the letter has been read', () => {
     localStorage.removeItem(COACH_KEY);

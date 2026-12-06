@@ -5,7 +5,7 @@
 // in-band alternatives, the decoys) and the set of sockets that are unlocked. Everything else on the bench is part of the machine: its
 // parts are seated for the player and cannot be pulled.
 
-import { getBlueprint, repairStart } from '../../shared/content/blueprints';
+import { getBlueprint, repairStart, unmetDependencies } from '../../shared/content/blueprints';
 import type { Assembly, MachineBlueprint } from '../../shared/content/blueprints';
 import { requirePart } from '../../shared/content/parts';
 import type { RepairDef, RepairId } from '../../shared/game/content';
@@ -94,6 +94,23 @@ export function finishBuild(plan: Pick<RacePlan, 'start' | 'unlocked'>, assembly
     if (part !== undefined && part !== plan.start[socket]) build[socket] = part;
   }
   return build;
+}
+
+/**
+ * The sockets the next wave of the settle puts a part in: empty, the blueprint's socket on this machine, everything it stands on already seated, and the part the
+ * start holds there lying loose (`looseIds`: the ids of the parts nobody holds). Once the race has begun (`wide` false) only the machine's own sockets go back:
+ * a part the player pulled out of an unlocked socket stays out. Socket id and part id, in blueprint order.
+ */
+export function settleWave(
+  plan: Pick<RacePlan, 'blueprint' | 'start' | 'locked'>,
+  assembly: Assembly,
+  looseIds: readonly string[],
+  hasSocket: (socketId: string) => boolean,
+  wide: boolean,
+): Array<[socketId: string, partId: string]> {
+  return Object.entries(plan.start).filter(
+    ([id, partId]) => (wide || plan.locked.has(id)) && assembly[id] === undefined && hasSocket(id) && unmetDependencies(plan.blueprint, assembly, id).length === 0 && looseIds.includes(partId),
+  );
 }
 
 /** "spur_gear" as "Spur gear": what the sheet calls a socket the player may change. */

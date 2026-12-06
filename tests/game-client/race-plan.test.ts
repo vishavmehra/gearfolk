@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { finishBuild, planRace, repairOf, sheetSlots } from '../../src/client/game/race-plan';
-import { getBlueprint } from '../../src/shared/content/blueprints';
+import { finishBuild, planRace, repairOf, settleWave, sheetSlots } from '../../src/client/game/race-plan';
+import { filledDependents, getBlueprint } from '../../src/shared/content/blueprints';
 import { requirePart } from '../../src/shared/content/parts';
 import { REPAIRS } from '../../src/shared/game/content';
 import { challengeFor } from '../../src/shared/race';
@@ -107,5 +107,77 @@ describe('planRace over a season of real challenges', () => {
       const plan = planRace(challenge, 999, () => true);
       expect(plan.start[challenge.faultySocket], `${day} ${challenge.machine}`).toBe(challenge.faultyPartId);
     }
+  });
+});
+
+// Pulling the faulty part takes whatever stood on it out too (the Well's cam, follower, ratchet, pawl and pulleys; the Belfry's one). Seating the fix must put the
+// machine's own parts back, wave by wave, and only those: this is why the Well and Belfry repairs came up short on a phone.
+describe('settleWave: the machine puts its own parts back after the fix is seated', () => {
+  const first = Date.UTC(2026, 11, 6);
+  const days = Array.from({ length: 120 }, (_, d) => new Date(first + d * 86_400_000).toISOString().slice(0, 10));
+
+  for (const day of days.filter((d, i) => i < 40 || d.endsWith('-14'))) {
+    const challenge = challengeFor(day, '2026-12-06');
+    const blueprint = getBlueprint(challenge.machine)!;
+    const plan = planRace(challenge, 999, () => true);
+    const fix = blueprint.intended[challenge.faultySocket];
+    // Each part that comes loose takes what stood on it too (`unsnapped` repeats for each).
+    const cascade: string[] = [];
+    const rest: Record<string, string> = { ...plan.start };
+    for (const queue = [challenge.faultySocket]; queue.length > 0; ) {
+      const id = queue.shift() as string;
+      delete rest[id];
+      for (const dependent of filledDependents(blueprint, rest, id)) {
+        cascade.push(dependent);
+        queue.push(dependent);
+        delete rest[dependent];
+      }
+    }
+    if (cascade.length === 0) continue;
+
+    for (const pullsToo of [false, true]) {
+      it(`${day} ${challenge.machine}: ${cascade.length} of its own parts come back, in dependency order${pullsToo ? ', and a part the player pulled stays out' : ''}`, () => {
+        const assembly: Record<string, string> = { ...plan.start };
+        const loose: string[] = [];
+        for (const id of [challenge.faultySocket, ...cascade]) {
+          loose.push(assembly[id]);
+          delete assembly[id];
+        }
+        assembly[challenge.faultySocket] = fix;
+        loose.shift(); // the faulty part lies in the tray; the fix was taken from it
+        // A part of the player's own pulling: an unlocked socket that is not the faulty one keeps its part out.
+        const pulled = pullsToo ? [...plan.unlocked].filter((id) => id !== challenge.faultySocket && assembly[id] !== undefined) : [];
+        for (const id of pulled) {
+          loose.push(assembly[id]);
+          delete assembly[id];
+        }
+        for (let wave = 0; wave < 20; wave++) {
+          const next = settleWave(plan, assembly, loose, () => true, false);
+          if (next.length === 0) break;
+          for (const [id, partId] of next) {
+            assembly[id] = partId;
+            loose.splice(loose.indexOf(partId), 1);
+          }
+        }
+        expect(settleWave(plan, assembly, loose, () => true, false), 'the settle is finished').toEqual([]);
+        if (!pullsToo) for (const id of cascade) if (plan.locked.has(id)) expect(assembly[id], id).toBe(plan.start[id]);
+        for (const id of pulled) expect(assembly[id], `${id} stays out`).toBeUndefined();
+      });
+    }
+  }
+
+  it('on the first seating (wide) it also puts back the unlocked sockets, which a pulled part never gets', () => {
+    const challenge = challengeFor('2026-12-06', '2026-12-06');
+    const plan = planRace(challenge, 999, () => true);
+    const first = settleWave(plan, {}, Object.values(plan.start), () => true, true);
+    expect(first.length).toBeGreaterThan(0);
+    expect(settleWave(plan, {}, Object.values(plan.start), () => true, false).every(([id]) => plan.locked.has(id))).toBe(true);
+  });
+
+  it('puts nothing back in a socket the housing does not have, or whose part is not loose', () => {
+    const challenge = challengeFor('2026-12-06', '2026-12-06');
+    const plan = planRace(challenge, 999, () => true);
+    expect(settleWave(plan, {}, Object.values(plan.start), () => false, true)).toEqual([]);
+    expect(settleWave(plan, {}, [], () => true, true)).toEqual([]);
   });
 });
