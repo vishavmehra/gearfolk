@@ -333,9 +333,9 @@ describe('the ribbons gallery', () => {
   });
   it('never lets you give a ribbon to your own build', async () => {
     await open();
-    const give = byText<HTMLButtonElement>('button', 'Give a ribbon', card('vishav'));
+    const give = byText<HTMLButtonElement>('button', 'Give a ribbon', card('gearhand'));
     expect(give.getAttribute('aria-disabled')).toBe('true');
-    expect(card('vishav').textContent).toContain('your own build');
+    expect(card('gearhand').textContent).toContain('your own build');
     give.click();
     await settle();
     expect(callsTo('/api/ribbon')).toHaveLength(0);
@@ -550,7 +550,7 @@ describe('season panel', () => {
     expect(all('.gf-day.is-raced', pane())).toHaveLength(STATS.last14.filter(Boolean).length);
     expect(all('.gf-day.is-today', pane())).toHaveLength(1);
     expect(all('.gf-board--season li', pane())).toHaveLength(STATS.seasonBoard?.length ?? 0);
-    expect(byText('li.is-you', 'vishav', pane())).toBeTruthy();
+    expect(byText('li.is-you', 'gearhand', pane())).toBeTruthy();
     expect(q('.gf-seal--season', pane()).getAttribute('aria-label')).toBe('Number 4 on the season table');
   });
   it('asks a logged-out viewer to log in and does not call the server', async () => {
@@ -639,7 +639,7 @@ describe('Saboteur desk', () => {
     await openDesk();
     expect(pane().textContent).toContain('2 of 3 votes left');
     expect(all('.gf-entry')).toHaveLength(3);
-    const mine = byText<HTMLElement>('.gf-entry', 'vishav');
+    const mine = byText<HTMLElement>('.gf-entry', 'gearhand');
     expect(mine.classList.contains('is-mine')).toBe(true);
     expect(byText<HTMLButtonElement>('button', 'Vote', mine).getAttribute('aria-disabled')).toBe('true');
   });

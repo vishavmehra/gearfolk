@@ -169,7 +169,7 @@ describe('share button', () => {
 
   it('posts once, then reads Shared and stays off', async () => {
     mount(fakeController({ phase: 'finished', card: CARD }));
-    expect(shareBtn().textContent).toBe('Reply as u/vishav');
+    expect(shareBtn().textContent).toBe('Reply as u/gearhand');
     expect(disabled(shareBtn())).toBe(false);
     shareBtn().click();
     await flush();
@@ -239,11 +239,11 @@ describe('board tab and flair', () => {
     await flush();
     const rows = [...q('.gf-board').children];
     expect(rows.at(-1)?.classList.contains('is-you')).toBe(true);
-    expect(rows.at(-1)?.textContent).toContain('u/vishav');
+    expect(rows.at(-1)?.textContent).toContain('u/gearhand');
     expect(rows.at(-2)?.classList.contains('gf-gap')).toBe(true);
   });
   it("shows the viewer's own row from the server below the rows on screen, with no card of their own", async () => {
-    const mine = { rank: 19, name: 'vishav', total: 610, ms: 120_000 };
+    const mine = { rank: 19, name: 'gearhand', total: 610, ms: 120_000 };
     fetchMock.mockImplementation(async () => reply({ day: '2026-12-07', board: BOARD, live: { racers: 40, bestMs: 30_000 }, me: mine }));
     mount(fakeController());
     [...root.querySelectorAll<HTMLButtonElement>('.gf-top-right button')].find((b) => b.textContent === 'Board')?.click();

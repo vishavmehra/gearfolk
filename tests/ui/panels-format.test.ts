@@ -115,15 +115,15 @@ describe('boardView', () => {
     expect(v.extra).toBeNull();
   });
   it('appends the player below the top rows, never twice', () => {
-    const row = { rank: 9, name: 'vishav', total: 600, ms: 99_000 };
-    const v = boardView(BOARD, { name: 'vishav', row });
+    const row = { rank: 9, name: 'gearhand', total: 600, ms: 99_000 };
+    const v = boardView(BOARD, { name: 'gearhand', row });
     expect(v.youIndex).toBe(-1);
     expect(v.extra).toBe(row);
     expect(boardView(BOARD, { name: 'cogwright_mira', row }).extra).toBeNull();
   });
   it('has no extra row for a logged-out viewer or a player with no run', () => {
     expect(boardView(BOARD, null).extra).toBeNull();
-    expect(boardView(BOARD, { name: 'vishav' }).extra).toBeNull();
+    expect(boardView(BOARD, { name: 'gearhand' }).extra).toBeNull();
   });
 });
 

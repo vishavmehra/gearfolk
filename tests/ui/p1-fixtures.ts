@@ -62,7 +62,7 @@ export const STATS: StatsResponse = {
     { rank: 1, name: 'cogwright_mira', total: 7011, ms: 0 },
     { rank: 2, name: 'tick_and_tock', total: 6810, ms: 0 },
     { rank: 3, name: 'the_long_spring', total: 6402, ms: 0 },
-    { rank: 4, name: 'vishav', total: 6120, ms: 0 },
+    { rank: 4, name: 'gearhand', total: 6120, ms: 0 },
     { rank: 5, name: 'pendulum_pete', total: 5877, ms: 0 },
   ],
 };
@@ -74,7 +74,7 @@ export const RIBBONS: RibbonsResponse = {
   cards: [
     { id: 'c1', name: 'cogwright_mira', total: 786, ms: 31_400, build: { SOCKET_spring: 'spring_standard_brass' }, ribbons: 7, given: true, mine: false },
     { id: 'c2', name: 'the_long_spring', total: 748, ms: 41_200, build: { SOCKET_spring: 'spring_alt_walnut' }, ribbons: 3, given: false, mine: false },
-    { id: 'c3', name: 'vishav', total: 742, ms: 41_230, build: { SOCKET_spring: 'spring_standard_brass' }, ribbons: 1, given: false, mine: true },
+    { id: 'c3', name: 'gearhand', total: 742, ms: 41_230, build: { SOCKET_spring: 'spring_standard_brass' }, ribbons: 1, given: false, mine: true },
     { id: 'c4', name: 'pendulum_pete', total: 733, ms: 47_050, build: { SOCKET_DriveGear: 'gear_spur_22_m1_brass', SOCKET_Pinion: 'gear_spur_10_m1_brass' }, decor: { a1: 'lamp' }, ribbons: 0, given: false, mine: false },
   ],
 };
@@ -97,7 +97,7 @@ export const SABOTEUR: SaboteurStateResponse = {
   entries: [
     { id: 'e1', name: 'cogwright_mira', design: { machine: 'windmill', socket: 'SOCKET_DriveGear', partId: 'gear_spur_36_m1_brass' }, votes: 12, voted: true, mine: false },
     { id: 'e2', name: 'tick_and_tock', design: { machine: 'music_box', socket: 'SOCKET_spring', partId: 'spring_worn_brass' }, votes: 5, voted: false, mine: false },
-    { id: 'e3', name: 'vishav', design: { machine: 'carousel', socket: 'SOCKET_Gear24', partId: 'gear_spur_28_m1_brass' }, votes: 2, voted: false, mine: true },
+    { id: 'e3', name: 'gearhand', design: { machine: 'carousel', socket: 'SOCKET_Gear24', partId: 'gear_spur_28_m1_brass' }, votes: 2, voted: false, mine: true },
   ],
 };
 
@@ -134,7 +134,7 @@ export function serveApi(over: Record<string, Handler> = {}): (input: RequestInf
     'GET /api/saboteur': () => ({ body: structuredClone(SABOTEUR) }),
     'POST /api/saboteur': (_u, init) => {
       const { design } = JSON.parse(String(init?.body ?? '{}')) as { design: unknown };
-      return { body: { entry: { id: 'mine', name: 'vishav', design, votes: 0, voted: false, mine: true } } };
+      return { body: { entry: { id: 'mine', name: 'gearhand', design, votes: 0, voted: false, mine: true } } };
     },
     'POST /api/saboteur/vote': (_u, init) => {
       const { on } = JSON.parse(String(init?.body ?? '{}')) as { on: boolean };

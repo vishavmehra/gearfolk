@@ -46,7 +46,7 @@ export function makeInit(opts: InitOptions = {}): InitResponse {
       ],
       symptom: { kind: 'short_runtime', seconds: 6 },
     },
-    user: loggedIn ? { name: 'vishav', rankedDone: opts.rankedDone ?? false, streak: 3, best: 702, flairOn: opts.flairOn ?? false, ...(opts.guild ? { guild: opts.guild } : {}) } : null,
+    user: loggedIn ? { name: 'gearhand', rankedDone: opts.rankedDone ?? false, streak: 3, best: 702, flairOn: opts.flairOn ?? false, ...(opts.guild ? { guild: opts.guild } : {}) } : null,
     live: { racers: 37, bestMs: 31_400 },
     board: BOARD,
     ...(opts.guilds ? { guilds: opts.guilds } : {}),

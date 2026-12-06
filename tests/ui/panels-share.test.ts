@@ -2,12 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { api, ApiError } from '../../src/client/ui/api';
 import { shareView } from '../../src/client/ui/share';
 
-const ok = { name: 'vishav', practice: false, shared: false, sending: false };
+const ok = { name: 'gearhand', practice: false, shared: false, sending: false };
 
 describe('shareView', () => {
   it('offers "Reply as u/name" and one explanation line when it can post', () => {
     const v = shareView(ok);
-    expect(v).toMatchObject({ disabled: false, label: 'Reply as u/vishav', isError: false });
+    expect(v).toMatchObject({ disabled: false, label: 'Reply as u/gearhand', isError: false });
     expect(v.note.length).toBeGreaterThan(10);
     expect(v.reason).toBeUndefined();
   });
