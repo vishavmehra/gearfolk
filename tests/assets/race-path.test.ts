@@ -3,8 +3,6 @@ import { describe, expect, it } from 'vitest';
 import { childProcess, proc } from './glb';
 
 const MAX_BYTES = 6 * 1048576;
-// Over budget until the compression step (meshopt) runs after the C2 playtest confirms wasm. Its row is still printed and measured.
-const DEFERRED_UNTIL_MESHOPT = new Set(['carousel']);
 
 interface Row {
   id: string;
@@ -20,7 +18,7 @@ describe('race-path first-load assets', () => {
     expect(rows.map((r) => r.id).sort()).toEqual(['belfry', 'carousel', 'clock_tower', 'music_box', 'well', 'windmill']);
   });
   for (const row of rows) {
-    (DEFERRED_UNTIL_MESHOPT.has(row.id) ? it.skip : it)(`${row.id} is at most 6 MiB`, () => {
+    it(`${row.id} is at most 6 MiB`, () => {
       expect(row.total).toBeLessThanOrEqual(MAX_BYTES);
     });
   }
