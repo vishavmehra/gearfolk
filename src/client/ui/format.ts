@@ -101,9 +101,9 @@ export function phaseHint(s: RaceState): Hint {
     case 'finished':
       return { text: 'Repaired. Well done.', tone: 'good' };
     case 'fixing':
-      // Something has been pulled, seated or wound: the diagnosis is over, so the line says what is left to do.
+      // Something has been pulled, seated or wound: the diagnosis is over, so the line says what is left to do. The key has its own words (the dial, or the bench's run sign).
       if (s.status !== null && s.status !== 'runs') return STATUS_HINT[s.status];
-      return { text: 'Tap a tray part, then its socket. Tap the key to wind it, then press Run.', tone: 'plain' };
+      return { text: 'Tap a tray part, then its socket.', tone: 'plain' };
     default:
       if (s.status !== null && s.status !== 'runs') return STATUS_HINT[s.status];
       return s.xray

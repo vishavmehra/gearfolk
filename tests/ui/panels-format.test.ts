@@ -94,7 +94,7 @@ describe('copy', () => {
     expect(phaseHint(state({ phase: 'diagnose', xray: true })).text).toMatch(/lens shows what turns inside/);
     const fixing = phaseHint(state({ phase: 'fixing', xray: true })).text;
     expect(fixing).not.toMatch(/lens|Look for/);
-    expect(fixing).toMatch(/Tap the key to wind it/);
+    expect(fixing).toMatch(/Tap a tray part, then its socket/); // the key has its own words: the dial, or the bench's run sign
     expect(phaseHint(state({ phase: 'fixing', status: 'jams' })).tone).toBe('warn'); // a verdict still wins
   });
   it('says tap for every touch: no drag, pinch or grab in a hint', () => {

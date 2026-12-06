@@ -727,6 +727,7 @@
   }
   .gf-hint,
   .gf-banner {
+    max-width: 440px; /* stays clear of the bench's own run sign at the right of the table */
     font-size: 1.0625rem;
   }
   .gf-cap {
