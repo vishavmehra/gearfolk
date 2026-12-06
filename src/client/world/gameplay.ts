@@ -27,7 +27,7 @@ import type { Challenge } from '../../shared/api';
 import type { SolveStatus } from '../../shared/sim';
 import { commands } from '../touch/commands';
 import type { Command } from '../touch/commands';
-import { finishBuild, planRace, repairOf, sheetSlots } from '../game/race-plan';
+import { finishBuild, planRace, repairOf, settleWave, sheetSlots } from '../game/race-plan';
 import type { RacePlan } from '../game/race-plan';
 import { HelperCues } from './assembly/helper-cues';
 import { needsDirector } from './assembly/director';
@@ -112,8 +112,10 @@ interface RaceRun {
   rig: MachineRig | null;
   /** Called once the bench is interactive (every part seated); `startRace` waits on it. */
   ready: (() => void) | null;
-  /** Frames left in which the machine's own parts that a refused seating left loose are put back, wave by wave (see `settleRace`). */
+  /** Frames left in which the machine's own parts that a refused seating (or a pulled part that carried them) left loose are put back, wave by wave (see `settleRace`). */
   settle: number;
+  /** The wave may also put back the unlocked sockets' parts (the debug solver's spring unit); a player's own pull of an unlocked part is never undone. */
+  settleUnlocked?: boolean;
 }
 
 /** The fix the Helper shows fades by itself after this many seconds. */
@@ -121,6 +123,8 @@ const HELPER_SHOW_S = 8;
 const RACE_HELPER_SLIP = 'The glowing part goes where it pulses.';
 /** The bench is handed over after this long even if a part has not seated, milliseconds. */
 const RACE_READY_TIMEOUT_MS = 5000;
+/** After a part is seated, the machine's own parts that came off with the one the player pulled go back over this many frames. */
+const RACE_SETTLE_FRAMES = 120;
 
 interface Carried {
   readonly rig: MachineRig;
@@ -791,6 +795,7 @@ export class Gameplay {
         if (!this.bench) this.opt.audio.snap(); // an intricate build's bench plays it, in the voice of the part's material, and reads the step engine (bench.ts)
         if (!isFastener(intent.partId)) this.ui.setSlotFilled(socketId, true); // hardware is not a slot (ADR-050)
         if (build.race?.locked.has(socketId)) this.lockPart(build, intent.part);
+        this.armSettle(build);
         this.clearHelperCues();
         this.checkComplete();
         break;
@@ -1070,18 +1075,26 @@ export class Gameplay {
 
   /**
    * A part whose carrier is not in yet is refused its socket and goes back to the tray (the pinion and key of the spring unit are the case). The machine's own
-   * parts go in again once what they need is seated: one wave a frame until nothing the start holds is left out.
+   * parts go in again once what they need is seated: one wave a frame until nothing the start holds is left out. After the start only the machine's own sockets
+   * are put back (a part the player pulled stays out), and its own loose parts go before a tray part of the same id.
    */
   private settleRace(race: RaceRun, plan: RacePlan): void {
     const build = this.build;
     if (!build || this.seating) return;
-    if (race.settle > 0) race.settle--;
+    if (race.settle > 0 && --race.settle === 0) race.settleUnlocked = false;
     const assembly = this.assembly();
-    const loose = build.parts.filter((p) => !p.entity.hasComponent(SnappedTo) && !p.entity.hasComponent(Grabbed));
-    const next = Object.entries(plan.start).filter(
-      ([id, partId]) => assembly[id] === undefined && build.machine.sockets.has(id) && unmetDependencies(build.blueprint, assembly, id).length === 0 && loose.some((p) => p.partId === partId),
-    );
+    const own = (p: PartInstance): number => (p.object.userData.gfLocked === true ? 0 : 1);
+    const loose = build.parts.filter((p) => !p.entity.hasComponent(SnappedTo) && !p.entity.hasComponent(Grabbed)).sort((a, b) => own(a) - own(b));
+    const next = settleWave(plan, assembly, loose.map((p) => p.partId), (id) => build.machine.sockets.has(id), race.ready !== null || race.settleUnlocked === true);
     if (next.length > 0) this.seat(build, loose, next);
+  }
+
+  /** A seat may have met what a loose part of the machine's own was waiting for (a pulled gear takes what stood on it with it): the wave goes round again. */
+  private armSettle(build: Build): void {
+    const plan = build.race;
+    if (!this.race || !plan) return;
+    const assembly = this.assembly();
+    if ([...plan.locked].some((id) => assembly[id] === undefined)) this.race.settle = RACE_SETTLE_FRAMES;
   }
 
   /**
@@ -1357,7 +1370,7 @@ export class Gameplay {
         const loose = build.parts.filter((p) => !p.entity.hasComponent(SnappedTo) || p === fix);
         const unit = [...plan.unlocked].filter((id) => id !== plan.faultySocket).map((id) => [id, plan.start[id]] as const);
         this.seat(build, loose, [[plan.faultySocket, fix.partId], ...unit.filter(([, partId]) => loose.some((p) => p.partId === partId))]);
-        if (this.race) this.race.settle = 120; // the unit's own parts that the first wave could not seat go in after the spring
+        if (this.race) Object.assign(this.race, { settle: RACE_SETTLE_FRAMES, settleUnlocked: true }); // the unit's own parts that the first wave could not seat go in after the spring
         this.opt.keepAwake();
         return fix.partId;
       },
