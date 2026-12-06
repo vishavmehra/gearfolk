@@ -36,6 +36,7 @@
     "@gltf-transform/core": "^4.2.0",
     "@gltf-transform/functions": "^4.2.0",
     "@iwsdk/vite-plugin-dev": "1.1.0-rc.2",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.13.3",
     "@types/three": "^0.185.0",
     "eslint": "10.14.0",
