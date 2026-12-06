@@ -60,8 +60,8 @@ const gazette: GazetteData = {
   townTeaser: 'The carousel has begun to hum in its sleep.',
 };
 
-/** The answer for each endpoint, keyed exactly like `ApiEndpoints`. */
-function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]: ApiEndpoints[K]['res'] } {
+/** The answer for each endpoint, keyed exactly like `ApiEndpoints`. A P1/P2 endpoint with no answer here is a 404 until its lane adds one. */
+function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoints[K]['res'] } {
   const DAY = opts.day ?? DEFAULT_DAY;
   const challenge = challengeOf(DAY);
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
