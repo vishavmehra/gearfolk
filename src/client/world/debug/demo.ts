@@ -7,6 +7,11 @@
  * (`solveAssembly` at eight wind units), and the rig is stepped by the town runtime exactly as in play (`stepRig`). All this file
  * adds is what a headset does for the player: it winds the spring, winds it again when it has run down, and moves the camera.
  *
+ * `&fault=<repair id>` (`worn_spring`, `racing_platter`, `hurried_hands`, ...) breaks the machine the way the daily race does: the challenge for that
+ * repair is built (`challengeFrom`), and the solver is given the machine as the race starts it (`startAssembly`: the faulty part in its socket),
+ * so the rotors turn at the faulty speeds and a short-runtime spring runs down early. The finished-machine rigs take no parts, so the faulty gear
+ * itself is not drawn; the symptom is the solver's. The Clock Tower keeps the clock of the page whatever the solver says, so its fault shows in the readout only.
+ *
  * Without `?debug` nothing here is reached (`demoRequest` returns null). It never creates a GameSession, so it reads and writes no
  * save. The Music Box stands on the workbench where the game puts the machine it has just finished; the Carousel, the Windmill, the
  * Well and the Belfry stand on their plots, awake (the Well's basin starts empty so the fill can be watched), and so does the Clock Tower,
@@ -16,13 +21,16 @@
 import { Box3, createSystem, Vector3 } from '@iwsdk/core';
 import type { Object3D, World } from '@iwsdk/core';
 import { AudioEngine, bindClockTowerAudio } from '../audio';
-import { getBlueprint, solveAssembly } from '../../../shared/content/blueprints';
+import type { Challenge } from '../../../shared/api';
+import { getBlueprint, repairStart, solveAssembly } from '../../../shared/content/blueprints';
 import { MACHINE_IDS, MACHINE_PLOT, PLOT_IDS } from '../../../shared/game/content';
 import type { MachineId } from '../../../shared/game/content';
 import { clockTowerEvents, startClockTower } from '../machines/clock-tower';
 import type { MaterialRegistry } from '../materials';
 import { applyLibraryMaterials } from '../materials';
 import type { RenderBudget } from '../render-budget';
+import { allFaults, challengeFrom, startAssembly } from '../../../shared/race';
+import { faultPool } from '../../../shared/race/pool';
 import { MAX_WIND_UNITS } from '../../../shared/sim';
 import type { SolveResult } from '../../../shared/sim';
 import { STAGE_NODE_ID } from '../stage';
@@ -49,6 +57,32 @@ export function demoRequest(search: string): DemoRequest | null {
   console.warn(`[gearfolk] demo "${wanted}" has no finished machine in this build (try ${DEMO_MACHINES.join(', ')}, ${DEMO_TOWN}); starting the game.`);
   return null;
 }
+
+// ---- Fault -------------------------------------------------------------------------------------------------------------
+
+/** Any real day will do: the demo reads the machine, the faulty part and the symptom from the challenge, never the day, the tray or the letter. */
+const FAULT_DAY = '2026-12-08';
+
+/** The race challenge for the authored repair `id`, or null when there is no such repair or the generator does not use it. */
+export function faultChallenge(id: string): Challenge | null {
+  const repair = faultPool().find((r) => r.id === id);
+  const socket = repair && repairStart(repair)?.faultySocket;
+  const fault = repair && allFaults().find((f) => f.machine === repair.blueprintId && f.socket === socket && f.faultyPartId === repair.faultyPartId);
+  return fault ? challengeFrom(FAULT_DAY, FAULT_DAY, [fault]) : null;
+}
+
+/** The repair `&fault=<repair id>` asks for, as the race's challenge, or null (with a warning when the id is wrong). */
+export function faultRequest(search: string): Challenge | null {
+  const id = new URLSearchParams(search).get('fault');
+  if (id === null) return null;
+  const challenge = faultChallenge(id);
+  if (!challenge) console.warn(`[gearfolk] fault "${id}" is not a repair the daily race uses; showing the machine whole. Try: ${faultPool().map((r) => r.id).join(', ')}.`);
+  return challenge;
+}
+
+/** A line for the readout: which part is wrong and what it does. */
+const faultLine = (c: Challenge): string =>
+  `fault: ${c.faultyPartId} in ${c.faultySocket}, ` + (c.symptom.kind === 'short_runtime' ? `runs ${c.symptom.seconds} s then stops` : `${c.symptom.ratio.toFixed(2)}x the proper speed`);
 
 // ---- Winding ------------------------------------------------------------------------------------------------------------
 
@@ -222,6 +256,8 @@ class Demo {
     private readonly budget: RenderBudget,
     /** The other machines of the town demo, wound with the first. */
     private readonly others: readonly Winding[] = [],
+    /** The race challenge this machine is broken by (`&fault=`), or null. */
+    private readonly fault: Challenge | null = null,
   ) {}
 
   update(rawDt: number): void {
@@ -242,6 +278,7 @@ class Demo {
     const { result, rig } = this.winding;
     const wound = !result.continuous && rig.running ? `, wound to ${MAX_WIND_UNITS}/${MAX_WIND_UNITS}` : ''; // not claimed once the spring is spent
     const lines = [`${this.machine}: solver says "${result.status}"${wound}`];
+    if (this.fault) lines.push(faultLine(this.fault));
     if (this.machine === 'clock_tower') return [...lines, 'keeps time: the pendulum steps the train, the hands show the clock of this page'].join('\n');
     lines.push(result.continuous ? 'driven by the wind' : `spring: ${this.winding.left.toFixed(1)} of ${result.runSeconds.toFixed(1)} s left${rig.running ? '' : ' (run down)'}`);
     for (const [socket, omega] of Object.entries(result.angularVelocity)) {
@@ -254,6 +291,7 @@ class Demo {
   state() {
     return {
       machine: this.machine,
+      fault: this.fault?.faultyPartId ?? null,
       status: this.winding.result.status,
       running: this.rig.running,
       speed: this.rig.speed,
@@ -318,13 +356,16 @@ export async function installDemo(world: World, materials: MaterialRegistry, tex
   await texturesReady;
   // One machine, or the whole town: every machine of the game, each on its own plot.
   const ids: readonly MachineId[] = request === DEMO_TOWN ? MACHINE_IDS : [request];
+  const fault = faultRequest(window.location.search);
+  if (fault && !ids.includes(fault.machine)) console.warn(`[gearfolk] the ${fault.machine} fault does not apply to demo "${request}"; showing it whole.`);
   const windings: Winding[] = [];
   const rigs: MachineRig[] = [];
   for (const id of ids) {
     const blueprint = getBlueprint(id);
     const rig = await buildMachine(id, loadModel, materials, BLUEPRINT_SOCKET_IDS);
     if (!blueprint || !rig) throw new Error(`There is no finished ${id} to show.`);
-    const outcome = solveAssembly(blueprint, blueprint.intended, MAX_WIND_UNITS);
+    const broken = fault?.machine === id ? fault : null;
+    const outcome = solveAssembly(blueprint, broken ? startAssembly(broken) : blueprint.intended, MAX_WIND_UNITS);
     if (!outcome.ok) throw new Error(`The solver rejected the ${id}: ${JSON.stringify(outcome.errors)}`);
     await place(world, town, materials, rig, id, request === 'music_box');
     windings.push(new Winding(rig, outcome.result));
@@ -343,7 +384,7 @@ export async function installDemo(world: World, materials: MaterialRegistry, tex
   const look = LOOKS[request];
   const view = new OrbitView(world, box.getCenter(new Vector3()), (box.getSize(new Vector3()).length() / 2) * look.closeness, (look.elevationDeg * Math.PI) / 180, look.swing ?? null);
 
-  const demo = new Demo(request, rig, windings[0], view, makeHud(), budget, windings.slice(1));
+  const demo = new Demo(request, rig, windings[0], view, makeHud(), budget, windings.slice(1), fault && ids.includes(fault.machine) ? fault : null);
   running.set(world, demo);
   world.registerSystem(DemoSystem, { priority: 12 });
   Object.assign(window, { __gfDemo: demo });
