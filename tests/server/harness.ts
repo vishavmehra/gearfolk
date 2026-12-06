@@ -1,0 +1,281 @@
+// Test harness for the server lane: a Map-backed fake Redis that records expiries, fakes for the Reddit client, realtime and request
+// context, and a fake race core (so these tests do not depend on the real generator, solver or scoring).
+import { vi } from 'vitest';
+import type { Challenge, ScoreCard } from '../../src/shared/api';
+import { dayNumber } from '../../src/shared/game/date';
+import type { ScoreInput } from '../../src/shared/race';
+
+type Zmember = { member: string; score: number };
+
+/** The subset of the Devvit Redis client the server uses. Sorted sets keep members in a Map; ranges sort on read. */
+export class FakeRedis {
+  strings = new Map<string, string>();
+  hashes = new Map<string, Map<string, string>>();
+  zsets = new Map<string, Map<string, number>>();
+  /** key -> seconds, from the last `expire` (or never set). */
+  ttl = new Map<string, number>();
+
+  keys(): string[] {
+    return [...this.strings.keys(), ...this.hashes.keys(), ...this.zsets.keys()];
+  }
+  size(): number {
+    return this.keys().length;
+  }
+  clear(): void {
+    this.strings.clear();
+    this.hashes.clear();
+    this.zsets.clear();
+    this.ttl.clear();
+  }
+
+  private hash(key: string): Map<string, string> {
+    let h = this.hashes.get(key);
+    if (!h) this.hashes.set(key, (h = new Map()));
+    return h;
+  }
+  private zset(key: string): Map<string, number> {
+    let z = this.zsets.get(key);
+    if (!z) this.zsets.set(key, (z = new Map()));
+    return z;
+  }
+
+  async get(key: string): Promise<string | undefined> {
+    return this.strings.get(key);
+  }
+  async set(key: string, value: string): Promise<string> {
+    this.strings.set(key, value);
+    return 'OK';
+  }
+  async del(...keys: string[]): Promise<void> {
+    for (const key of keys) {
+      this.strings.delete(key);
+      this.hashes.delete(key);
+      this.zsets.delete(key);
+      this.ttl.delete(key);
+    }
+  }
+  async incrBy(key: string, n: number): Promise<number> {
+    const v = Number(this.strings.get(key) ?? 0) + n;
+    this.strings.set(key, String(v));
+    return v;
+  }
+  async expire(key: string, seconds: number): Promise<void> {
+    if (this.keys().includes(key)) this.ttl.set(key, seconds);
+  }
+
+  async hGet(key: string, field: string): Promise<string | undefined> {
+    return this.hashes.get(key)?.get(field);
+  }
+  async hGetAll(key: string): Promise<Record<string, string>> {
+    return Object.fromEntries(this.hashes.get(key) ?? []);
+  }
+  async hMGet(key: string, fields: string[]): Promise<(string | null)[]> {
+    return fields.map((f) => this.hashes.get(key)?.get(f) ?? null);
+  }
+  async hSet(key: string, fv: Record<string, string>): Promise<number> {
+    const h = this.hash(key);
+    let added = 0;
+    for (const [f, v] of Object.entries(fv)) {
+      if (!h.has(f)) added++;
+      h.set(f, v);
+    }
+    return added;
+  }
+  async hSetNX(key: string, field: string, value: string): Promise<number> {
+    const h = this.hash(key);
+    if (h.has(field)) return 0;
+    h.set(field, value);
+    return 1;
+  }
+  async hDel(key: string, fields: string[]): Promise<number> {
+    const h = this.hashes.get(key);
+    let n = 0;
+    for (const f of fields) if (h?.delete(f)) n++;
+    if (h && h.size === 0) this.hashes.delete(key);
+    return n;
+  }
+  async hIncrBy(key: string, field: string, n: number): Promise<number> {
+    const h = this.hash(key);
+    const v = Number(h.get(field) ?? 0) + n;
+    h.set(field, String(v));
+    return v;
+  }
+
+  async zAdd(key: string, ...members: Zmember[]): Promise<number> {
+    const z = this.zset(key);
+    for (const m of members) z.set(m.member, m.score);
+    return members.length;
+  }
+  async zCard(key: string): Promise<number> {
+    return this.zsets.get(key)?.size ?? 0;
+  }
+  async zScore(key: string, member: string): Promise<number | undefined> {
+    return this.zsets.get(key)?.get(member);
+  }
+  private sorted(key: string): Zmember[] {
+    return [...(this.zsets.get(key) ?? [])]
+      .map(([member, score]) => ({ member, score }))
+      .sort((a, b) => a.score - b.score || a.member.localeCompare(b.member));
+  }
+  async zRank(key: string, member: string): Promise<number | undefined> {
+    const i = this.sorted(key).findIndex((m) => m.member === member);
+    return i < 0 ? undefined : i;
+  }
+  async zRange(key: string, start: number, stop: number, opts?: { reverse?: boolean; by?: string }): Promise<Zmember[]> {
+    const all = this.sorted(key);
+    if (opts?.reverse) all.reverse();
+    return all.slice(start, stop + 1);
+  }
+}
+
+export interface FakeComment {
+  id: string;
+  parent: string;
+  text: string;
+  runAs: string | undefined;
+  distinguish: ReturnType<typeof vi.fn>;
+}
+
+/** The Reddit client: records the posts and comments the app creates. */
+export class FakeReddit {
+  posts: { id: string; title: string; entry?: string; postData?: Record<string, unknown>; textFallback?: { text: string } }[] = [];
+  comments: FakeComment[] = [];
+  failNextComment = false;
+  setUserFlair = vi.fn(async (_o: unknown) => undefined);
+  removeUserFlair = vi.fn(async (_s: string, _u: string) => undefined);
+  getCurrentUsername = vi.fn(async () => fake.context.username);
+
+  async submitCustomPost(o: { title: string; entry?: string; postData?: Record<string, unknown>; textFallback?: { text: string } }) {
+    const id = `t3_post${this.posts.length + 1}`;
+    this.posts.push({ id, ...o });
+    return { id };
+  }
+  async submitComment(o: { id: string; text: string; runAs?: string }) {
+    if (this.failNextComment) {
+      this.failNextComment = false;
+      throw new Error('reddit refused');
+    }
+    const c: FakeComment = { id: `t1_c${this.comments.length + 1}`, parent: o.id, text: o.text, runAs: o.runAs, distinguish: vi.fn(async () => undefined) };
+    this.comments.push(c);
+    return c;
+  }
+  reset(): void {
+    this.posts = [];
+    this.comments = [];
+    this.failNextComment = false;
+    Reflect.deleteProperty(this, 'submitCustomPost'); // drop a test's override
+    this.setUserFlair.mockClear();
+    this.removeUserFlair.mockClear();
+  }
+}
+
+export class FakeRealtime {
+  sent: { channel: string; msg: unknown }[] = [];
+  send = vi.fn(async (channel: string, msg: unknown) => {
+    this.sent.push({ channel, msg });
+  });
+}
+
+export interface FakeContext {
+  userId: string | undefined;
+  username: string | undefined;
+  postId: string | undefined;
+  postData: Record<string, unknown> | undefined;
+  subredditName: string;
+}
+
+export const fake = {
+  redis: new FakeRedis(),
+  reddit: new FakeReddit(),
+  realtime: new FakeRealtime(),
+  context: { userId: undefined, username: undefined, postId: undefined, postData: undefined, subredditName: 'gearfolk_race_dev' } as FakeContext,
+};
+
+/** The factory for `vi.mock('@devvit/web/server', ...)`. */
+export const devvitServerMock = () => ({ redis: fake.redis, reddit: fake.reddit, realtime: fake.realtime, context: fake.context });
+
+// ---- The fake race core ------------------------------------------------------------------------------------------------
+
+export const GOOD_PART = 'p_good';
+
+export const fakeChallenge = (day: string, seasonStart: string): Challenge => ({
+  day,
+  seasonDay: dayNumber(day) - dayNumber(seasonStart) + 1,
+  machine: 'belfry',
+  letter: { sender: 'Old Hob', message: 'The bell rings slow.' },
+  faultySocket: 's1',
+  faultyPartId: 'p_bad',
+  unlocked: ['s1'],
+  tray: [{ partId: GOOD_PART, quantity: 1 }],
+  symptom: { kind: 'speed_ratio', ratio: 0.5 },
+});
+
+/** Speed: 250 minus a point a second; thrift: 100 minus 15 a swap; precision: `fake.precision`. Total is their sum plus 300. */
+export const fakeScore = (i: ScoreInput): ScoreCard => {
+  const speed = Math.max(0, 250 - Math.floor(i.ms / 1000));
+  const thrift = Math.max(0, 100 - 15 * i.swaps);
+  const precision = fakeRace.precision;
+  return { fix: 300, speed, precision, thrift, total: 300 + speed + precision + thrift, ms: i.ms, ranked: false, practice: false };
+};
+
+export const fakeRace = {
+  precision: 100,
+  challengeFor: vi.fn(fakeChallenge),
+  checkBuild: vi.fn((_c: Challenge, build: Record<string, string>) =>
+    build.s1 === GOOD_PART ? { ok: true as const, solve: {} as never } : { ok: false as const, reason: 'not_running' as const }
+  ),
+  scoreRun: vi.fn(fakeScore),
+};
+
+/** The factory for `vi.mock('../../src/shared/race', ...)`: the real `fingerprint` and `isToday`, fake generator, checker and scorer. */
+export const raceMock = (orig: Record<string, unknown>) => ({
+  ...orig,
+  challengeFor: (...a: Parameters<typeof fakeChallenge>) => fakeRace.challengeFor(...a),
+  checkBuild: (...a: Parameters<typeof fakeRace.checkBuild>) => fakeRace.checkBuild(...a),
+  scoreRun: (i: ScoreInput) => fakeRace.scoreRun(i),
+});
+
+// ---- Scenario helpers ---------------------------------------------------------------------------------------------------
+
+export const DAY = '2026-12-08';
+export const NOON = `${DAY}T12:00:00.000Z`;
+
+/** Resets every fake and freezes the clock (Date only: promises and timers still run). */
+export function resetWorld(at: string = NOON): void {
+  fake.redis.clear();
+  fake.reddit.reset();
+  fake.realtime.sent = [];
+  fake.realtime.send.mockClear();
+  fake.context.userId = undefined;
+  fake.context.username = undefined;
+  fake.context.postId = undefined;
+  fake.context.postData = undefined;
+  fakeRace.precision = 100;
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date(at));
+}
+
+export const at = (iso: string): void => void vi.setSystemTime(new Date(iso));
+export const advance = (ms: number): void => void vi.setSystemTime(Date.now() + ms);
+
+export const login = (n: number, name = `player${n}`): void => {
+  fake.context.userId = `t2_user${n}`;
+  fake.context.username = name;
+};
+export const logout = (): void => {
+  fake.context.userId = undefined;
+  fake.context.username = undefined;
+};
+export const uidOf = (n: number): string => `t2_user${n}`;
+
+/** Makes the next requests come from a post: `postData` as the platform would send it. */
+export function openPost(postId: string, kind: 'race' | 'gazette', day: string): void {
+  fake.context.postId = postId;
+  fake.context.postData = { kind, day };
+}
+
+/** Every key must expire within 30 days, except the config hash, which holds no user data. */
+export function keysWithoutTtl(): string[] {
+  const exempt = (k: string) => k === 'cfg' || k.startsWith('post:');
+  return fake.redis.keys().filter((key) => !exempt(key) && !((fake.redis.ttl.get(key) ?? 0) > 0 && (fake.redis.ttl.get(key) ?? 0) <= 2_592_000));
+}

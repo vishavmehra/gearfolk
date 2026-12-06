@@ -1,27 +1,64 @@
 import { Hono } from 'hono';
-import type { OnAppInstallRequest, TriggerResponse, UiResponse } from '@devvit/web/shared';
-import { createPost } from '../core/post';
+import type { OnCommentDeleteRequest, OnPostDeleteRequest, TriggerResponse, UiResponse } from '@devvit/web/shared';
+import { dropPost } from '../core/post';
+import { closeDayNow, ensureRacePost, rollover, setUp } from '../core/rollover';
+import { dropComment } from '../core/share';
+import { today } from '../core/time';
 
-/** Endpoints Reddit calls (`/internal/*`): menu items, triggers and scheduled jobs named in devvit.json. */
+/** Endpoints Reddit calls (`/internal/*`): the scheduled job, the mod menu items and the triggers named in devvit.json. */
 export const internal = new Hono();
 
-internal.post('/menu/post-create', async (c) => {
+// ---- Scheduler: one daily job at 00:00 UTC -----------------------------------------------------------------------------
+
+internal.post('/cron/rollover', async (c) => {
+  const r = await rollover(today());
+  return c.json({ status: r.ran ? 'done' : 'already done' });
+});
+
+// ---- Mod menu (the same functions the job calls) -------------------------------------------------------------------------
+
+internal.post('/menu/post-race', async (c) => {
   try {
-    await createPost();
-    return c.json<UiResponse>({ showToast: 'Post created' }, 200);
-  } catch (error) {
-    console.error(`Error creating post: ${error}`);
-    return c.json<UiResponse>({ showToast: 'Failed to create post' }, 400);
+    const r = await ensureRacePost(today());
+    return c.json<UiResponse>({ showToast: r.created ? "Today's race post is up" : "Today's race post already exists" });
+  } catch (e) {
+    console.error('post-race failed', e);
+    return c.json<UiResponse>({ showToast: "Could not post today's race" });
   }
 });
 
-internal.post('/triggers/on-app-install', async (c) => {
+internal.post('/menu/close-day', async (c) => {
   try {
-    await createPost();
-    const input = await c.req.json<OnAppInstallRequest>();
-    return c.json<TriggerResponse>({ status: 'success', message: `Post created (trigger: ${input.type})` }, 200);
-  } catch (error) {
-    console.error(`Error creating post: ${error}`);
-    return c.json<TriggerResponse>({ status: 'error', message: 'Failed to create post' }, 400);
+    const r = await closeDayNow();
+    return c.json<UiResponse>({ showToast: r.created ? "Today's Gazette is up" : "Today's Gazette already exists" });
+  } catch (e) {
+    console.error('close-day failed', e);
+    return c.json<UiResponse>({ showToast: 'Could not post the Gazette' });
   }
+});
+
+// ---- Triggers --------------------------------------------------------------------------------------------------------
+
+// Install and upgrade run the same steps. A failure is logged, not raised: a mod can use the menu item to post today's race.
+for (const path of ['/triggers/install', '/triggers/upgrade']) {
+  internal.post(path, async (c) => {
+    try {
+      await setUp();
+    } catch (e) {
+      console.error(`${path} failed`, e);
+    }
+    return c.json<TriggerResponse>({});
+  });
+}
+
+internal.post('/triggers/comment-delete', async (c) => {
+  const e = await c.req.json<OnCommentDeleteRequest>();
+  if (e.commentId && e.postId) await dropComment(e.commentId, e.postId);
+  return c.json<TriggerResponse>({});
+});
+
+internal.post('/triggers/post-delete', async (c) => {
+  const e = await c.req.json<OnPostDeleteRequest>();
+  if (e.postId) await dropPost(e.postId);
+  return c.json<TriggerResponse>({});
 });
