@@ -136,3 +136,21 @@ export function machineFrame(viewW: number, viewH: number, machine: StageBox, in
 
 /** The zoom alone, for callers that do not shift the view. */
 export const standZoom = (viewW: number, viewH: number): number => stageFrame(viewW, viewH).zoom;
+
+/** In portrait the 3D bench keeps the top of the screen: the bottom part is the thumb zone, left to the DOM controls (Run, X-ray, Helper, Finish). */
+export const PORTRAIT_BENCH_BAND = 0.72;
+/** The strip at the very top that the DOM timer bar covers in portrait, as a fraction of the window height. */
+const PORTRAIT_TOP = 0.07;
+
+/** The window minus what the DOM covers while the bench is played: portrait keeps the bench in the top `PORTRAIT_BENCH_BAND` of the height, landscape the preview's own margins. */
+export function benchInsets(viewW: number, viewH: number): Insets {
+  if (viewH <= viewW) return PREVIEW_INSETS;
+  return { top: Math.round(viewH * PORTRAIT_TOP), right: 0, bottom: Math.round(viewH * (1 - PORTRAIT_BENCH_BAND)), left: 0 };
+}
+
+/**
+ * The race bench's camera framing: the workbench (or `box`, the part of it the race shows) as large as fits, centred in the part of the window
+ * `benchInsets` leaves. On a phone held upright that is the top 72% with a margin all round; the town is not shown in a race.
+ */
+export const benchFrame = (viewW: number, viewH: number, box: StageBox = BENCH_BOX): StageFrame => frameBoxes(viewW, viewH, [box], benchInsets(viewW, viewH), MAX_ZOOM);
+

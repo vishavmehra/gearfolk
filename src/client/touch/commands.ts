@@ -10,6 +10,24 @@ export interface Executor {
   apply(cmd: Command): boolean;
 }
 
+/** A command without its stamp: `commandClock` adds `t` (the union is spread by hand, `Omit` would flatten it). */
+export type CommandBody = Command extends infer C ? (C extends unknown ? Omit<C, 't'> : never) : never;
+
+let startedAt = performance.now();
+
+/** Milliseconds since the race began on the client (`t` of every command). The race controller calls `reset()` when the bench becomes playable. */
+export const commandClock = {
+  reset(at: number = performance.now()): void {
+    startedAt = at;
+  },
+  now(): number {
+    return Math.max(0, Math.round(performance.now() - startedAt));
+  },
+};
+
+/** Stamps a command body with the race clock. */
+export const stamp = (body: CommandBody): Command => ({ ...body, t: commandClock.now() }) as Command;
+
 type Listener = (cmd: Command) => void;
 
 const listeners = new Set<Listener>();

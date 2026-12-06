@@ -45,6 +45,8 @@ export class GrabFeedbackSystem extends createSystem({
 }) {
   private readonly rest = new Map<Entity, RestPose>();
   private readonly glow = new Map<Entity, number>();
+  /** Touch: the part the player has chosen in the tray glows at this fraction of the held glow until it is let go (`highlight`). */
+  private readonly chosen = new Map<Entity, number>();
   private readonly materials = new Map<Entity, MeshStandardMaterial[]>();
   private settling: Settling[] = [];
 
@@ -75,6 +77,18 @@ export class GrabFeedbackSystem extends createSystem({
       object.quaternion.slerpQuaternions(s.fromQuaternion, rest.quaternion, eased);
       if (s.t >= 1) this.settling.splice(i, 1);
     }
+  }
+
+  /** Sends a part that was taken off its socket without a hand (a tap, a replay) back to its place in the tray, easing as a released part does. */
+  sendHome(entity: Entity): void {
+    this.settling = this.settling.filter((s) => s.entity !== entity);
+    this.beginSettling(entity);
+  }
+
+  /** Lights the part at `level` (0 to 1 of the held glow), or puts it out with 0: how a tapped tray part shows that it is chosen. */
+  highlight(entity: Entity, level: number): void {
+    if (level > 0) this.chosen.set(entity, level);
+    else this.chosen.delete(entity);
   }
 
   private register(entity: Entity): void {
@@ -120,7 +134,7 @@ export class GrabFeedbackSystem extends createSystem({
     const current = this.glow.get(entity);
     const materials = this.materials.get(entity);
     if (current === undefined || !materials) return;
-    const target = this.queries.held.entities.has(entity) ? 1 : isGazeModeOn() && entity.hasComponent(Hovered) ? GAZE_TARGET_GLOW : 0;
+    const target = this.queries.held.entities.has(entity) ? 1 : (this.chosen.get(entity) ?? (isGazeModeOn() && entity.hasComponent(Hovered) ? GAZE_TARGET_GLOW : 0));
     if (current === target) return;
     let next = current + (target - current) * (1 - Math.exp(-GLOW_RATE * delta));
     if (Math.abs(target - next) < 0.002) next = target;
