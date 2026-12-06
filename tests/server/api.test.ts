@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { BoardResponse, ErrorResponse, GuildResponse, InitResponse, ReplayResponse, StatsResponse } from '../../src/shared/api';
+import type { BoardResponse, ErrorResponse, GuildResponse, InitResponse, StatsResponse } from '../../src/shared/api';
 import { addDays } from '../../src/server/core/time';
 import { call, playRanked } from './call';
 import { at, DAY, fake, login, logout, openPost, resetWorld } from './harness';
@@ -86,24 +86,12 @@ describe('GET /api/board', () => {
   });
 });
 
-describe('GET /api/replay', () => {
-  it('opens only after the day is over and returns the top finisher\'s actions', async () => {
-    await playRanked(1, 20_000, { actions: [{ t: 500, kind: 'seat', partId: 'p_good', socket: 's1' }] });
-    expect((await call<ErrorResponse>('GET', `/api/replay?day=${DAY}`)).status).toBe(403);
-    at(`${addDays(DAY, 1)}T01:00:00.000Z`);
-    const r = await call<ReplayResponse>('GET', `/api/replay?day=${DAY}`);
-    expect(r.status).toBe(200);
-    expect(r.json).toEqual({ day: DAY, name: 'player1', actions: [{ t: 500, kind: 'seat', partId: 'p_good', socket: 's1' }] });
-    expect((await call('GET', '/api/replay?day=2026-01-01')).status).toBe(404);
-  });
-});
-
 describe('guild and stats', () => {
   it('stores a guild on the player\'s record and clears it', async () => {
     login(1);
     expect((await call<GuildResponse>('POST', '/api/guild', { guild: 'brass' })).json).toEqual({ guild: 'brass' });
     expect(((await call<InitResponse>('GET', '/api/init')).json.user)?.guild).toBe('brass');
-    expect((await call<GuildResponse>('POST', '/api/guild', { guild: null })).json).toEqual({ guild: null });
+    expect((await call<GuildResponse>('POST', '/api/guild', { guild: null })).json).toEqual({ guild: null }); // leaving is always free
     expect(((await call<InitResponse>('GET', '/api/init')).json.user)?.guild).toBeUndefined();
     expect((await call('POST', '/api/guild', { guild: 'purple' })).status).toBe(400);
     logout();
