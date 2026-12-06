@@ -5,7 +5,10 @@ import type { BoardRow, GazetteData, GazetteHonour, Guild, GuildStanding, PartCl
 import { BADGES, GUILD_LABELS } from '../../shared/lists';
 import { dayLabel, formatMs } from '../splash/format';
 import { MACHINE_NAMES } from '../world/ui/copy';
+import { partLabel } from '../ui/format';
 import { medalHtml } from './medal';
+
+export { partLabel };
 
 export type GazetteMode = 'inline' | 'expanded';
 
@@ -19,20 +22,6 @@ const plural = (n: number, one: string, many: string): string => `${n} ${n === 1
 const machineName = (g: GazetteData): string => MACHINE_NAMES[g.machine] ?? 'the machine';
 
 // ---- Small pieces --------------------------------------------------------------------------------------------------------
-
-/** A part id as plain words: `gear_spur_20_m1_brass` is "20-tooth gear", `spring_worn_brass` is "Worn mainspring". Unknown ids are title-cased. */
-export function partLabel(partId: string): string {
-  const gear = /^gear_(spur|bevel)_(\d+)/.exec(partId);
-  if (gear) return `${gear[2]}-tooth ${gear[1] === 'bevel' ? 'bevel gear' : 'gear'}`;
-  const spring = /^spring_(standard|worn)/.exec(partId);
-  if (spring) return spring[1] === 'worn' ? 'Worn mainspring' : 'Standard mainspring';
-  const words = partId
-    .replace(/_(brass|polished_brass|walnut|painted_wood|cream_enamel|teal_paint|stone)$/, '')
-    .split('_')
-    .filter(Boolean)
-    .join(' ');
-  return words === '' ? 'A part' : words.charAt(0).toUpperCase() + words.slice(1);
-}
 
 const CLASS_TAGS: Record<PartClass, { text: string; tone: string }> = {
   exact: { text: 'Intended', tone: 'exact' },

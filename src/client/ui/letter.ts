@@ -12,7 +12,8 @@ export interface LetterCard {
   isOpen(): boolean;
 }
 
-export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => void, onClosed: () => void): LetterCard {
+/** `credit` is the designer's name on a Saboteur Saturday: the letter says whose fault this is (P2). */
+export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => void, onClosed: () => void, credit?: string): LetterCard {
   const { sender, message } = challenge.letter;
   const begin = button('gf-primary', 'Begin the repair', () => {
     const first = begin.dataset.first === '1';
@@ -28,6 +29,7 @@ export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => 
     h('h2', 'gf-title', `A letter from ${sender}`),
     h('p', 'gf-letter-body', message),
     h('p', 'gf-symptom', h('strong', '', 'What you will notice. '), symptomLine(challenge.symptom)),
+    ...(credit ? [h('p', 'gf-credit', `Saboteur Saturday: this fault was designed by u/${credit}.`)] : []),
     begin
   );
   const sheet = h('section', 'gf-card gf-letter', body);

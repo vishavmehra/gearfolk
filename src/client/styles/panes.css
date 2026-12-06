@@ -1,0 +1,844 @@
+/* The P1 and P2 panes: guilds, the season, ribbons, Saboteur Saturday, the workshop tiles, the score card's bonus rows and the mode bar.
+   Same material as race-ui.css: cream paper, ink and walnut type, brass rules, teal for headings. Flat colour only; contrast on cream is ink 14:1, walnut 8:1,
+   teal 6:1, brass-dark 4.9:1 (never brass text on cream). Every control is 44 px or more. */
+
+/* ---- Shared bits ------------------------------------------------------------------------------------------------------------- */
+
+.gf-pane {
+  margin-top: 4px;
+}
+.gf-h3 {
+  margin: 16px 0 6px;
+  color: var(--teal);
+  font: 400 1.1875rem/1.2 var(--font-display);
+  font-variant-ligatures: none; /* Elsie's "st" ligature draws a stray loop at small sizes */
+}
+.gf-lede {
+  margin: 6px 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+  text-wrap: pretty;
+}
+.gf-block {
+  margin-top: 6px;
+}
+.gf-note--left {
+  text-align: left;
+}
+.gf-lede-label {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--teal);
+  font: 700 0.75rem/1.2 var(--font-body);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.gf-credit {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border: 2px solid rgb(201 162 39 / 0.75);
+  border-radius: 6px;
+  background: var(--paper-shade);
+  color: var(--ink);
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.gf-empty-line {
+  margin: 10px 0;
+  color: var(--walnut);
+  font: 600 1rem/1.45 var(--font-body);
+  text-align: center;
+}
+
+/* Loading, empty and error: the same slot, three faces. */
+.gf-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 22px 12px;
+  color: var(--walnut);
+  text-align: center;
+}
+.gf-state p {
+  margin: 0;
+  max-width: 32ch;
+  font: 600 1rem/1.45 var(--font-body);
+  text-wrap: balance;
+}
+.gf-state--error p {
+  color: #8a1f11;
+  font-family: var(--font-body);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+.gf-cog {
+  display: inline-flex;
+  color: var(--brass-dark);
+}
+.gf-cog svg {
+  animation: gf-spin 5s linear infinite;
+}
+@keyframes gf-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.gf-ghost--small {
+  width: auto;
+  min-width: var(--tap);
+  margin-top: 0;
+  padding: 0 14px;
+}
+.gf-ghost[aria-disabled='true'] {
+  border-style: dashed;
+  color: var(--walnut);
+  cursor: default;
+  opacity: 0.7;
+}
+.gf-ghost[aria-pressed='true'] {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--cream);
+}
+
+.gf-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 4px 4px 4px 12px;
+  border: 2px solid rgb(31 92 92 / 0.45);
+  border-radius: 6px;
+  background: var(--paper-shade);
+}
+.gf-tip p {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+.gf-tip .gf-link {
+  flex: none;
+}
+
+.gf-back {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  margin: -10px 0 -8px -10px;
+  padding: 0 10px;
+  border: 0;
+  background: none;
+  color: var(--teal);
+  font: 700 0.9375rem/1 var(--font-body);
+  text-decoration: underline;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+/* The tab strip carries up to four tabs: a little less room each. */
+.gf-tab {
+  padding: 0 2px;
+  font-size: 0.875rem;
+}
+
+/* A selectable chip: machine, socket, part, decor item. */
+.gf-opts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.gf-opt {
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 2px solid var(--walnut);
+  border-radius: var(--radius);
+  background: var(--cream);
+  color: var(--ink);
+  font: 700 0.9375rem/1.15 var(--font-body);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.gf-opt[aria-pressed='true'] {
+  border-color: var(--ink);
+  background: var(--lamp);
+  box-shadow: inset 0 0 0 2px var(--cream);
+}
+.gf-opt[aria-disabled='true'] {
+  border-style: dashed;
+  cursor: default;
+  opacity: 0.6;
+}
+.gf-opt--placed {
+  background: var(--paper-shade);
+}
+
+/* ---- Workshop tiles: what to do once the run is in ------------------------------------------------------------------------------- */
+
+.gf-tiles-wrap {
+  margin-top: 14px;
+}
+.gf-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gf-tile-item {
+  display: flex;
+}
+.gf-tile-item:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+.gf-tile {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-height: 68px;
+  padding: 8px 12px;
+  border: 2px solid var(--walnut);
+  border-radius: var(--radius);
+  background: var(--cream);
+  box-shadow: inset 0 0 0 2px var(--cream), inset 0 0 0 3px var(--brass); /* a brass keyline inside, like the sheet's own double frame */
+  color: var(--ink);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.gf-tile:active:not([aria-disabled='true']) {
+  transform: translateY(1px);
+}
+.gf-tile strong {
+  font-size: 0.9375rem;
+  line-height: 1.15;
+}
+.gf-tile small {
+  text-wrap: balance;
+  color: var(--walnut);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+}
+.gf-tile[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.65;
+}
+
+/* ---- The score card's extra lines ------------------------------------------------------------------------------------------------ */
+
+.gf-rows li.gf-row-sub {
+  display: block;
+  margin-top: -5px;
+  padding: 0 0 4px;
+  color: var(--walnut);
+  font-size: 0.8125rem;
+  font-style: italic;
+  line-height: 1.3;
+}
+.gf-pending-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gf-stamp {
+  flex: none;
+  margin: 8px 0 0;
+  padding: 3px 10px 4px;
+  border: 3px double var(--teal);
+  border-radius: 5px;
+  color: var(--teal);
+  text-align: center;
+  transform: rotate(-3deg);
+}
+.gf-stamp strong {
+  font: 400 1rem/1.1 var(--font-display);
+  font-variant-ligatures: none;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.gf-pending {
+  margin-top: 12px;
+  padding: 2px 12px 8px;
+  border: 2px dashed rgb(91 58 36 / 0.55);
+  border-radius: var(--radius);
+}
+.gf-pending--stamp {
+  padding: 0 0 4px;
+  border: 0;
+}
+.gf-pending--stamp .gf-pending-head {
+  justify-content: center;
+}
+.gf-pending .gf-h3 {
+  margin-top: 8px;
+  font-size: 1.0625rem;
+}
+.gf-rows--pending {
+  margin-top: 0;
+  border-top: 0;
+}
+
+/* ---- Guilds ------------------------------------------------------------------------------------------------------------------------- */
+
+.gf-gmed {
+  display: inline-block;
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-right: 8px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--cream);
+  vertical-align: -3px;
+}
+.gf-gmed--big {
+  width: 38px;
+  height: 38px;
+  margin: 0;
+  border-width: 3px;
+  box-shadow: inset 0 0 0 3px var(--cream);
+  vertical-align: baseline;
+}
+.gf-gmed--brass {
+  background: var(--brass);
+}
+.gf-gmed--walnut {
+  background: var(--walnut);
+}
+.gf-gmed--teal {
+  background: var(--teal);
+}
+.gf-gmed--lamplight {
+  background: var(--lamp);
+}
+
+.gf-guild-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 0;
+}
+.gf-guild-opt {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 112px;
+  padding: 10px 8px;
+  border: 2px solid var(--walnut);
+  border-radius: var(--radius);
+  background: var(--cream);
+  color: var(--ink);
+  font-family: var(--font-body);
+  text-align: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.gf-guild-opt:active:not([aria-disabled='true']) {
+  transform: translateY(1px);
+}
+.gf-guild-opt strong {
+  font-size: 1rem;
+}
+.gf-guild-opt small {
+  color: var(--walnut);
+  font-size: 0.8125rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+.gf-guild-opt[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.6;
+}
+.gf-guild-pane > .gf-ghost,
+.gf-guild-head > .gf-ghost {
+  margin-top: 10px;
+}
+.gf-member {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+.gf-member .gf-h3 {
+  margin: 0;
+}
+.gf-member .gf-lede {
+  margin: 2px 0 0;
+}
+.gf-member-actions {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 0 -10px;
+}
+
+.gf-board--guilds .gf-name,
+.gf-board--cup .gf-name,
+.gf-board--season .gf-name {
+  display: flex;
+  align-items: center;
+}
+.gf-board--guilds .gf-gmed,
+.gf-board--cup .gf-gmed {
+  margin-right: 8px;
+}
+.gf-board--cup li,
+.gf-board--season li {
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+}
+.gf-board--guilds .gf-ms {
+  font-size: 0.8125rem;
+}
+.gf-crown {
+  display: inline-flex;
+  margin-left: 8px;
+  color: var(--brass-dark);
+}
+
+.gf-duel {
+  margin-top: 6px;
+}
+.gf-duel-heads {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.9375rem;
+}
+.gf-duel-head {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.gf-duel-head .gf-gmed {
+  margin: 0;
+}
+.gf-duel-head strong {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.gf-duel-head.is-b {
+  flex-direction: row-reverse;
+}
+.gf-duel-track {
+  display: flex;
+  height: 14px;
+  margin-top: 6px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper-shade);
+}
+.gf-duel-bar {
+  display: block;
+  flex-basis: 0;
+}
+.gf-duel-bar--brass {
+  background: var(--brass);
+}
+.gf-duel-bar--walnut {
+  background: var(--walnut);
+}
+.gf-duel-bar--teal {
+  background: var(--teal);
+}
+.gf-duel-bar--lamplight {
+  background: var(--lamp);
+}
+.gf-duel-bar + .gf-duel-bar {
+  border-left: 2px solid var(--ink);
+}
+
+.gf-nudge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 12px;
+  padding: 4px 4px 4px 12px;
+  font-size: 0.875rem;
+}
+.gf-nudge p {
+  margin: 0;
+  line-height: 1.3;
+}
+.gf-nudge-actions {
+  display: flex;
+  flex: none;
+}
+
+/* ---- The season --------------------------------------------------------------------------------------------------------------------- */
+
+.gf-season-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.gf-season-top .gf-h3 {
+  margin-top: 8px;
+}
+.gf-seal--season {
+  position: relative;
+  isolation: isolate;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  margin-top: 8px;
+}
+.gf-stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gf-stat {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 12px;
+  border: 2px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--cream);
+}
+.gf-stat strong {
+  color: var(--ink);
+  font: 700 1.75rem/1.1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.gf-stat span {
+  color: var(--walnut);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.gf-calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gf-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  color: var(--walnut);
+  font-variant-numeric: tabular-nums;
+}
+.gf-day small {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.gf-day span {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 2px dotted rgb(91 58 36 / 0.6);
+  border-radius: 50%;
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.gf-day.is-raced span {
+  border: 2.5px solid var(--ink);
+  background: var(--brass);
+  box-shadow: inset 0 0 0 2px var(--brass-lit);
+  color: var(--ink);
+}
+.gf-day.is-today span {
+  outline: 3px solid var(--teal);
+  outline-offset: 2px;
+}
+
+/* ---- Ribbons ------------------------------------------------------------------------------------------------------------------------- */
+
+.gf-rosette {
+  display: inline-flex;
+  color: var(--paper-shade);
+}
+.gf-rosette.is-lit {
+  color: var(--brass);
+}
+.gf-ribbons-left {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 8px 0 4px;
+  color: var(--walnut);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+.gf-ribbons-left > span:last-child {
+  margin-left: 6px;
+}
+.gf-rcards {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.gf-rcard {
+  margin-bottom: 10px;
+  padding: 10px 12px 10px;
+  border: 2px solid rgb(91 58 36 / 0.55);
+  border-radius: var(--radius);
+  background: var(--cream);
+}
+.gf-rcard.is-mine {
+  border-color: var(--teal);
+}
+.gf-rcard-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.gf-rcard-head .gf-name {
+  min-width: 0;
+}
+.gf-rcard-count {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.gf-rcard-meta {
+  margin: 2px 0 0;
+  color: var(--walnut);
+  font-size: 0.8125rem;
+}
+.gf-rcard-build {
+  margin: 6px 0 8px;
+  padding: 6px 0 0;
+  border-top: 1px dotted rgb(91 58 36 / 0.6);
+  list-style: none;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+.gf-rcard-actions {
+  display: flex;
+  gap: 8px;
+}
+.gf-rcard-actions .gf-ghost {
+  flex: 1;
+}
+
+/* ---- Saboteur Saturday ------------------------------------------------------------------------------------------------------------- */
+
+.gf-step {
+  margin-top: 12px;
+}
+.gf-step-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  font: 700 0.9375rem/1.2 var(--font-body);
+}
+.gf-step-n {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--brass);
+  font-size: 0.8125rem;
+}
+.gf-summary {
+  margin-top: 14px;
+  padding: 8px 10px;
+  border: 2px solid var(--brass);
+  border-radius: 8px;
+  background: var(--paper-shade);
+}
+.gf-designer .gf-primary {
+  margin-top: 10px;
+}
+.gf-entries {
+  margin: 6px 0 0;
+  padding: 0;
+  border-top: 2px solid var(--walnut);
+  list-style: none;
+}
+.gf-entry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 2px;
+  border-bottom: 1px solid rgb(91 58 36 / 0.25);
+}
+.gf-entry.is-mine {
+  padding-inline: 8px;
+  border-radius: 6px;
+  background: rgb(255 198 109 / 0.24);
+}
+.gf-entry-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.gf-entry-design {
+  color: var(--walnut);
+  font-size: 0.8125rem;
+  line-height: 1.3;
+}
+.gf-entry-side {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.gf-entry-side small {
+  color: var(--walnut);
+  font-weight: 400;
+}
+.gf-entry .gf-note {
+  grid-column: 1 / -1;
+  text-align: left;
+}
+
+/* ---- The mode bar and the HUD's flourish plaque ---------------------------------------------------------------------------------------- */
+
+.gf-extras {
+  display: flex;
+  justify-content: center;
+  margin-top: -2px;
+}
+.gf-modebar {
+  position: absolute;
+  right: 0;
+  bottom: max(12px, env(safe-area-inset-bottom));
+  left: 0;
+  z-index: 3;
+  display: flex;
+  justify-content: center;
+  padding: 0 max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  pointer-events: none;
+}
+.gf-modebar-card {
+  width: min(100%, 440px);
+  padding: 10px 14px 12px;
+  box-shadow: 0 4px 0 var(--shadow);
+  pointer-events: auto;
+  animation: gf-rise 0.18s ease-out;
+}
+.gf-mode-title {
+  margin: 0;
+  color: var(--walnut);
+  font: 400 1.375rem/1.15 var(--font-display);
+  font-variant-ligatures: none;
+  overflow-wrap: anywhere;
+}
+.gf-mode-who {
+  margin: 2px 0 0;
+  color: var(--ink);
+  font: 700 0.9375rem/1.3 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.gf-opts-label {
+  align-self: center;
+  color: var(--walnut);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
+.gf-mode-body {
+  margin-top: 4px;
+}
+.gf-mode-line {
+  margin: 4px 0 0;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.gf-mode-clock {
+  color: var(--walnut);
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+.gf-versus {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 2px 0 0;
+  font-size: 0.9375rem;
+}
+.gf-versus b {
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.gf-track {
+  height: 12px;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: var(--paper-shade);
+}
+.gf-track-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--teal);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s linear;
+}
+.gf-mode-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.gf-mode-actions .gf-opts--placed {
+  flex: 1;
+  margin-top: 0;
+}
+.gf-opts--decor {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 8px;
+}
+.gf-opts--decor .gf-opt {
+  padding: 0 6px;
+}
+.gf-opts--placed {
+  margin-top: 8px;
+}
+/* While the bar is up it is the only thing at the foot of the screen. */
+.gf-root.is-moding .gf-dock,
+.gf-root.is-moding .gf-wind {
+  display: none;
+}
+
+@media (max-height: 520px) {
+  .gf-opts--decor {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .gf-opts--decor .gf-opt {
+    font-size: 0.8125rem;
+  }
+  .gf-modebar-card {
+    padding-block: 8px;
+  }
+}
+@media (min-width: 700px) and (min-height: 640px) {
+  .gf-modebar {
+    bottom: max(20px, env(safe-area-inset-bottom));
+  }
+}
