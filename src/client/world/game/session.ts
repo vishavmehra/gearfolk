@@ -125,6 +125,21 @@ export class GameSession {
     return this.go('begin-build');
   }
 
+  /**
+   * The daily race starts (or starts again) on the bench: Build, straight away, with nothing saved and no letter. From any mode; false when it was already
+   * Build. The race keeps its session in memory (`new GameSession({ storage: null })`), so nothing here outlives the page.
+   */
+  beginRace(): boolean {
+    if (this.currentMode.mode === 'build') return false;
+    this.currentMode = modeState('build');
+    return true;
+  }
+
+  /** The race machine ran true (Wind to Place). Nothing is recorded: the server keeps the result. */
+  raceSolved(): boolean {
+    return this.go('machine-ran');
+  }
+
   /** Every required socket holds a part, so the solver can be asked: Wind starts. */
   assemblyComplete(): boolean {
     return this.go('assembly-complete');

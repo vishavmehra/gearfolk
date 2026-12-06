@@ -1,0 +1,33 @@
+// The race controller's view of the 3D bench: `Gameplay` behind the `RaceBenchPort` the controller asks for. Thin on purpose; the logic is Gameplay's.
+
+import type { Gameplay } from '../world/gameplay';
+import type { RaceBenchPort, RaceVerdict } from './race';
+
+/** Wraps the loop as the controller's bench. Takes over `gameplay.raceHooks`: one controller per page. */
+export function benchPortOf(gameplay: Gameplay): RaceBenchPort {
+  const runStarts = new Set<() => void>();
+  const verdicts = new Set<(v: RaceVerdict) => void>();
+  const xrays = new Set<(on: boolean) => void>();
+  gameplay.raceHooks = {
+    runStart: () => runStarts.forEach((cb) => cb()),
+    verdict: (status, build) => verdicts.forEach((cb) => cb({ status, build })),
+    xray: (on) => xrays.forEach((cb) => cb(on)),
+  };
+  const subscribe =
+    <T>(set: Set<T>) =>
+    (cb: T): (() => void) => {
+      set.add(cb);
+      return () => void set.delete(cb);
+    };
+  return {
+    begin: (challenge) => gameplay.startRace(challenge),
+    pressRun: () => gameplay.pressPlaque('UI_Run'),
+    pressHelper: () => gameplay.pressPlaque('UI_Helper'),
+    setXray: (on) => gameplay.setXray(on),
+    xrayOn: () => gameplay.xrayOn(),
+    reset: () => gameplay.resetRace(),
+    onRunStart: subscribe(runStarts),
+    onVerdict: subscribe(verdicts),
+    onXray: subscribe(xrays),
+  };
+}

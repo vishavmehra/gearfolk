@@ -21,7 +21,7 @@ export const HINTS = {
   envelope: 'Pinch the letter',
   parcel: 'Pinch the parcel to open it',
   place: 'Carry it to the glowing plot',
-  wind: 'Pinch the key and turn your wrist',
+  wind: 'Drag the key round to wind it',
   windMore: 'Wind it, then press Run',
 } as const;
 

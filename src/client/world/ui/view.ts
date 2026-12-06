@@ -34,6 +34,11 @@ export interface ViewContext {
   chooseDifficulty?: boolean;
   /** Whether the town's models are in (`TownLoad`). Absent: they are, which is every page that has no deferred town. */
   townLoad?: TownLoad;
+  /**
+   * The daily race: the bench is the whole game. No trunk, no letter or closing card, no parcel (the tray and the sheet are out from the first frame), no
+   * pause, gift or daily medallion, no town to wait for, and the Helper is always on offer while the machine is built or wound.
+   */
+  race?: boolean;
 }
 
 export interface View {
@@ -77,8 +82,9 @@ export function viewFor(state: ModeState, local: LocalFlow, ctx: ViewContext): V
   const paused = state.mode === 'pause';
   const mode: Mode = paused ? (state.resume ?? 'town') : state.mode;
   const bench = BENCH_MODES.includes(mode);
-  const parcelOpen = bench && local.parcel === 'open';
-  const inTown = mode === 'town';
+  const race = ctx.race === true;
+  const parcelOpen = bench && (race || local.parcel === 'open');
+  const inTown = mode === 'town' && !race;
   const panel: View['panel'] = paused
     ? (state.restartArmed ? 'restart' : 'pause')
     : mode === 'gift'
@@ -88,18 +94,18 @@ export function viewFor(state: ModeState, local: LocalFlow, ctx: ViewContext): V
         : 'none';
   const townLoad = ctx.townLoad ?? 'ready';
   return {
-    trunk: mode === 'intro' || local.trunk === 'opening' || local.trunk === 'withdrawing',
+    trunk: !race && (mode === 'intro' || local.trunk === 'opening' || local.trunk === 'withdrawing'),
     envelope: inTown && ctx.letter !== null ? (local.envelope === 'open' ? 'open' : 'sealed') : 'hidden',
     // The card stays up beside the sealed envelope of an optional letter (they come after the story), and gives the reading spot to the open letter.
     closingCard: inTown && !paused && ctx.closing !== null && (ctx.letter === null || (ctx.letter.optional === true && local.envelope !== 'open')),
     bench,
-    parcel: !bench ? 'hidden' : parcelOpen ? 'open' : 'closed',
+    parcel: !bench || race ? 'hidden' : parcelOpen ? 'open' : 'closed',
     tray: parcelOpen,
     blueprint: parcelOpen,
     runSign: mode === 'wind' || (mode === 'place' && local.result !== null),
     runControls: mode === 'wind',
     placeHint: mode === 'place' && local.result === null,
-    pauseButton: !paused && mode !== 'gift',
+    pauseButton: !race && !paused && mode !== 'gift',
     giftButton: inTown && ctx.giftAvailable && !paused,
     dailyButton: inTown && ctx.dailyAvailable === true && !paused,
     lens: bench && !paused,
@@ -107,6 +113,6 @@ export function viewFor(state: ModeState, local: LocalFlow, ctx: ViewContext): V
     xrayHint: bench && !paused && ctx.xrayHint && local.result !== null && !local.result.canContinue,
     panel,
     // Nothing to wait for before the trunk opens (the town is hidden until then); a panel has the player's attention and covers the spot.
-    townCue: mode === 'intro' || panel !== 'none' || townLoad === 'ready' ? 'none' : townLoad === 'failed' ? 'failed' : 'waiting',
+    townCue: race || mode === 'intro' || panel !== 'none' || townLoad === 'ready' ? 'none' : townLoad === 'failed' ? 'failed' : 'waiting',
   };
 }

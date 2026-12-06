@@ -1,3 +1,5 @@
+import { modelPath } from '../../shared/content/parts/models';
+
 /**
  * Starts the downloads of the GLBs the first screen of the game needs the moment the game module begins to run, BEFORE the world exists:
  * the loaders (IWSDK's asset manager) cannot ask for a file until `World.create` has finished, which is a second or more on a slow
@@ -53,6 +55,38 @@ function preload(href: string): void {
 export function preloadStartup(withTown: boolean): void {
   try {
     for (const model of withTown ? [...STARTUP_MODELS, ...TOWN_MODELS] : STARTUP_MODELS) preload(absolute(`assets/models/${model}`));
+  } catch {
+    // preloading is an optimisation only
+  }
+}
+
+/**
+ * GLBs (relative to `assets/models/`) the race bench stands on: the workbench, the parts tray and the blueprint sheet. Nothing else is fetched before the
+ * challenge is known: the trunk, the envelope, the parcel and the whole town are not loaded in the race (P0.14).
+ */
+export const RACE_WORKSHOP_MODELS: readonly string[] = ['tockton/workshop/workbench.glb', 'tockton/workshop/parts_tray.glb', 'tockton/workshop/blueprint_sheet.glb'];
+
+/** Queues the workshop's GLBs for the race. Call it first thing, before the challenge has arrived. */
+export function preloadRaceWorkshop(): void {
+  try {
+    for (const model of RACE_WORKSHOP_MODELS) preload(absolute(`assets/models/${model}`));
+  } catch {
+    // preloading is an optimisation only
+  }
+}
+
+/** The GLB paths (relative to `assets/models/`) of these asset ids (`machineAssetIds`): the race machine's housing and the parts its bench can use. */
+export function raceMachineModels(assetIds: readonly string[]): string[] {
+  return assetIds.flatMap((id) => {
+    const path = modelPath(id);
+    return path === undefined ? [] : [path];
+  });
+}
+
+/** Queues the race machine's GLBs once today's challenge is known. */
+export function preloadRaceMachine(assetIds: readonly string[]): void {
+  try {
+    for (const model of raceMachineModels(assetIds)) preload(absolute(`assets/models/${model}`));
   } catch {
     // preloading is an optimisation only
   }
