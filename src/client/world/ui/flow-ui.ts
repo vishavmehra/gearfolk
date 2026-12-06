@@ -8,7 +8,6 @@ import type { Difficulty } from '../../../shared/game/save.js';
 import type { GameSession } from '../game/session.js';
 import type { Mode } from '../game/modes.js';
 import { giftableMachines } from '../../../shared/game/progression.js';
-import { setPointerModes } from '../interaction/ray-mode.js';
 import { SocketSnapSystem } from '../interaction/socket-snap-system.js';
 import { isXRayLensOn, setXRayLens, xrayFlag } from '../interaction/xray-state.js';
 import { setupGlbInteraction, type GlbInteraction } from '../interaction/glb-interaction.js';
@@ -91,7 +90,7 @@ export type FlowEvent =
   | { type: 'run' }
   /** Adjust was pressed: the session is back in Build. */
   | { type: 'adjust' }
-  | { type: 'setting'; key: 'easySnap' | 'gazeMode' | 'rayMode' | 'xrayHint' | 'night'; value: boolean }
+  | { type: 'setting'; key: 'easySnap' | 'xrayHint' | 'night'; value: boolean }
   /** Restart was confirmed and progress is deleted: reset the town and the machine. */
   | { type: 'restarted' }
   | { type: 'gift-link'; machineId: MachineId; url: string; delivered: 'copied' | 'shared' | 'shown' }
@@ -193,7 +192,7 @@ const GIFT_MACHINE_ROW_Y = 0.066;
  *   ui.update(dt);                    // every frame (FlowUiSystem does this)
  *
  * Start-up order: `installInteraction` before `installFlowUi`, so the settings in the save reach the systems at once: Easy Snap
- * (`SocketSnapSystem`) and gaze mode (`setGazeMode`) are applied here, at start and on every toggle; the X-ray hint is the UI's own
+ * (`SocketSnapSystem`) is applied here, at start and on every toggle; the X-ray hint is the UI's own
  * (a slip above the lens button after a run that failed). The lens button turns X-ray on and off through `setXRayLens`.
  * `cue` events are sound cues at the moment of the action (latch, paper, button); `parcel-opened` carries `letter: null` for a build
  * that has no letter (the daily repair), which the UI does not start: the integrator calls `session.beginDailyRepair` and then `onModeChange`.
@@ -364,7 +363,6 @@ export class FlowUi {
     this.lastScale = this.scale();
     this.ready = true;
     this.applySnap();
-    this.applyGaze();
     this.sync();
   }
 
@@ -1139,14 +1137,12 @@ export class FlowUi {
     this.lensMed.paint(`lens|${lit}|${hover}`, (c, w) => paintMedallion(c, w, 'lens', 'X-ray', hover, lit));
   }
 
-  /** The X-ray hint: a slip above the lens after a run that did not work out, worded for the way the player acts (a press of the lens, or gaze, or a pointer). */
+  /** The X-ray hint: a slip above the lens after a run that did not work out, a press of the lens. */
   private showXrayHint(view: View): void {
     const show = view.xrayHint && view.panel === 'none' && !this.signHidden;
     this.lensHint.mesh.visible = show;
     if (!show) return;
-    const { gazeMode, rayMode } = this.session.save.settings; // at most one is on (the toggle turns the other off)
-    const text = gazeMode ? XRAY_HINT.gaze : rayMode ? XRAY_HINT.ray : XRAY_HINT.hands;
-    this.lensHint.paint(text.hint, (c, w, h) => paintSlip(c, w, h, XRAY_HINT.title, text.hint, 'good'));
+    this.lensHint.paint(XRAY_HINT.hint, (c, w, h) => paintSlip(c, w, h, XRAY_HINT.title, XRAY_HINT.hint, 'good'));
     this.faceHead(this.lensHint.mesh);
   }
 
@@ -1274,9 +1270,6 @@ export class FlowUi {
     if (!this.session.setSetting(row.key, value)) return;
     this.cue('button');
     if (row.key === 'easySnap') this.applySnap();
-    // Gaze and pinch and ray mode both put a pointer in charge of the grab: turning one on turns the other off.
-    if (value && (row.key === 'gazeMode' || row.key === 'rayMode')) this.session.setSetting(row.key === 'gazeMode' ? 'rayMode' : 'gazeMode', false);
-    if (row.key === 'gazeMode' || row.key === 'rayMode') this.applyGaze();
     this.opt.onEvent?.({ type: 'setting', key: row.key, value });
     this.sync();
   }
@@ -1284,11 +1277,6 @@ export class FlowUi {
   private applySnap(): void {
     const system = this.world.getSystem(SocketSnapSystem);
     if (system) system.config.easySnap.value = this.session.save.settings.easySnap;
-  }
-
-  /** Gaze-and-pinch and ray mode from the save: the pointer and every part's grab component (src/interaction/gaze-mode.ts, ray-mode.ts). */
-  private applyGaze(): void {
-    setPointerModes(this.world, this.session.save.settings);
   }
 
   private cycleMachine(): void {
@@ -1433,7 +1421,7 @@ export class FlowUi {
     (mesh.material as MeshBasicMaterial).opacity = this.helperCooldown > 0 ? 0.6 : 1;
     if (this.helperHold >= 0) {
       this.helperHold += dt;
-      if (this.helperHold >= HELPER_HOLD_S && !this.session.save.settings.gazeMode) this.pressHelper(true); // gaze and ray taps only; a hold there means "remove"
+      if (this.helperHold >= HELPER_HOLD_S) this.pressHelper(true);
     }
     const glow = this.helperState.offer && this.helperCooldown <= 0 && !this.signHidden;
     this.helperHalo.visible = glow;

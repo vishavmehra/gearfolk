@@ -35,13 +35,8 @@ export const TOWN_WAIT = {
   retry: 'Try again',
 } as const;
 
-/** The X-ray hint slip (UI_UX_SPEC §14), by how the player acts: the lens button pressed with a tap or a click, or looked at, or pointed at. */
-export const XRAY_HINT = {
-  title: 'Look inside',
-  hands: { hint: 'Press the lens to look inside.' },
-  gaze: { hint: 'Look at the lens, then tap.' },
-  ray: { hint: 'Point at the lens, then tap.' },
-} as const;
+/** The X-ray hint slip (UI_UX_SPEC §14): the lens button, pressed with a tap or a click. */
+export const XRAY_HINT = { title: 'Look inside', hint: 'Press the lens to look inside.' } as const;
 
 export type Tone = 'good' | 'warn' | 'bad';
 
@@ -92,18 +87,18 @@ export function windLabel(units: number, max: number): string {
   return `Wound ${Math.max(0, Math.min(Math.floor(units), max))} of ${max}`;
 }
 
+/** The settings a player can change here; the save also keeps `gazeMode` and `rayMode`, which only a headset build ever offered. */
+export type ShownSettingKey = Exclude<BooleanSettingKey, 'gazeMode' | 'rayMode'>;
 export interface SettingRow {
-  key: BooleanSettingKey;
+  key: ShownSettingKey;
   label: string;
-  /** One plain sentence under the row (UI_UX_SPEC section 20: explain Easy Snap and gaze mode in plain language). */
+  /** One plain sentence under the row (UI_UX_SPEC section 20: explain Easy Snap in plain language). */
   hint: string;
 }
 
-/** The setting rows of the pause menu, in order: the accessibility rows (Easy Snap, gaze and pinch, ray mode), the X-ray hint, then the day/night setting (PRODUCT_SPEC F16, F17). */
+/** The setting rows of the pause menu, in order: Easy Snap, the X-ray hint, then the day/night setting. */
 export const SETTING_ROWS: readonly SettingRow[] = [
   { key: 'easySnap', label: 'Easy Snap', hint: 'Parts snap into place from further away.' },
-  { key: 'gazeMode', label: 'Gaze and pinch', hint: 'Look at a target, then pinch anywhere to press it.' },
-  { key: 'rayMode', label: 'Ray mode', hint: 'Point with your hand and pinch to take things from afar.' },
   { key: 'xrayHint', label: 'X-ray hint', hint: 'Shows a hint when looking inside a machine can help.' },
   { key: 'night', label: 'Night', hint: 'Dims the room. Lamps and windows light the town.' },
 ];

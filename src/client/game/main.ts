@@ -26,7 +26,7 @@ import { compileBehindLanding, installRenderGate, type RenderGate } from '../wor
 import { STAGE_NODE_ID, StageSystem } from '../world/stage.js';
 import { setXRayLook, XRAY_LOOK, XRAY_LOOK_PHONE } from '../world/town/xray-view.js';
 import { DecorBench } from '../world/decor.js';
-import { benchFrame, benchPortrait, benchView, TOWN_BOX, type CameraPose } from '../world/stage-framing.js';
+import { benchFrame, benchPortrait, benchView, townFrame, townView as townViewOf, type CameraPose } from '../world/stage-framing.js';
 import { installFlowUi } from '../world/ui/index.js';
 import { commandClock, installTouch } from '../touch/index.js';
 import type { BenchView, Touch } from '../touch/index.js';
@@ -83,7 +83,8 @@ function fitStand(): void {
   const w = window.innerWidth;
   const h = window.innerHeight;
   const want = benchPortrait(w, h);
-  const view = benchView(w, h, machineId);
+  const town = townView?.showing() ? townView : null;
+  const view = town ? townViewOf(w, h, town.focusX()) : benchView(w, h, machineId);
   if (want !== portrait || view.camera !== seen) {
     // A phone held upright turns the stage a quarter and looks at it from above and in front; the preview camera is the authored one (the camera may sit under a rig, hence the local position).
     const stage = world.getSceneObject(STAGE_NODE_ID);
@@ -102,7 +103,7 @@ function fitStand(): void {
       onPortrait?.(portrait);
     }
   }
-  const frame = benchFrame(w, h, townView?.showing() ? TOWN_BOX : undefined, machineId);
+  const frame = town ? townFrame(w, h, town.focusX()) : benchFrame(w, h, undefined, machineId);
   world.camera.zoom = frame.zoom;
   world.camera.setViewOffset(w, h, frame.offsetX, frame.offsetY, w, h);
   world.camera.updateProjectionMatrix();
@@ -271,8 +272,10 @@ try {
   if (demo && new URLSearchParams(location.search).has('debug')) Object.assign(window, { __world: world, __gf: debugHandle });
   mark('installed');
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) sceneContainer.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' });
-  fitStand();
-  window.addEventListener('resize', fitStand);
+  if (!demo) {
+    fitStand(); // the demo orbits a machine on its own camera (world/debug/demo.ts): the bench's zoom would crop its tower
+    window.addEventListener('resize', fitStand);
+  }
   say(demo ? DEMO_HINT : null);
   budget.setMode('live');
 } catch (error) {

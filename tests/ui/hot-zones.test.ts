@@ -632,13 +632,12 @@ describe('the pause panel against the machine on the bench', () => {
     }
   }
 
-  it('would have caught the old panel: at full size behind the machine, from the seat the placement aims at, the Resume plaque and the Night row were behind the case and the lid', () => {
+  it('would have caught the old panel: at full size behind the machine, from the seat the placement aims at, the Resume plaque was behind the case and the lid', () => {
     const eye = { x: 0, y: 0.38, z: 0.55 };
     const hidden = placePanel(eye, PAUSE_PLAQUES, OLD_PANEL, 1)
       .filter((plaque) => GRID.some(([fx, fy]) => hiddenBy(eye, plaque.at(fx, fy), 1).length > 0))
       .map((plaque) => plaque.name);
     expect(hidden).toContain('Resume');
-    expect(hidden).toContain('Night');
   });
 
   it('keeps every plaque at least as tall as the press distance, at the size the panel is shown', () => {

@@ -49,5 +49,5 @@ export function installGaze(world: World, on: boolean): void {
 /** Turns gaze-and-pinch on or off now: the pointer, and the grab components of every part (src/grab-mode.ts listens). */
 export function setGazeMode(world: World, on: boolean): void {
   setGazeModeFlag(on);
-  world.input.xr.gazeEnabled = isGazeAiming(); // ray mode (ray-mode.ts) uses the hands' own rays, so it leaves the gaze pointer off
+  world.input.xr.gazeEnabled = isGazeAiming();
 }
