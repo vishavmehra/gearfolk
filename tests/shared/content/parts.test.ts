@@ -60,7 +60,7 @@ describe('part catalogue', () => {
     expect(() => requirePart('nope')).toThrow('unknown part id "nope"');
     expect(partIdsForAsset('spring_worn')).toEqual(['spring_worn_brass']);
     expect(partIdsForAsset('nope')).toEqual([]);
-    expect(partIdsOfFamily('spur_gear')).toHaveLength(5);
+    expect(partIdsOfFamily('spur_gear')).toHaveLength(7); // 10 12 16 18 20 22 24 (18 and 22 are the in-band near-fixes of P1.1)
   });
 
   it('names a GLB file for every part and for each machine housing, and the file is in the repository', () => {
