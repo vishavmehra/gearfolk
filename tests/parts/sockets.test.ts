@@ -84,7 +84,7 @@ describe('applyBlueprintSockets', () => {
     expect(gf.accepts).toEqual(spring_pinion.acceptedPartIds);
     expect(gf.accepts).not.toBe(spring_pinion.acceptedPartIds);
     gf.accepts.pop();
-    expect(spring_pinion.acceptedPartIds).toHaveLength(5); // the blueprint is never touched through a scene
+    expect(spring_pinion.acceptedPartIds).toHaveLength(7); // the blueprint is never touched through a scene
     expect(gf.type).toBe('socket');
     expect(gf.orient).toBe('axis');
     expect(gf.lampAxis).toBe('+Y');

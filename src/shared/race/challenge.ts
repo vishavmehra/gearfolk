@@ -36,16 +36,26 @@ function cycleOrder(cycle: number, n: number): number[] {
  */
 export function challengeFrom(day: DayKey, seasonStart: DayKey, faults: readonly Fault[]): Challenge {
   const dn = dayNumber(day);
-  const seasonDay = dn - dayNumber(seasonStart) + 1;
+  dayNumber(seasonStart); // a season start that is not a real date throws here, as before
   const machines = MACHINE_IDS.filter((m) => faults.some((f) => f.machine === m));
   if (machines.length === 0) throw new Error('race core: no machine has a fault to repair');
   const cycle = Math.floor(dn / machines.length);
   const machine = machines[cycleOrder(cycle, machines.length)[dn - cycle * machines.length]];
+  const mine = faults.filter((f) => f.machine === machine);
+  return challengeOnFault(day, seasonStart, mine[mod(cycle + fnv1a(machine), mine.length)], mine);
+}
+
+/**
+ * The challenge a given `fault` makes on `day`: its tray, its letter and its unlocked sockets (those of `machineFaults`, every fault of its machine).
+ * `challengeFrom` picks the fault by the day; Saturday's Saboteur design picks it by hand. Same inputs, same challenge.
+ */
+export function challengeOnFault(day: DayKey, seasonStart: DayKey, fault: Fault, machineFaults: readonly Fault[]): Challenge {
+  const dn = dayNumber(day);
+  const seasonDay = dn - dayNumber(seasonStart) + 1;
+  const machine = fault.machine;
   const bp = getBlueprint(machine);
   if (!bp) throw new Error(`race core: no blueprint for ${machine}`);
-  const mine = faults.filter((f) => f.machine === machine);
-  const fault = mine[mod(cycle + fnv1a(machine), mine.length)];
-  const unlocked = socketsOf(bp, mine);
+  const unlocked = socketsOf(bp, machineFaults);
 
   // The tray: the fix, every honest alternative, and decoys. A weekend holds more decoys, and the ones that nearly fix it come first.
   const weekend = [0, 6].includes(new Date(dn * DAY_MS).getUTCDay());

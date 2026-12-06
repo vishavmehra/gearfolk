@@ -37,7 +37,9 @@ describe('challengeFor', () => {
   });
 
   it('the 14-day season of the original four machines is a hand-checked table', () => {
-    // Pinned to the faults those four machines had when the table was checked, so a machine added later does not move it.
+    // Pinned to those four machines, so a machine added later does not move it. Deliberately re-checked when the 18- and 22-tooth gears joined
+    // the catalogue (P1.1): they add faults (an 18 is a fault on every gear socket), so the days shift; every row below is still a fault the solver
+    // calls broken, with the exact fix in the tray, the 22 beside it as a near-fix on the two sockets where it runs in band, and the rest decoys.
     const original: MachineId[] = ['music_box', 'windmill', 'well', 'belfry'];
     const pool = allFaults().filter((f) => original.includes(f.machine));
     const rows = Array.from({ length: 14 }, (_, i) => {
@@ -47,19 +49,19 @@ describe('challengeFor', () => {
     });
     expect(rows).toMatchInlineSnapshot(`
       [
-        "2026-12-01 #1 well cam_gear=gear_spur_20_m1 ({"kind":"speed_ratio","ratio":0.5}) tray[gear_spur_12 gear_spur_24 gear_spur_10] Gardener",
-        "2026-12-02 #2 music_box cylinder_wheel=gear_spur_24_m1 ({"kind":"speed_ratio","ratio":0.8333}) tray[gear_spur_10 gear_spur_20 gear_spur_16] Mira",
+        "2026-12-01 #1 well cam_gear=gear_spur_12_m1 ({"kind":"speed_ratio","ratio":0.8333}) tray[gear_spur_16 gear_spur_22 gear_spur_10] Gardener",
+        "2026-12-02 #2 music_box cylinder_wheel=gear_spur_18_m1 ({"kind":"speed_ratio","ratio":1.1111}) tray[gear_spur_12 gear_spur_22 gear_spur_20 gear_spur_24] Mira",
         "2026-12-03 #3 belfry spring=spring_worn ({"kind":"short_runtime","seconds":1.5}) tray[spring_standard gear_spur_16 gear_spur_24] Bell-ringer",
-        "2026-12-04 #4 windmill pinion=gear_spur_20_m1 ({"kind":"speed_ratio","ratio":1.6667}) tray[gear_spur_24 gear_spur_16 gear_spur_12] Otto",
-        "2026-12-05 #5 music_box main_spring=spring_worn ({"kind":"short_runtime","seconds":1.5}) tray[gear_spur_10 spring_standard gear_spur_16 gear_spur_20 gear_spur_24] Mira",
-        "2026-12-06 #6 windmill pinion=gear_spur_24_m1 ({"kind":"speed_ratio","ratio":2}) tray[gear_bevel_12 gear_spur_20 gear_spur_12 gear_spur_16 gear_spur_10] Otto",
+        "2026-12-04 #4 windmill pinion=gear_spur_16_m1 ({"kind":"speed_ratio","ratio":1.3333}) tray[gear_spur_24 gear_spur_22 gear_spur_12] Otto",
+        "2026-12-05 #5 music_box cylinder_wheel=gear_spur_24_m1 ({"kind":"speed_ratio","ratio":0.8333}) tray[gear_spur_20 gear_spur_22 gear_spur_18 gear_spur_12 gear_spur_16 gear_spur_10] Mira",
+        "2026-12-06 #6 windmill pinion=gear_spur_18_m1 ({"kind":"speed_ratio","ratio":1.5}) tray[gear_spur_12 gear_spur_10 gear_spur_22 gear_spur_16 gear_spur_20] Otto",
         "2026-12-07 #7 belfry spring=spring_worn ({"kind":"short_runtime","seconds":1.5}) tray[gear_spur_24 gear_spur_12 spring_standard] Bell-ringer",
-        "2026-12-08 #8 well cam_gear=gear_spur_24_m1 ({"kind":"speed_ratio","ratio":0.4167}) tray[gear_spur_20 gear_spur_10 gear_spur_12] Gardener",
+        "2026-12-08 #8 well cam_gear=gear_spur_16_m1 ({"kind":"speed_ratio","ratio":0.625}) tray[gear_spur_22 gear_spur_20 gear_spur_10] Gardener",
         "2026-12-09 #9 belfry spring=spring_worn ({"kind":"short_runtime","seconds":1.5}) tray[spring_standard shaft_long gear_spur_24] Bell-ringer",
-        "2026-12-10 #10 well cam_gear=gear_spur_12_m1 ({"kind":"speed_ratio","ratio":0.8333}) tray[gear_spur_20 gear_spur_10 gear_spur_24] Gardener",
-        "2026-12-11 #11 windmill gear_24=gear_spur_10_m1 ({"kind":"speed_ratio","ratio":2.4}) tray[gear_spur_24 gear_spur_16 gear_spur_20] Otto",
-        "2026-12-12 #12 music_box spring_pinion=gear_spur_12_m1 ({"kind":"speed_ratio","ratio":1.2}) tray[gear_spur_24 gear_spur_20 gear_spur_16 gear_spur_10 spring_standard] Mira",
-        "2026-12-13 #13 well cam_gear=gear_spur_16_m1 ({"kind":"speed_ratio","ratio":0.625}) tray[gear_spur_10 gear_spur_12 gear_spur_20 gear_spur_24 spring_standard] Gardener",
+        "2026-12-10 #10 well cam_gear=gear_spur_18_m1 ({"kind":"speed_ratio","ratio":0.5556}) tray[gear_spur_16 gear_spur_20 gear_spur_10] Gardener",
+        "2026-12-11 #11 windmill pinion=gear_spur_20_m1 ({"kind":"speed_ratio","ratio":1.6667}) tray[gear_spur_18 gear_spur_16 gear_spur_12] Otto",
+        "2026-12-12 #12 music_box main_spring=spring_worn ({"kind":"short_runtime","seconds":1.5}) tray[gear_spur_10 gear_spur_18 spring_standard gear_spur_16 gear_spur_12] Mira",
+        "2026-12-13 #13 well cam_gear=gear_spur_20_m1 ({"kind":"speed_ratio","ratio":0.5}) tray[gear_spur_10 gear_spur_16 gear_spur_22 gear_spur_12 gear_spur_18] Gardener",
         "2026-12-14 #14 belfry spring=spring_worn ({"kind":"short_runtime","seconds":1.5}) tray[spring_standard gear_bevel_12 gear_spur_16] Bell-ringer",
       ]
     `);

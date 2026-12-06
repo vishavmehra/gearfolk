@@ -81,7 +81,9 @@ export const PART_DEFINITIONS: readonly PartDefinition[] = Object.freeze([
   spurGear(10, 0.0146), // COL_Grab radius of the regenerated gear GLBs (module 2.5 mm) = the tip radius
   spurGear(12, 0.0171),
   spurGear(16, 0.0221),
+  spurGear(18, 0.0246), // 18 and 22 teeth: the in-band near-fixes of the open builds (P1.1); same tip-radius rule, 1.25 mm x (teeth + 1.7), floored to 0.1 mm
   spurGear(20, 0.0271),
+  spurGear(22, 0.0296),
   spurGear(24, 0.0321),
   part('gear_bevel_12', 'Mat_AgedBrass', 'bevel_gear', 'Brass bevel gear, 12 teeth', 0.0161, { toothCount: 12, module: GEAR_MODULE_TOKEN }),
   part('shaft_short', 'Mat_AgedBrass', 'shaft', 'Short brass shaft', 0.012),

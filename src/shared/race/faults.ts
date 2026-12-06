@@ -46,7 +46,7 @@ export const runsWell = (bp: MachineBlueprint, r: SolveResult): boolean =>
   r.status === 'runs' && r.runSeconds >= (bp.targets.minRunSeconds ?? FALLBACK_MIN_RUN_SECONDS);
 
 /** What a player would see of this broken solve, or undefined when it is not a plain "too fast / too slow / stops soon" fault. */
-function symptomOf(bp: MachineBlueprint, r: SolveResult): RepairSymptom | undefined {
+export function symptomOf(bp: MachineBlueprint, r: SolveResult): RepairSymptom | undefined {
   if (runsWell(bp, r) || r.status === 'jams' || r.status === 'incomplete') return undefined;
   const wrong = r.wrongTargets ?? [];
   if (r.status === 'runs' || wrong.includes('runSeconds')) return { kind: 'short_runtime', seconds: round(r.runSeconds, 1) };
@@ -64,7 +64,7 @@ export const offBy = (s: RepairSymptom): number => (s.kind === 'speed_ratio' ? M
 const SPARE_FAMILIES: readonly string[] = ['spur_gear', 'bevel_gear', 'shaft', 'spring'];
 
 /** The pinchable parts a socket accepts (hardware is never in a tray). */
-const handParts = (bp: MachineBlueprint, socketId: string): string[] =>
+export const handParts = (bp: MachineBlueprint, socketId: string): string[] =>
   (bp.sockets.find((s) => s.id === socketId)?.acceptedPartIds ?? []).filter((p) => getPart(p)?.grab.enabled === true && getPart(p)?.family !== 'fastener');
 
 /** The gear and spring sockets of a machine with no authored repair that a hand can reach and empty without anything else coming loose. */
