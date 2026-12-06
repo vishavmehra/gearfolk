@@ -104,6 +104,13 @@
   font-size: 0.9375rem;
   box-shadow: 0 3px 0 var(--shadow-soft);
 }
+/* A phone held upright: the bench starts under the hint (stage-framing.ts PORTRAIT_HINT_BAND), so the slip is two small lines at most and never lies over the machine. */
+@media (orientation: portrait) and (max-width: 699px) {
+  .gf-hint {
+    padding-block: 6px;
+    font-size: 0.8125rem;
+  }
+}
 /* While a coach mark is up it says what the hint would say, so the hint steps aside (it stays for screen readers, and a warning always shows). */
 .gf-root.is-coaching .gf-hint:not(.slip--warn) {
   position: absolute;

@@ -228,16 +228,21 @@ test.describe('after the machine runs true', () => {
         const world = (window as unknown as { __world: { getSceneObject(id: string): { children: Array<{ visible: boolean; name: string }> } | undefined } }).__world;
         return (world.getSceneObject('stage')?.children ?? []).filter((c) => c.visible).length;
       });
+    const stageTurn = (): Promise<number> => page.evaluate(() => (window as unknown as { __world: { getSceneObject(id: string): { rotation: { y: number } } | undefined } }).__world.getSceneObject('stage')?.rotation.y ?? NaN);
+    const benchTurn = await stageTurn();
+    if (phone) expect(benchTurn, 'the rolled bench is turned a quarter').toBeCloseTo(Math.PI / 2, 6);
     const before = await stageShown();
     await gf(page, (g) => g.race.seeTown());
     expect((await gf(page, (g) => g.race.snapshot())).townPhase).toBe('open');
     expect(api.calls.map((c) => c.key)).toContain('GET /api/town');
     expect(await stageShown(), 'the bench is out of sight: the velvet stand and the town are what stand on the stage').toBeLessThan(before);
     await page.waitForTimeout(500 + 2_500); // the ripple starts, then runs
+    expect(await stageTurn(), 'the street is never turned: its houses stand upright on a phone as on a desktop').toBe(0);
     await sceneOnly(page, () => shot('town'));
     await gf(page, (g) => g.race.leaveTown());
     expect((await gf(page, (g) => g.race.snapshot())).townPhase).toBe('closed');
     expect(await stageShown(), 'the bench is back').toBe(before);
+    expect(await stageTurn(), 'and turned as it was').toBeCloseTo(benchTurn, 6);
     await page.waitForTimeout(600);
     await sceneOnly(page, () => shot('back-from-town'));
     expect(errors).toEqual([]);

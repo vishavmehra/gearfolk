@@ -29,7 +29,7 @@ interface Ring {
 }
 
 /**
- * Gaze mode, and ray mode when the game says so through `enabled`: pinching an armed hardware socket's ring seats the piece that is live in the
+ * Gaze mode (or whatever the game says through `enabled`): pinching an armed hardware socket's ring seats the piece that is live in the
  * caddy for it, in one pinch instead of a pick and a place. Hands do not get it: it is an accessibility path, not a difficulty setting.
  * A ring is an invisible 1.5 cm sphere under the socket's empty (so it follows a carrier) with `RayInteractable` and a `click` listener; the gaze
  * pointer and the ray act on it through the same pointer events as the UI's plaques. The visible pulse ring is the director's; this is its collider.

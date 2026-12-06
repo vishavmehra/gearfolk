@@ -8,7 +8,7 @@ import type { TownAudio } from '../world/audio';
 import type { MaterialRegistry } from '../world/materials';
 import type { RenderBudget } from '../world/render-budget';
 import { STAGE_NODE_ID, STAND_NODE_ID } from '../world/stage';
-import { installTown } from '../world/town';
+import { installTown, PLOTS } from '../world/town';
 import type { TownRuntime } from '../world/town';
 import type { TownPort } from './race';
 
@@ -27,12 +27,15 @@ export interface TownViewOptions {
 export interface TownView extends TownPort {
   /** True while the town is on show: the page frames the town, not the bench. */
   showing(): boolean;
+  /** Where today's district stands along the street (stage-local metres, 0 is the square): a phone frames a crop of the street round it. */
+  focusX(): number;
 }
 
 export function createTownView(opt: TownViewOptions): TownView {
   const { world, budget } = opt;
   let loading: Promise<TownRuntime> | null = null;
   let shown: TownRuntime | null = null;
+  let focus: PlotId | null = null;
   let rippleTimer: ReturnType<typeof setTimeout> | null = null;
   /** What was on the stage before the town came, and whether it was visible: the bench, the tray, the parts, the props. */
   const hidden = new Map<Object3D, boolean>();
@@ -63,6 +66,7 @@ export function createTownView(opt: TownViewOptions): TownView {
 
   return {
     showing: () => shown !== null,
+    focusX: () => (focus ? PLOTS[focus].x : 0),
     async open({ awake, ripple, night }) {
       const town = await load();
       if (rippleTimer !== null) clearTimeout(rippleTimer);
@@ -72,6 +76,7 @@ export function createTownView(opt: TownViewOptions): TownView {
       hideBench(town);
       town.town.group.visible = true;
       shown = town;
+      focus = ripple;
       opt.refit();
       budget.wake();
       if (ripple) {

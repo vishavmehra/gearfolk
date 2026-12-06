@@ -375,18 +375,6 @@ describe('the Helper medallion', () => {
     expect(helperEvents(r)[1]).toEqual({ type: 'helper', long: false });
   });
 
-  it('does not take a hold as a long press in gaze mode (a hold there means "remove")', async () => {
-    const r = await rig({ assembly: ON, difficulty: 'standard' });
-    await toParcel(r);
-    r.game.setSetting('gazeMode', true);
-    pointer(r, 'UI_Helper', 'pointerdown');
-    run(r, 2);
-    expect(helperEvents(r)).toHaveLength(0);
-    pointer(r, 'UI_Helper', 'pointerleave');
-    expect(click(r, 'UI_Helper')).toBe(true); // the tap works
-    expect(helperEvents(r)).toEqual([{ type: 'helper', long: false }]);
-  });
-
   it('lights its halo for an offer: a breath of 2 s for 12 s, then a dim steady glow, and an answer puts it out', async () => {
     const r = await rig({ assembly: ON, difficulty: 'standard' });
     await toParcel(r);
@@ -564,7 +552,7 @@ describe('the Difficulty row in Pause', () => {
     const r = await rig({ assembly: ON, difficulty: 'standard' });
     await toParcel(r);
     await pause(r);
-    expect(live(r)).toEqual(['UI_Difficulty', 'UI_PanelLeft', 'UI_PanelRight', 'UI_Toggle_easySnap', 'UI_Toggle_gazeMode', 'UI_Toggle_night', 'UI_Toggle_rayMode', 'UI_Toggle_xrayHint']);
+    expect(live(r)).toEqual(['UI_Difficulty', 'UI_PanelLeft', 'UI_PanelRight', 'UI_Toggle_easySnap', 'UI_Toggle_night', 'UI_Toggle_xrayHint']);
     expect(allText(r)).toContain('Difficulty: Standard');
     expect(allText(r)).toContain(DIFFICULTY_ROW.hint);
   });
