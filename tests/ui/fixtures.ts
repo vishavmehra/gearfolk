@@ -1,7 +1,7 @@
 // Fixtures for the DOM panels: an `/api/init` answer, a score card, and a fake race controller that behaves like the real one closely
 // enough to drive the panels (the preview page, the Playwright shots and the DOM tests all use it).
 
-import type { BoardRow, InitResponse, ScoreCard } from '../../src/shared/api';
+import type { BoardRow, Guild, GuildStanding, InitResponse, ScoreCard } from '../../src/shared/api';
 import type { RaceController, RaceState } from '../../src/client/game/race';
 
 export const BOARD: BoardRow[] = [
@@ -14,14 +14,26 @@ export const BOARD: BoardRow[] = [
   { rank: 7, name: 'winder_wendy', total: 640, ms: 91_000 },
 ];
 
-export function makeInit(opts: { loggedIn?: boolean; flairOn?: boolean } = {}): InitResponse {
+export interface InitOptions {
+  loggedIn?: boolean;
+  flairOn?: boolean;
+  /** The UTC day of the race post (default Monday 2026-12-07; Friday is 2026-12-11, Saturday 2026-12-12). */
+  day?: string;
+  guild?: Guild;
+  guilds?: GuildStanding[];
+  rankedDone?: boolean;
+  saboteurCredit?: string;
+}
+
+export function makeInit(opts: InitOptions = {}): InitResponse {
   const loggedIn = opts.loggedIn ?? true;
+  const day = opts.day ?? '2026-12-07';
   return {
-    today: '2026-12-07',
-    postDay: '2026-12-07',
+    today: day,
+    postDay: day,
     postKind: 'race',
     challenge: {
-      day: '2026-12-07',
+      day,
       seasonDay: 12,
       machine: 'music_box',
       letter: { sender: 'Mira', message: 'It plays! But only for a moment, then it sighs and stops. Is it tired?' },
@@ -34,9 +46,11 @@ export function makeInit(opts: { loggedIn?: boolean; flairOn?: boolean } = {}): 
       ],
       symptom: { kind: 'short_runtime', seconds: 6 },
     },
-    user: loggedIn ? { name: 'vishav', rankedDone: false, streak: 3, best: 702, flairOn: opts.flairOn ?? false } : null,
+    user: loggedIn ? { name: 'vishav', rankedDone: opts.rankedDone ?? false, streak: 3, best: 702, flairOn: opts.flairOn ?? false, ...(opts.guild ? { guild: opts.guild } : {}) } : null,
     live: { racers: 37, bestMs: 31_400 },
     board: BOARD,
+    ...(opts.guilds ? { guilds: opts.guilds } : {}),
+    ...(opts.saboteurCredit ? { isSaboteurDay: true, saboteurCredit: opts.saboteurCredit } : {}),
   };
 }
 
@@ -71,7 +85,7 @@ export interface FakeController extends RaceController {
   current(): RaceState;
 }
 
-export function fakeController(initial: Partial<RaceState> = {}, opts: { runMs?: number; card?: ScoreCard } = {}): FakeController {
+export function fakeController(initial: Partial<RaceState> = {}, opts: { runMs?: number; card?: ScoreCard; p1?: boolean } = {}): FakeController {
   let s = state(initial);
   const subs = new Set<(s: RaceState) => void>();
   const emit = (): void => subs.forEach((cb) => cb(s));
@@ -81,7 +95,52 @@ export function fakeController(initial: Partial<RaceState> = {}, opts: { runMs?:
   };
   const calls: string[] = [];
   const card = opts.card ?? CARD;
+  const p1: Partial<RaceController> =
+    opts.p1 === false
+      ? {}
+      : {
+          replay(actions) {
+            calls.push(`replay:${actions.length}`);
+            set({ replayState: { playing: true, done: false, t: 0, durationMs: 31_400 } });
+          },
+          stopReplay() {
+            calls.push('stopReplay');
+            set({ replayState: undefined });
+          },
+          async seeTown() {
+            calls.push('seeTown');
+            set({ townPhase: 'loading' });
+            await Promise.resolve();
+            set({ townPhase: 'open' });
+          },
+          leaveTown() {
+            calls.push('leaveTown');
+            set({ townPhase: 'closed' });
+          },
+          armDecor(item) {
+            calls.push(`armDecor:${item}`);
+            set({ armedDecor: item });
+          },
+          placeDecor(anchor, item) {
+            calls.push(`placeDecor:${anchor}:${item}`);
+            const decor = { ...(s.decor ?? {}) };
+            if (item === null) delete decor[anchor];
+            else decor[anchor] = item;
+            set({ decor, armedDecor: null });
+            return true;
+          },
+          viewBuild(build) {
+            calls.push(`viewBuild:${Object.keys(build).join(',')}`);
+            set({ viewing: true });
+            return Promise.resolve(true);
+          },
+          endView() {
+            calls.push('endView');
+            set({ viewing: false });
+          },
+        };
   return {
+    ...p1,
     calls,
     set,
     current: () => s,
