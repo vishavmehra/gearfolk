@@ -1,0 +1,15 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+.DS_Store
+Thumbs.db
+*.log
+coverage/
+.vscode/
+.idea/
+.devvit/
+__pycache__/
+*.blend
+*.blend1

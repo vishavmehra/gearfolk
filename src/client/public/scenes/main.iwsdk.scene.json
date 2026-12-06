@@ -1,0 +1,78 @@
+{
+  "version": "iwsdk.scene.v1",
+  "units": "meters",
+  "components": {
+    "com.iwsdk.components.IBLGradient": {
+      "sky": [0.8879, 0.7913, 0.625, 1],
+      "equator": [0.62, 0.52, 0.42, 1],
+      "ground": [0.3, 0.19, 0.1, 1],
+      "intensity": 1.2
+    }
+  },
+  "environment": {
+    "toneMapping": "aces",
+    "exposure": 1,
+    "shadows": false
+  },
+  "resources": {},
+  "nodes": [
+    {
+      "id": "hemisphere-light",
+      "name": "Hemisphere light (cream sky, walnut ground)",
+      "framingRole": "support",
+      "components": {
+        "com.iwsdk.components.HemisphereLight": {
+          "skyColor": [0.8879, 0.7913, 0.625, 1],
+          "groundColor": [0.35, 0.25, 0.16, 1],
+          "intensity": 1.2
+        }
+      }
+    },
+    {
+      "id": "key-light",
+      "name": "Warm lamp key light",
+      "framingRole": "support",
+      "transform": {
+        "position": [-0.5, 1.4, 0.4],
+        "rotationDeg": [-50, -30, 0]
+      },
+      "components": {
+        "com.iwsdk.components.DirectionalLight": {
+          "color": [1, 0.82, 0.58, 1],
+          "intensity": 3,
+          "castShadow": false
+        }
+      }
+    },
+    {
+      "id": "stage",
+      "name": "Stage",
+      "content": { "type": "group" },
+      "transform": { "position": [0, 0.6, -0.95] },
+      "children": [
+        {
+          "id": "stand",
+          "name": "Tockton velvet stand",
+          "content": { "type": "asset", "asset": "tockton-base-round" },
+          "transform": { "position": [0, -0.045, 0.125] },
+          "children": [
+            {
+              "id": "stand-contact-shadow",
+              "name": "Contact shadow",
+              "framingRole": "support",
+              "transform": { "position": [0, 0.002, 0] },
+              "components": {
+                "ContactShadow": {
+                  "size": [0.76, 0.71],
+                  "opacity": 0.35,
+                  "color": [0, 0, 0, 1],
+                  "height": 0.0016
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

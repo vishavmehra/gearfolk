@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Gearfolk</title>
+    <script src="./zod-jitless.js"></script>
+    <style>
+      html, body { margin: 0; height: 100%; background: #2a1b12; overflow: hidden; }
+      #scene-container { position: fixed; inset: 0; touch-action: none; }
+      #status { position: fixed; left: 0; right: 0; bottom: 12px; text-align: center; color: #f2e6cf; font: 14px/1.4 sans-serif; pointer-events: none; }
+    </style>
+  </head>
+  <body>
+    <div id="scene-container"></div>
+    <div id="status" role="status"></div>
+    <script type="module" src="./game/main.ts"></script>
+  </body>
+</html>

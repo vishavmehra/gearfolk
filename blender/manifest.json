@@ -1,0 +1,952 @@
+{
+ "schemaVersion": 1,
+ "info": {
+  "title": "Generator manifest",
+  "materialLibrary": [
+   {
+    "name": "Mat_AgedBrass"
+   },
+   {
+    "name": "Mat_Walnut"
+   },
+   {
+    "name": "Mat_VelvetTeal"
+   },
+   {
+    "name": "Mat_PolishedBrass"
+   },
+   {
+    "name": "Mat_PaintedWood"
+   },
+   {
+    "name": "Mat_CreamPaper"
+   },
+   {
+    "name": "Mat_CreamEnamel"
+   },
+   {
+    "name": "Mat_TealPaint"
+   },
+   {
+    "name": "Mat_WarmGlass"
+   },
+   {
+    "name": "Mat_Fabric"
+   },
+   {
+    "name": "Mat_Stone"
+   },
+   {
+    "name": "Mat_WarmEmissive"
+   },
+   {
+    "name": "Mat_Ceramic"
+   }
+  ]
+ },
+ "assets": [
+  {
+   "id": "gear_spur_16_m1",
+   "filename": "gear_spur_16_m1.glb",
+   "displayName": "Spur gear, 16 teeth",
+   "blenderSource": "blender/scripts/gen_gear_spur.py",
+   "glbPath": "public/assets/models/shared/spur_gear/gear_spur_16_m1.glb",
+   "meshes": [
+    "GearSpur16_M1"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.04425,
+    0.04425,
+    0.0152
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 4000,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Mechanical library",
+   "sockets": [
+    {
+     "name": "SOCKET_Pin",
+     "positionM": [
+      0,
+      -0.00055,
+      0.00605
+     ],
+     "axis": "+Y"
+    }
+   ],
+   "colliderRadiusM": 0.0221
+  },
+  {
+   "id": "gear_spur_12_m1",
+   "filename": "gear_spur_12_m1.glb",
+   "displayName": "Spur gear, 12 teeth",
+   "blenderSource": "blender/scripts/gen_gear_spur.py",
+   "glbPath": "public/assets/models/shared/spur_gear/gear_spur_12_m1.glb",
+   "meshes": [
+    "GearSpur12_M1"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.03425,
+    0.03425,
+    0.0152
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 4000,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Mechanical library",
+   "sockets": [
+    {
+     "name": "SOCKET_Pin",
+     "positionM": [
+      0,
+      0.00011,
+      0.0062
+     ],
+     "axis": "+Y"
+    }
+   ],
+   "colliderRadiusM": 0.0171
+  },
+  {
+   "id": "gear_spur_24_m1",
+   "filename": "gear_spur_24_m1.glb",
+   "displayName": "Spur gear, 24 teeth",
+   "blenderSource": "blender/scripts/gen_gear_spur.py",
+   "glbPath": "public/assets/models/shared/spur_gear/gear_spur_24_m1.glb",
+   "meshes": [
+    "GearSpur24_M1"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.06425,
+    0.06425,
+    0.0152
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 4000,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Mechanical library",
+   "colliderRadiusM": 0.0321
+  },
+  {
+   "id": "gear_spur_10_m1",
+   "filename": "gear_spur_10_m1.glb",
+   "displayName": "Spur gear, 10 teeth",
+   "blenderSource": "blender/scripts/gen_gear_spur.py",
+   "glbPath": "public/assets/models/shared/spur_gear/gear_spur_10_m1.glb",
+   "meshes": [
+    "GearSpur10_M1"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.02925,
+    0.02847,
+    0.0152
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 4000,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Mechanical library",
+   "sockets": [
+    {
+     "name": "SOCKET_Pin",
+     "positionM": [
+      0,
+      -0.0002,
+      0.0062
+     ],
+     "axis": "+Y"
+    }
+   ],
+   "colliderRadiusM": 0.0146
+  },
+  {
+   "id": "gear_spur_20_m1",
+   "filename": "gear_spur_20_m1.glb",
+   "displayName": "Spur gear, 20 teeth",
+   "blenderSource": "blender/scripts/gen_gear_spur.py",
+   "glbPath": "public/assets/models/shared/spur_gear/gear_spur_20_m1.glb",
+   "meshes": [
+    "GearSpur20_M1"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.05425,
+    0.05425,
+    0.0152
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 4000,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Mechanical library",
+   "sockets": [
+    {
+     "name": "SOCKET_Pin",
+     "positionM": [
+      0,
+      -0.00008,
+      0.00605
+     ],
+     "axis": "+Y"
+    }
+   ],
+   "colliderRadiusM": 0.0271
+  },
+  {
+   "id": "gear_spur_36_m1",
+   "filename": "gear_spur_36_m1.glb",
+   "displayName": "Spur gear, 36 teeth",
+   "blenderSource": "blender/scripts/gen_gear_spur.py",
+   "glbPath": "public/assets/models/shared/spur_gear/gear_spur_36_m1.glb",
+   "meshes": [
+    "GearSpur36_M1"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.09425,
+    0.09425,
+    0.0152
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 4000,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Mechanical library",
+   "colliderRadiusM": 0.0471
+  },
+  {
+   "id": "cam_eccentric",
+   "filename": "cam_eccentric.glb",
+   "displayName": "Cam, eccentric",
+   "blenderSource": "blender/scripts/gen_cam.py",
+   "glbPath": "public/assets/models/shared/cam/cam_eccentric.glb",
+   "meshes": [
+    "Cam_Eccentric"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.0247,
+    0.02242,
+    0.008
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 1500,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Mechanical library",
+   "colliderRadiusM": 0.0125
+  },
+  {
+   "id": "carousel_platform",
+   "filename": "carousel_platform.glb",
+   "displayName": "Carousel platform and poles",
+   "blenderSource": "blender/scripts/gen_carousel.py",
+   "glbPath": "public/assets/models/tockton/carousel/carousel_platform.glb",
+   "meshes": [
+    "CarouselPlatform_Disc",
+    "CarouselPlatform_Pole"
+   ],
+   "materials": [
+    "Mat_Walnut",
+    "Mat_TealPaint",
+    "Mat_CreamEnamel",
+    "Mat_PolishedBrass"
+   ],
+   "colliders": [
+    "COL_Case (box, for placement and X-ray)"
+   ],
+   "approxDimensionsM": [
+    0.125,
+    0.072,
+    0.125
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 60000,
+    "primitives": 48,
+    "materials": 6,
+    "textureMiB": 0,
+    "glbKB": 3072,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "rotationAxis": "+Y",
+   "origin": {
+    "x": "centre",
+    "y": "min",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "carousel_horse",
+   "filename": "carousel_horse.glb",
+   "displayName": "Carousel horse",
+   "blenderSource": "blender/scripts/gen_carousel.py",
+   "glbPath": "public/assets/models/tockton/carousel/carousel_horse.glb",
+   "meshes": [
+    "CarouselHorse_Body",
+    "CarouselHorse_Sleeve"
+   ],
+   "materials": [
+    "Mat_PaintedWood",
+    "Mat_PolishedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.008,
+    0.024,
+    0.03
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 3000,
+    "primitives": 3,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 200,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines"
+  },
+  {
+   "id": "carousel_canopy",
+   "filename": "carousel_canopy.glb",
+   "displayName": "Carousel canopy",
+   "blenderSource": "blender/scripts/gen_carousel.py",
+   "glbPath": "public/assets/models/tockton/carousel/carousel_canopy.glb",
+   "meshes": [
+    "CarouselCanopy_Roof",
+    "CarouselCanopy_Rib",
+    "CarouselCanopy_Frieze",
+    "CarouselCanopy_Finial",
+    "CarouselCanopy_Flag"
+   ],
+   "materials": [
+    "Mat_CreamEnamel",
+    "Mat_TealPaint",
+    "Mat_PolishedBrass"
+   ],
+   "colliders": [
+    "COL_Case (box, for placement and X-ray)"
+   ],
+   "approxDimensionsM": [
+    0.135,
+    0.06,
+    0.135
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 60000,
+    "primitives": 48,
+    "materials": 6,
+    "textureMiB": 0,
+    "glbKB": 3072,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "min",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "carousel_lamp",
+   "filename": "carousel_lamp.glb",
+   "displayName": "Carousel canopy light",
+   "blenderSource": "blender/scripts/gen_carousel.py",
+   "glbPath": "public/assets/models/tockton/carousel/carousel_lamp.glb",
+   "meshes": [
+    "CarouselLamp_Housing",
+    "CarouselLamp_Bulb"
+   ],
+   "materials": [
+    "Mat_PolishedBrass",
+    "Mat_WarmEmissive"
+   ],
+   "colliders": [],
+   "approxDimensionsM": [
+    0.008,
+    0.01,
+    0.008
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 3000,
+    "primitives": 3,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 200,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "min",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "carousel_column",
+   "filename": "carousel_column.glb",
+   "displayName": "Carousel column and upper frame",
+   "blenderSource": "blender/scripts/gen_carousel.py",
+   "glbPath": "public/assets/models/tockton/carousel/carousel_column.glb",
+   "meshes": [
+    "CarouselColumn_Column",
+    "CarouselColumn_UpperRing"
+   ],
+   "materials": [
+    "Mat_TealPaint",
+    "Mat_PolishedBrass",
+    "Mat_Walnut"
+   ],
+   "colliders": [],
+   "approxDimensionsM": [
+    0.125,
+    0.066,
+    0.125
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 60000,
+    "primitives": 48,
+    "materials": 6,
+    "textureMiB": 0,
+    "glbKB": 3072,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "min",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "carousel_base",
+   "filename": "carousel_base.glb",
+   "displayName": "Carousel base",
+   "blenderSource": "blender/scripts/gen_carousel.py",
+   "glbPath": "public/assets/models/tockton/carousel/carousel_base.glb",
+   "meshes": [
+    "CarouselBase_Ring",
+    "CarouselBase_Panel",
+    "CarouselBase_Foot"
+   ],
+   "materials": [
+    "Mat_Walnut",
+    "Mat_TealPaint",
+    "Mat_PolishedBrass"
+   ],
+   "colliders": [
+    "COL_Case (box, for placement and X-ray)"
+   ],
+   "approxDimensionsM": [
+    0.13,
+    0.048,
+    0.13
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 60000,
+    "primitives": 48,
+    "materials": 6,
+    "textureMiB": 0,
+    "glbKB": 3072,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "min",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "clock_tower_shell",
+   "filename": "clock_tower_shell.glb",
+   "displayName": "Clock Tower shell",
+   "blenderSource": "blender/scripts/gen_clock_tower.py",
+   "glbPath": "public/assets/models/tockton/clock_tower/clock_tower_shell.glb",
+   "meshes": [
+    "ClockTower_LowerRing",
+    "ClockTower_Pillar",
+    "ClockTower_BalconyFrame",
+    "ClockTower_Railing",
+    "ClockTower_MiddleRing",
+    "ClockTower_Window",
+    "ClockTower_UpperRing",
+    "ClockTower_RoofTiles",
+    "ClockTower_RoofArch",
+    "ClockTower_Spire",
+    "ClockTower_Flag"
+   ],
+   "materials": [
+    "Mat_Stone",
+    "Mat_PolishedBrass",
+    "Mat_PaintedWood",
+    "Mat_Walnut",
+    "Mat_WarmGlass",
+    "Mat_TealPaint",
+    "Mat_Fabric"
+   ],
+   "colliders": [
+    "COL_Case (box, for placement and X-ray)"
+   ],
+   "approxDimensionsM": [
+    0.08,
+    0.22,
+    0.08
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 50000,
+    "primitives": 24,
+    "materials": 8,
+    "textureMiB": 0,
+    "glbKB": 3072,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "allowAlpha": [
+    "Mat_WarmGlass"
+   ],
+   "origin": {
+    "x": "centre",
+    "y": "min",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "clock_tower_base",
+   "filename": "clock_tower_base.glb",
+   "displayName": "Clock Tower base",
+   "blenderSource": "blender/scripts/gen_clock_tower.py",
+   "glbPath": "public/assets/models/tockton/clock_tower/clock_tower_base.glb",
+   "meshes": [
+    "ClockTowerBase_Platform",
+    "ClockTowerBase_Step",
+    "ClockTowerBase_EntranceArch",
+    "ClockTowerBase_ArchPanel",
+    "ClockTowerBase_WallPanel",
+    "ClockTowerBase_CornerBlock",
+    "ClockTowerBase_Capstone"
+   ],
+   "materials": [
+    "Mat_Stone",
+    "Mat_PolishedBrass",
+    "Mat_Walnut"
+   ],
+   "colliders": [
+    "COL_Case (box, for placement and X-ray)"
+   ],
+   "approxDimensionsM": [
+    0.095,
+    0.06,
+    0.095
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 60000,
+    "primitives": 48,
+    "materials": 6,
+    "textureMiB": 0,
+    "glbKB": 3072,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "min",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "clock_face",
+   "filename": "clock_face.glb",
+   "displayName": "Clock face",
+   "blenderSource": "blender/scripts/gen_clock_tower.py",
+   "glbPath": "public/assets/models/tockton/clock_tower/clock_face.glb",
+   "meshes": [
+    "ClockFace_Disc",
+    "ClockFace_Bezel"
+   ],
+   "materials": [
+    "Mat_CreamEnamel",
+    "Mat_PolishedBrass"
+   ],
+   "colliders": [],
+   "approxDimensionsM": [
+    0.06,
+    0.06,
+    0.004
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 1500,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "centre",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "clock_hands",
+   "filename": "clock_hands.glb",
+   "displayName": "Clock hands",
+   "blenderSource": "blender/scripts/gen_clock_tower.py",
+   "glbPath": "public/assets/models/tockton/clock_tower/clock_hands.glb",
+   "meshes": [
+    "ClockHands_Hour",
+    "ClockHands_Minute"
+   ],
+   "materials": [
+    "Mat_Walnut"
+   ],
+   "colliders": [],
+   "approxDimensionsM": [
+    0.006,
+    0.032,
+    0.003
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 1500,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines"
+  },
+  {
+   "id": "clock_bell",
+   "filename": "clock_bell.glb",
+   "displayName": "Clock bell",
+   "blenderSource": "blender/scripts/gen_clock_tower.py",
+   "glbPath": "public/assets/models/tockton/clock_tower/clock_bell.glb",
+   "meshes": [
+    "ClockBell_Bell",
+    "ClockBell_Striker"
+   ],
+   "materials": [
+    "Mat_PolishedBrass",
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius 0.015 m, at the bell's centre; added for the Belfry's player-placed bell, BELFRY_BLUEPRINT section 12 item 9)"
+   ],
+   "approxDimensionsM": [
+    0.03,
+    0.028,
+    0.03
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 1500,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "max",
+    "z": "centre"
+   },
+   "colliderRadiusM": 0.015
+  },
+  {
+   "id": "pendulum_clock",
+   "filename": "pendulum_clock.glb",
+   "displayName": "Pendulum",
+   "blenderSource": "blender/scripts/gen_pendulum.py",
+   "glbPath": "public/assets/models/shared/pendulum/pendulum_clock.glb",
+   "meshes": [
+    "Pendulum_Rod",
+    "Pendulum_Bob"
+   ],
+   "materials": [
+    "Mat_AgedBrass",
+    "Mat_PolishedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.018,
+    0.07,
+    0.006
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 1500,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "max",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "escapement_wheel",
+   "filename": "escapement_wheel.glb",
+   "displayName": "Escape wheel",
+   "blenderSource": "blender/scripts/gen_escapement.py",
+   "glbPath": "public/assets/models/shared/escapement/escapement_wheel.glb",
+   "meshes": [
+    "EscapeWheel"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.035,
+    0.035,
+    0.004
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 1500,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "centre",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "escapement_anchor",
+   "filename": "escapement_anchor.glb",
+   "displayName": "Escapement anchor",
+   "blenderSource": "blender/scripts/gen_escapement.py",
+   "glbPath": "public/assets/models/shared/escapement/escapement_anchor.glb",
+   "meshes": [
+    "EscapementAnchor"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.03,
+    0.02,
+    0.004
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 1500,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "centre",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "cam_hourly_chime",
+   "filename": "cam_hourly_chime.glb",
+   "displayName": "Hourly chime cam",
+   "blenderSource": "blender/scripts/gen_cam_hourly.py",
+   "glbPath": "public/assets/models/shared/cam/cam_hourly_chime.glb",
+   "meshes": [
+    "Cam_HourlyChime"
+   ],
+   "materials": [
+    "Mat_AgedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.02091,
+    0.02265,
+    0.006
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 1500,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "colliderRadiusM": 0.0125
+  },
+  {
+   "id": "spring_barrel",
+   "filename": "spring_barrel.glb",
+   "displayName": "Spring barrel",
+   "blenderSource": "blender/scripts/gen_spring_barrel.py",
+   "glbPath": "public/assets/models/shared/spring/spring_barrel.glb",
+   "meshes": [
+    "SpringBarrel"
+   ],
+   "materials": [
+    "Mat_AgedBrass",
+    "Mat_PolishedBrass"
+   ],
+   "colliders": [
+    "COL_Grab (sphere, radius >= 0.012 m, visible mesh not enlarged; INTERACTION_SPEC.md section 7.2)"
+   ],
+   "approxDimensionsM": [
+    0.03,
+    0.03,
+    0.012
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 1500,
+    "primitives": 2,
+    "materials": 2,
+    "textureMiB": 0,
+    "glbKB": 250,
+    "basis": "ADR-034 category ceiling, not an allowance"
+   },
+   "status": "VALIDATED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "centre",
+    "z": "centre"
+   }
+  }
+ ]
+}

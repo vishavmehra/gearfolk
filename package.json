@@ -1,0 +1,53 @@
+{
+  "private": true,
+  "name": "gearfolk",
+  "version": "0.1.0",
+  "description": "Gearfolk: a daily clockwork repair race that runs inside a Reddit post.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "check": "bash tools/check-clean.sh",
+    "deploy": "npm run test:types && npm run test:unit && npm run check && devvit upload",
+    "dev": "devvit playtest",
+    "lint": "eslint src tests",
+    "login": "devvit login",
+    "prettier": "prettier --write .",
+    "test:types": "tsc --build && tsc -p tools/tsconfig.tests.json",
+    "test:unit": "vitest run"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "dependencies": {
+    "@devvit/start": "0.15.6",
+    "@devvit/web": "0.15.6",
+    "@hono/node-server": "2.1.6",
+    "@iwsdk/core": "1.1.0-rc.2",
+    "@pmndrs/uikit": "^1.0.74",
+    "@pmndrs/uikit-horizon": "^1.0.74",
+    "@pmndrs/uikit-lucide": "^1.0.74",
+    "devvit": "0.15.6",
+    "hono": "4.13.17",
+    "three": "npm:super-three@0.185.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@gltf-transform/core": "^4.2.0",
+    "@gltf-transform/functions": "^4.2.0",
+    "@iwsdk/vite-plugin-dev": "1.1.0-rc.2",
+    "@types/node": "^24.13.3",
+    "@types/three": "^0.185.0",
+    "eslint": "10.14.0",
+    "globals": "17.14.0",
+    "prettier": "3.9.10",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.72.2",
+    "vite": "^7.1.4",
+    "vitest": "^5.1.0"
+  },
+  "overrides": {
+    "sharp": "0.35.4",
+    "three": "npm:super-three@0.185.0"
+  }
+}
