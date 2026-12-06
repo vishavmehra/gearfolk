@@ -55,6 +55,35 @@ describe('logged out', () => {
   });
 });
 
+describe('clientMs', () => {
+  it('times a logged-out run, clamped to 1 s .. 1 h, and a missing or bad figure falls back', async () => {
+    logout();
+    const ms = async (clientMs: unknown, over: Record<string, unknown> = {}): Promise<number> =>
+      (await call<FinishResponse>('POST', '/api/race/finish', goodFinish({ clientMs, ...over }))).json.card.ms;
+    expect(await ms(41_234)).toBe(41_234);
+    expect(await ms(3)).toBe(1_000);
+    expect(await ms(9_999_999)).toBe(3_600_000);
+    expect(await ms(Number.NaN)).toBe(600_000); // JSON turns NaN into null: no figure, no actions
+    expect(await ms('fast', { actions: [{ t: 7_000, kind: 'run' }] })).toBe(7_000); // not a number: the last action times it
+    expect(await ms(12_000, { actions: [{ t: 7_000, kind: 'run' }] })).toBe(12_000); // the figure wins over the actions
+  });
+
+  it('times a logged-in practice run on a past day too', async () => {
+    openPost('t3_old', 'race', '2026-12-07');
+    login(1);
+    const r = await call<FinishResponse>('POST', '/api/race/finish', goodFinish({ day: '2026-12-07', clientMs: 55_000 }));
+    expect(r.json.card).toMatchObject({ practice: true, ranked: false, ms: 55_000 });
+  });
+
+  it('never times a ranked run: the server stamps do', async () => {
+    login(1);
+    await call('POST', '/api/race/start');
+    advance(41_230);
+    const r = await call<FinishResponse>('POST', '/api/race/finish', goodFinish({ clientMs: 5_000 }));
+    expect(r.json.card).toMatchObject({ ranked: true, ms: 41_230 });
+  });
+});
+
 describe('POST /api/race/finish', () => {
   it('answers 409 when the race was never started', async () => {
     login(1);

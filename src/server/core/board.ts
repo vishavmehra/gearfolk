@@ -30,6 +30,18 @@ export async function readBoard(day: DayKey, n: number): Promise<BoardRow[]> {
   }));
 }
 
+/** One player's own row on the day's board, or undefined when they have no ranked run that day. */
+export async function readRow(day: DayKey, uid: string): Promise<BoardRow | undefined> {
+  const [score, rank, name, ms] = await Promise.all([
+    redis.zScore(k.lb(day), uid),
+    rankOf(day, uid),
+    redis.hGet(k.names(day), uid),
+    redis.hGet(k.ms(day), uid),
+  ]);
+  if (score === undefined || rank === undefined) return undefined;
+  return { rank, name: name ?? 'anonymous', total: Math.floor(score / SCORE_BASE), ms: Number(ms ?? 0) };
+}
+
 /** A player's place on the day's board (1 is the top), or undefined when they have no ranked run. */
 export async function rankOf(day: DayKey, uid: string): Promise<number | undefined> {
   const asc = await redis.zRank(k.lb(day), uid);

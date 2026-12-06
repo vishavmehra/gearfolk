@@ -166,6 +166,17 @@ describe('the Gazette', () => {
     expect((await call<GazetteResponse>('GET', '/api/gazette')).json.gazette?.day).toBe(DAY);
     expect((await call('GET', '/api/gazette?day=bad')).status).toBe(400);
   });
+
+  it('honours ?day= over the default: a race post defaults to yesterday, the named day wins', async () => {
+    await playRanked(1, 20_000);
+    at(MIDNIGHT);
+    await call('POST', '/internal/cron/rollover'); // writes the Gazette of DAY; today is now NEXT
+    expect((await call<GazetteResponse>('GET', '/api/gazette')).json.gazette?.day).toBe(DAY); // yesterday
+    expect((await call<GazetteResponse>('GET', `/api/gazette?day=${DAY}`)).json.gazette?.day).toBe(DAY);
+    expect((await call<GazetteResponse>('GET', `/api/gazette?day=${NEXT}`)).json.gazette).toBeNull(); // named, and not written yet: not the default's
+    openPost(gazettePosts()[0]!.id, 'gazette', DAY);
+    expect((await call<GazetteResponse>('GET', `/api/gazette?day=${NEXT}`)).json.gazette).toBeNull(); // a gazette post obeys it too
+  });
 });
 
 describe('mod menu', () => {

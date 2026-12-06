@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ErrorResponse, GuildResponse, InitResponse, ReplayResponse, StatsResponse } from '../../src/shared/api';
+import type { BoardResponse, ErrorResponse, GuildResponse, InitResponse, ReplayResponse, StatsResponse } from '../../src/shared/api';
 import { addDays } from '../../src/server/core/time';
 import { call, playRanked } from './call';
 import { at, DAY, fake, login, logout, openPost, resetWorld } from './harness';
@@ -53,6 +53,36 @@ describe('GET /api/init', () => {
     fake.context.postData = undefined;
     const r = await call<InitResponse>('GET', '/api/init');
     expect(r.json.postDay).toBe(DAY);
+  });
+});
+
+describe('GET /api/board', () => {
+  it('gives a ranked viewer their own row, even below the rows the board lists', async () => {
+    await playRanked(1, 300_000); // the slowest of 26: place 26, one below the 25 rows
+    for (let n = 2; n <= 26; n++) await playRanked(n, 20_000);
+    login(1);
+    const r = await call<BoardResponse>('GET', '/api/board');
+    expect(r.json.board).toHaveLength(25);
+    expect(r.json.board.some((row) => row.name === 'player1')).toBe(false);
+    expect(r.json.me).toMatchObject({ rank: 26, name: 'player1', ms: 300_000 });
+    expect(r.json.me?.total).toBeGreaterThan(0);
+    login(2);
+    expect((await call<BoardResponse>('GET', '/api/board')).json.me).toMatchObject({ name: 'player2', ms: 20_000 });
+  });
+
+  it('leaves `me` out for a logged-out viewer and for a player with no ranked run', async () => {
+    await playRanked(1, 20_000);
+    logout();
+    expect('me' in (await call<BoardResponse>('GET', '/api/board')).json).toBe(false);
+    login(2);
+    expect('me' in (await call<BoardResponse>('GET', '/api/board')).json).toBe(false);
+  });
+
+  it('answers for the day asked: a row on another day is not shown', async () => {
+    await playRanked(1, 20_000);
+    login(1);
+    expect((await call<BoardResponse>('GET', `/api/board?day=${DAY}`)).json.me?.rank).toBe(1);
+    expect((await call<BoardResponse>('GET', `/api/board?day=${addDays(DAY, -1)}`)).json.me).toBeUndefined();
   });
 });
 

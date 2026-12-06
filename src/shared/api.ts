@@ -171,6 +171,11 @@ export interface FinishRequest {
   actions?: Command[];
   /** Decor choices: slot id to decor id (P1.2). */
   decor?: Record<string, string>;
+  /**
+   * The client's own measure of the run, in milliseconds. The server uses it only to time a practice or logged-out run, clamped to
+   * 1 s to 1 h; a ranked run is timed from the server's two stamps and ignores it.
+   */
+  clientMs?: number;
 }
 
 /** POST /api/race/finish. */
@@ -191,6 +196,8 @@ export interface BoardResponse {
   board: BoardRow[];
   /** The live line for that day. */
   live: Live;
+  /** The viewer's own row, when they are logged in and have a ranked run that day (a player outside the top rows still sees their place). */
+  me?: BoardRow;
 }
 
 /** POST /api/share (no body): replies to the day's sticky comment as the player, once per day. A second share answers 409. */

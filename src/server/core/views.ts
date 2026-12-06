@@ -11,7 +11,7 @@ import type {
   UserState,
 } from '../../shared/api';
 import { isDateKey } from '../../shared/game/date';
-import { BOARD_N, readBoard, readLive, TOP_N } from './board';
+import { BOARD_N, readBoard, readLive, readRow, TOP_N } from './board';
 import { ApiError } from './errors';
 import { readGazette } from './gazette';
 import { k } from './keys';
@@ -54,10 +54,11 @@ export async function init(): Promise<InitResponse> {
   return { today: t, postDay: post.day, postKind: post.kind, challenge, user, live, board };
 }
 
-/** `GET /api/board`. */
+/** `GET /api/board`: the top rows, the live line, and the viewer's own row when they have a ranked run that day. */
 export async function board(day: DayKey): Promise<BoardResponse> {
-  const [rows, live] = await Promise.all([readBoard(day, BOARD_N), readLive(day)]);
-  return { day, board: rows, live };
+  const uid = context.userId;
+  const [rows, live, me] = await Promise.all([readBoard(day, BOARD_N), readLive(day), uid ? readRow(day, uid) : undefined]);
+  return me ? { day, board: rows, live, me } : { day, board: rows, live };
 }
 
 /** `GET /api/gazette`: a gazette post defaults to its own day, anything else to yesterday. */

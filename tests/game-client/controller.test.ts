@@ -281,6 +281,7 @@ describe('finish', () => {
     const req = call?.[1] as FinishRequest;
     expect(req).toMatchObject({ day: challenge.day, build: { [challenge.faultySocket]: fix }, swaps: 1, runs: 1, helper: true });
     expect(req.actions?.map((a) => a.kind)).toEqual(['pull', 'seat', 'run', 'helper']);
+    expect(req.clientMs).toBe(1_000); // the race clock's own figure, for a practice or logged-out run
     expect(r.controller.snapshot()).toMatchObject({ phase: 'finished', card: rankedCard, canFinish: false });
   });
 
