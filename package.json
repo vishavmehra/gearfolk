@@ -13,6 +13,7 @@
     "lint": "eslint src tests",
     "login": "devvit login",
     "prettier": "prettier --write .",
+    "test:e2e": "playwright test",
     "test:types": "tsc --build && tsc -p tools/tsconfig.tests.json",
     "test:unit": "vitest run"
   },
@@ -41,6 +42,7 @@
     "@types/three": "^0.185.0",
     "eslint": "10.14.0",
     "globals": "17.14.0",
+    "jsdom": "^24.1.0",
     "prettier": "3.9.10",
     "typescript": "6.0.3",
     "typescript-eslint": "8.72.2",

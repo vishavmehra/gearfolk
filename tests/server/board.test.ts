@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BoardResponse, FinishMessage, FinishResponse } from '../../src/shared/api';
 import { addDays } from '../../src/server/core/time';
-import { blankUser, daysAt, flairText, recordRankedDay, shownStreak } from '../../src/server/core/user';
+import { flairText } from '../../src/shared/flair';
+import { blankUser, daysAt, recordRankedDay, shownStreak } from '../../src/server/core/user';
 import { call, goodFinish, playRanked } from './call';
 import { advance, at, DAY, fake, fakeRace, keysWithoutTtl, login, openPost, resetWorld, uidOf } from './harness';
 

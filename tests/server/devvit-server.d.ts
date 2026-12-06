@@ -21,6 +21,7 @@ declare module '@devvit/web/server' {
     hIncrBy(key: string, field: string, value: number): Promise<number>;
     zAdd(key: string, ...members: Member[]): Promise<number>;
     zCard(key: string): Promise<number>;
+    zScore(key: string, member: string): Promise<number | undefined>;
     zRank(key: string, member: string): Promise<number | undefined>;
     zRange(key: string, start: number | string, stop: number | string, options?: { by: 'score' | 'lex' | 'rank'; reverse?: boolean }): Promise<Member[]>;
   };

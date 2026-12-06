@@ -19,6 +19,7 @@ const MAX_ACTIONS_JSON = 4096;
 const MAX_COUNT = 200;
 /** What a practice run is timed as when the client sent no actions: the end of the speed scale, so it scores no speed points. */
 const PRACTICE_DEFAULT_MS = 600_000;
+const PRACTICE_MIN_MS = 1_000;
 const PRACTICE_MAX_MS = 3_600_000;
 
 // ---- Request parsing (the trust boundary: nothing past here sees raw client data) ------------------------------------------
@@ -75,6 +76,8 @@ export interface ParsedFinish {
   helper: boolean;
   actions: Command[];
   decor?: Record<string, string>;
+  /** The client's own time, clamped to a sane range; used only for a run that is not ranked. */
+  clientMs?: number;
 }
 
 export function parseFinish(body: unknown): ParsedFinish {
@@ -89,6 +92,10 @@ export function parseFinish(body: unknown): ParsedFinish {
     helper: b.helper === true,
     actions: cleanActions(b.actions),
     decor: b.decor === undefined ? undefined : stringMap(b.decor, 16, 'decor'),
+    clientMs:
+      typeof b.clientMs === 'number' && Number.isFinite(b.clientMs)
+        ? Math.min(Math.max(Math.round(b.clientMs), PRACTICE_MIN_MS), PRACTICE_MAX_MS)
+        : undefined,
   };
 }
 
@@ -119,9 +126,10 @@ async function respond(day: DayKey, card: ScoreCard): Promise<FinishResponse> {
   return { card, board, live };
 }
 
-/** A practice run is timed by the client's own last action: it is never ranked, so nothing depends on it being honest. */
-function practiceMs(actions: Command[]): number {
-  const last = actions.reduce((m, a) => Math.max(m, a.t), 0);
+/** A practice run is timed by the client's own figure, or failing that its last action: it is never ranked, so nothing depends on it being honest. */
+function practiceMs(req: ParsedFinish): number {
+  if (req.clientMs !== undefined) return req.clientMs;
+  const last = req.actions.reduce((m, a) => Math.max(m, a.t), 0);
   return last > 0 ? Math.min(last, PRACTICE_MAX_MS) : PRACTICE_DEFAULT_MS;
 }
 
@@ -148,7 +156,7 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
   if (!checked.ok) throw new ApiError(422, 'that build does not run', checked.reason);
 
   if (!rankable) {
-    const card = scoreRun({ challenge, build: req.build, ms: practiceMs(req.actions), swaps: req.swaps, runs: req.runs, helper: req.helper });
+    const card = scoreRun({ challenge, build: req.build, ms: practiceMs(req), swaps: req.swaps, runs: req.runs, helper: req.helper });
     return respond(post.day, { ...card, ranked: false, practice: true });
   }
 

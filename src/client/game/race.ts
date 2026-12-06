@@ -268,7 +268,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
     await serverStart; // a start still in flight must land before the finish asks the server for its stamp
     const ms = finishedMs;
     if (again) return localCard(build, ms);
-    const req: FinishRequest = { day: challenge.day, build, swaps: counters.swaps, runs: counters.runs, helper: counters.helper, actions: compactActions(recorded) };
+    const req: FinishRequest = { day: challenge.day, build, swaps: counters.swaps, runs: counters.runs, helper: counters.helper, actions: compactActions(recorded), clientMs: ms };
     try {
       return (await api('POST /api/race/finish', req)).card;
     } catch (e) {

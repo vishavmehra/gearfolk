@@ -1,5 +1,7 @@
 // Captures the inline splash loops (P0.2): one seamless 3.5 s loop per machine, from the desktop demo (`?debug&demo=<machine>`).
-// Usage: node tools/assets/capture-loops.mjs [machine ...]   (default: the four daily machines; Carousel and Clock Tower wait for L9)
+// Usage: node tools/assets/capture-loops.mjs [machine ...]   (default: all six machines)
+// A loop shows the machine running at its proper speed: the splash plays it at the day's symptom rate (splash/video.ts `symptomPlayback`), and
+// one machine has several faults on different days, so a loop recorded from `&fault=<repair id>` would apply the symptom twice. (`&fault=` is for watching a fault.)
 // Needs `npx vite build` first (serves dist/client). Writes src/client/public/loops/<machine>.{mp4,webm,jpg} and uses ffmpeg on PATH.
 // Budgets: mp4 and webm <= 300 KB each, poster <= 60 KB. The script reports sizes and exits 1 when a budget is missed.
 import { chromium } from '@playwright/test';
@@ -14,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist/client');
 const outDir = join(root, 'src/client/public/loops');
-const DAILY = ['music_box', 'windmill', 'well', 'belfry'];
-const machines = process.argv.slice(2).length ? process.argv.slice(2) : DAILY;
+const ALL = ['music_box', 'carousel', 'windmill', 'clock_tower', 'well', 'belfry'];
+const machines = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const SIZE = 720;
 const RECORD_S = 4.5; // recorded tail of the session (LOOP_S is cut from it)
 const LOOP_S = 3.5; // the loop length
@@ -87,8 +89,15 @@ async function main() {
       const mp4 = join(outDir, `${machine}.mp4`);
       const webm = join(outDir, `${machine}.webm`);
       const poster = join(outDir, `${machine}.jpg`);
-      ff(['-i', tail, '-filter_complex', filter, '-map', '[v]', '-c:v', 'libx264', '-crf', '28', '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', mp4]);
-      ff(['-i', tail, '-filter_complex', filter, '-map', '[v]', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '38', '-row-mt', '1', '-an', webm]);
+      // Raise the CRF until the file fits its budget (a busy machine, like the Carousel or the Clock Tower, needs more squeeze than a plain one).
+      for (let crf = 28; crf <= 40; crf += 2) {
+        ff(['-i', tail, '-filter_complex', filter, '-map', '[v]', '-c:v', 'libx264', '-crf', String(crf), '-preset', 'slow', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', '-an', mp4]);
+        if (statSync(mp4).size <= BUDGET_VIDEO) break;
+      }
+      for (let crf = 38; crf <= 50; crf += 2) {
+        ff(['-i', tail, '-filter_complex', filter, '-map', '[v]', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', String(crf), '-row-mt', '1', '-an', webm]);
+        if (statSync(webm).size <= BUDGET_VIDEO) break;
+      }
       ff(['-ss', String(LOOP_S / 2), '-i', tail, '-frames:v', '1', '-vf', `scale=${SIZE}:${SIZE}`, '-q:v', '10', poster]);
       await rm(dir, { recursive: true, force: true });
       const sizes = { mp4: statSync(mp4).size, webm: statSync(webm).size, poster: statSync(poster).size };

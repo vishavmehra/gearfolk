@@ -1,8 +1,9 @@
 import { context, reddit } from '@devvit/web/server';
 import type { FlairResponse } from '../../shared/api';
+import { flairText } from '../../shared/flair';
 import { ApiError } from './errors';
 import { today } from './time';
-import { blankUser, flairText, loadUser, saveUser, shownStreak } from './user';
+import { blankUser, loadUser, saveUser, shownStreak } from './user';
 import { viewerName } from './post';
 
 /** Writes the flair as the app account. Needs the app to be a moderator with flair rights (unverified until the playtest). */
