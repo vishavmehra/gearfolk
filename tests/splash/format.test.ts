@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { dayLabel, formatMs, liveLine, startNote, symptomLine } from '../../src/client/splash/format';
 import { loopUrls, symptomPlayback } from '../../src/client/splash/video';
-import { asLive, liveFromMessage, raceChannel } from '../../src/client/splash/live';
+import { asLive, liveFromMessage } from '../../src/client/splash/live';
+import { raceChannel } from '../../src/shared/channel';
 import { INIT } from './fixtures';
 
 describe('formatting', () => {

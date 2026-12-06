@@ -2,15 +2,19 @@
 
 import type { Command, CommandBody } from './commands';
 
-/** What is under the pointer, nearest first or not (the resolver sorts). `distPx` is the distance from the pointer to the thing's tap target (0 inside it). */
+/**
+ * What is under the pointer, nearest first or not (the resolver sorts). `distPx` is the distance from the pointer to the thing's tap target (0 inside it).
+ * Of the things the pointer is inside (distance 0), the winner is the one the pointer is actually on (`rayM`: how far along the pointer's ray its mesh is, so
+ * the nearest to the camera of those the ray meets), then the one whose box has its middle nearest the pointer (`centrePx`).
+ */
 export type Hit =
-  | { kind: 'plaque'; name: string; distPx: number }
+  | { kind: 'plaque'; name: string; distPx: number; centrePx?: number; rayM?: number }
   /** The seated winding key: a drag circles it, a tap winds one unit. */
-  | { kind: 'key'; partId: string; socket: string; distPx: number; ref?: number }
+  | { kind: 'key'; partId: string; socket: string; distPx: number; centrePx?: number; rayM?: number; ref?: number }
   /** A part: `socket` is the socket it is seated in, or null while it lies in the tray. `ref` tells apart two parts with one id (an entity index). */
-  | { kind: 'part'; partId: string; socket: string | null; distPx: number; ref?: number }
+  | { kind: 'part'; partId: string; socket: string | null; distPx: number; centrePx?: number; rayM?: number; ref?: number }
   /** `fits`: the chosen part can go in this socket right now (the controller fills it in; unknown when absent). Machines are small on a phone, so their sockets overlap and this is what tells them apart. */
-  | { kind: 'socket'; socket: string; distPx: number; fits?: boolean };
+  | { kind: 'socket'; socket: string; distPx: number; centrePx?: number; rayM?: number; fits?: boolean };
 
 /** What a tap does. `press` clicks the plaque by name; the rest are the bench's own actions. */
 export type Action =
@@ -54,15 +58,24 @@ export function resolvePointer(hits: readonly Hit[], selected: string | null): A
   }
 }
 
-/** The lowest `distPx + bias`; on a tie the earlier hit wins (`pick.ts` lists the hits nearest the camera first). */
+/**
+ * The lowest `distPx + bias`. On a tie: the thing the pointer is on (its mesh meets the ray; the nearest to the camera), then the one whose middle is nearer the
+ * pointer, then the earlier hit (`pick.ts` lists the hits nearest the camera first).
+ */
 function nearest<T extends Hit>(hits: readonly T[], bias: (h: T) => number): T | undefined {
   let best: T | undefined;
   let bestScore = Infinity;
+  let bestRay = Infinity;
+  let bestCentre = Infinity;
   for (const h of hits) {
     const score = h.distPx + bias(h);
-    if (score < bestScore) {
+    const ray = h.rayM ?? Infinity;
+    const centre = h.centrePx ?? Infinity;
+    if (score < bestScore || (score === bestScore && (ray < bestRay || (ray === bestRay && centre < bestCentre)))) {
       best = h;
       bestScore = score;
+      bestRay = ray;
+      bestCentre = centre;
     }
   }
   return best;

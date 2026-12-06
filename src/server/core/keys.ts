@@ -20,6 +20,3 @@ export const k = {
   share: (d: DayKey) => `share:${d}`,
   gazette: (d: DayKey) => `gazette:${d}`,
 } as const;
-
-/** The realtime channel of a day. */
-export const channelOf = (d: DayKey): `race_${DayKey}` => `race_${d}`;

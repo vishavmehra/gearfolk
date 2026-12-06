@@ -121,7 +121,7 @@ export class BenchExecutor implements Executor {
     if (!socket) return false;
     const seated = entitiesWith(this.world, SnapPart, SnappedTo).filter((e) => partIdOf(e) === partId && e.getValue(SnappedTo, 'socket') === socket);
     const part = prefer && seated.includes(prefer) ? prefer : seated[0];
-    if (!part) return false;
+    if (!part || part.object3D?.userData.gfLocked === true) return false; // a locked part is the machine's own: a replay cannot pull it either
     part.removeComponent(SnappedTo); // SocketSnapSystem frees the socket and emits `unsnapped`
     this.world.getSystem(GrabFeedbackSystem)?.sendHome(part);
     return true;

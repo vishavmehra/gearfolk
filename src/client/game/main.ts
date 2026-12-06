@@ -6,6 +6,8 @@
 //   2. IWSDK builds the world while those download.
 //   3. The bench is set from the challenge (game/bench.ts -> Gameplay.startRace); the controller builds the page's one `RaceController`.
 //   4. The shaders are built behind the page, then the first picture is drawn, and only then does the race clock start and `/api/race/start` stamp the server.
+//   5. The DOM panels (letter, HUD medallions, score card, board) mount over the page, and the touch layer reads the bench: a tap or a drag on the canvas becomes
+//      pull / seat / wind commands on the bus the controller records. The day's channel feeds the board live (game/live-board.ts).
 import { World } from '@iwsdk/core';
 import projectOptions from 'virtual:iwsdk-project';
 import { AudioEngine, bindInteractionAudio } from '../world/audio/index.js';
@@ -22,17 +24,22 @@ import { preloadRaceMachine, preloadRaceWorkshop } from '../world/preload.js';
 import { installRenderBudget, type RenderBudget } from '../world/render-budget.js';
 import { compileBehindLanding, installRenderGate, type RenderGate } from '../world/render-gate.js';
 import { StageSystem } from '../world/stage.js';
-import { stageFrame } from '../world/stage-framing.js';
+import { BENCH_ROLL, benchFrame, benchRolled } from '../world/stage-framing.js';
 import { installFlowUi } from '../world/ui/index.js';
+import { commandClock, installTouch } from '../touch/index.js';
+import type { BenchView } from '../touch/index.js';
+import { mountRaceUi } from '../ui/race-ui.js';
 import { getBlueprint } from '../../shared/content/blueprints/index.js';
 import type { InitResponse } from '../../shared/api.js';
 import { callApi } from './api.js';
 import { benchPortOf } from './bench.js';
+import { watchBoard } from './live-board.js';
+import { benchProbe } from './probe.js';
 import { createRaceController, type RaceControllerHandle } from './race.js';
 
 const sceneContainer = document.getElementById('scene-container') as HTMLDivElement;
 const statusLine = document.getElementById('status') as HTMLDivElement | null;
-/** What the 2D page shows while the scene is built (a one-line status). The real loading screen is the DOM panels' (see INTEGRATION POINT below). */
+/** What the 2D page shows while the scene is built (a one-line status). The real loading screen is the DOM panels' (mounted once the race is installed, below). */
 const say = (text: string | null): void => {
   if (!statusLine) return;
   statusLine.textContent = text ?? '';
@@ -54,12 +61,20 @@ function loadLibraryTextures(materials: MaterialRegistry): Promise<void> {
     .catch((e: unknown) => console.warn('[gearfolk] library textures did not load:', e));
 }
 
-/** Frames the 2D view: the whole stage on the page. */
+/** Whether the camera is turned a quarter (a phone held upright: the tray below the machine). */
+let rolled = false;
+
+/** Frames the 2D view: the workbench, in the part of the window the panels leave free (the top of the page held upright, see `benchInsets`). */
 function fitStand(): void {
   if (!world) return;
   const w = window.innerWidth;
   const h = window.innerHeight;
-  const frame = stageFrame(w, h);
+  const want = benchRolled(w, h);
+  if (want !== rolled) {
+    world.camera.rotateZ(want ? BENCH_ROLL : -BENCH_ROLL);
+    rolled = want;
+  }
+  const frame = benchFrame(w, h);
   world.camera.zoom = frame.zoom;
   world.camera.setViewOffset(w, h, frame.offsetX, frame.offsetY, w, h);
   world.camera.updateProjectionMatrix();
@@ -157,15 +172,22 @@ try {
     mark('init');
     say('Setting out today\'s repair…');
     const { controller, gameplay } = await installRace(world, materials, texturesReady, budget, gate, init);
-    debugHandle = { ...gameplay.debug(), race: controller };
+    // The panels first: the controller replays its current state to a panel that subscribes, and its first state is `loading`.
+    const panels = mountRaceUi(document.body, controller, init);
+    // Then the finger: tap, drag and wind on the bench, reported on the command bus the controller counts from. The HUD's Run, X-ray and Helper medallions go
+    // through the controller to the same plaques, so every route to a command ends on that one bus.
+    const view: BenchView = { sockets: () => gameplay.guideView().build()?.machine.sockets ?? new Map(), pressables: () => gameplay.ui.pressables() };
+    const touch = installTouch(world, view, { wake: () => budget.wake() });
+    // The command clock runs from the race's own start: "Begin the repair" (or the first touch), and again for a practice go.
+    let phase = controller.snapshot().phase;
+    controller.onState((s) => {
+      if (s.phase === 'diagnose' && phase !== 'diagnose') commandClock.reset();
+      phase = s.phase;
+    });
+    // Another player's finish moves the board at once (the sheet's Board tab also reads `/api/board` when it opens).
+    if (init.postDay === init.today) watchBoard(init.challenge.day, panels.pushBoard);
+    debugHandle = { ...gameplay.debug(), race: controller, touch, probe: benchProbe(world, view) };
     if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __world: world, __gf: debugHandle }); // opt-in QA hook: set before the bench is loaded
-    // ---- INTEGRATION POINT: DOM panels -------------------------------------------------------------------------------
-    // The integrator mounts the panels here, with the controller and the init answer (the letter, the board, who is playing):
-    //   mountRaceUi(root, controller, init);    // src/client/ui/race-ui.ts (lane L5); its "Begin the repair" button calls controller.begin()
-    //   installTouch(world, gameplay);          // src/client/touch (lane L3): pointer input, which reports what the player did on the command bus
-    // Mount BEFORE `controller.load()` below: the controller replays its current state to a panel that subscribes, and the first state is `loading`.
-    // With no panel mounted (`?debug` in a test), the letter leaves by itself after LETTER_MS, or at once with `__gf.race.begin()`.
-    // -------------------------------------------------------------------------------------------------------------------
     try {
       await controller.load();
     } catch (error) {

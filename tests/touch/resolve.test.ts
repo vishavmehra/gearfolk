@@ -52,6 +52,27 @@ describe('resolvePointer', () => {
     expect(resolvePointer([fits('governor', 3, false)], 'bracket_support')).toEqual({ type: 'seat', partId: 'bracket_support', socket: 'governor' });
   });
 
+  it('of targets that all contain the pointer, the one whose middle is nearest wins (two gears a centimetre apart on a phone)', () => {
+    const at = (partId: string, socket: string, centrePx: number): Hit => ({ kind: 'part', partId, socket, distPx: 0, centrePx });
+    expect(resolvePointer([at('spring_pinion', 'spring_pinion', 4.5), at('cylinder_wheel', 'cylinder_wheel', 0.5), at('main_spring', 'main_spring', 12)], null)).toEqual({
+      type: 'pull',
+      partId: 'cylinder_wheel',
+      socket: 'cylinder_wheel',
+    });
+    // hits from `pick.ts` come nearest the camera first; the middle decides before that order does
+    expect(resolveDown([at('a', 'x', 9), at('b', 'y', 2)])).toMatchObject({ type: 'part', partId: 'b' });
+    // no centre known (a hit built by hand): the earlier hit wins, as before
+    expect(resolvePointer([part('first', 0, 'x'), part('second', 0, 'y')], null)).toMatchObject({ partId: 'first' });
+  });
+
+  it('of targets that all contain the pointer, the one the pointer is on beats the one whose middle is nearer (a key next to a spring)', () => {
+    const hit = (kind: 'key' | 'part', partId: string, socket: string, centrePx: number, rayM?: number): Hit => ({ kind, partId, socket, distPx: 0, centrePx, rayM }) as Hit;
+    // the spring's box middle is nearer, but the pointer is on the key's mesh and the spring's mesh is not under it
+    expect(resolvePointer([hit('part', 'spring', 'main_spring', 1), hit('key', 'key', 'winding_key', 8, 0.9)], null)).toEqual({ type: 'wind', units: 1 });
+    // both meshes under the pointer: the nearer to the camera is the one the player sees
+    expect(resolvePointer([hit('part', 'a', 'x', 1, 0.95), hit('part', 'b', 'y', 6, 0.9)], null)).toMatchObject({ partId: 'b' });
+  });
+
   it('nothing under the pointer lets go of the chosen part', () => {
     expect(resolvePointer([], 'gear_20')).toEqual({ type: 'clear' });
   });

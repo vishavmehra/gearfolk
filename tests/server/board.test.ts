@@ -100,7 +100,7 @@ describe('realtime', () => {
   it('sends at most one message a second, on the day channel, under 2 KB', async () => {
     await playRanked(1, 30_000);
     expect(fake.realtime.sent).toHaveLength(1);
-    expect(fake.realtime.sent[0]?.channel).toBe(`race_${DAY}`);
+    expect(fake.realtime.sent[0]?.channel).toBe('race_2026_12_08');
     // three more finishes inside the same second: no more sends
     await playRanked(2, 0);
     await playRanked(3, 0);

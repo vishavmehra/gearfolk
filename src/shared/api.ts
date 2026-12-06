@@ -308,8 +308,8 @@ export interface ErrorResponse {
 
 // ---- Realtime and post data ----------------------------------------------------------------------------------------------
 
-/** Realtime channel name for a day: `race_${day}` with the dashes kept (channel names contain no colon). */
-export type RaceChannel = `race_${DayKey}`;
+/** Realtime channel name for a day: `race_YYYY_MM_DD`. Only letters, digits and underscores (`connectRealtime` throws on anything else); build it with `raceChannel` in `shared/channel.ts`. */
+export type RaceChannel = `race_${string}`;
 
 /** The message sent on the day's channel after a finish, at most once a second and under 2 KB. */
 export interface FinishMessage {

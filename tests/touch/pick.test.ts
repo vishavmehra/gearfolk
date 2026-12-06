@@ -1,6 +1,6 @@
 import { BoxGeometry, Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, Scene, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
-import { gatherHits, MIN_TARGET_PX, TAP_REACH_PX, toScreen } from '../../src/client/touch/pick';
+import { gatherHits, MIN_TARGET_PX, pointOn, TAP_REACH_PX, toScreen } from '../../src/client/touch/pick';
 import type { PickItems } from '../../src/client/touch/pick';
 
 const W = 390;
@@ -40,7 +40,7 @@ describe('gatherHits (what is under a fingertip)', () => {
     const gear = box(scene, 0);
     const items: PickItems = { parts: [{ partId: 'gear_20', socket: null, key: false, object: gear }], sockets: [], plaques: [] };
     const p = screenOf(cam, gear);
-    expect(gatherHits(items, cam, W, H, p.x, p.y)).toEqual([{ kind: 'part', partId: 'gear_20', socket: null, distPx: 0, ref: undefined }]);
+    expect(gatherHits(items, cam, W, H, p.x, p.y)).toMatchObject([{ kind: 'part', partId: 'gear_20', socket: null, distPx: 0 }]);
     const near = gatherHits(items, cam, W, H, p.x + MIN_TARGET_PX / 2 - 2, p.y);
     expect(near[0]).toMatchObject({ kind: 'part', distPx: 0 });
   });
@@ -92,5 +92,64 @@ describe('gatherHits (what is under a fingertip)', () => {
     };
     const p = screenOf(cam, near);
     expect(gatherHits(items, cam, W, H, p.x, p.y).map((h) => (h.kind === 'part' ? h.partId : ''))).toEqual(['near', 'far']);
+  });
+});
+
+describe('gatherHits: targets that overlap', () => {
+  it('reports how far the pointer is from the middle of each, so the nearer middle can win', () => {
+    const cam = camera();
+    const scene = new Scene();
+    const a = box(scene, 0);
+    const b = box(scene, 0.002); // 2 mm away: a few pixels on a phone, inside each other's 44 px target
+    const items: PickItems = {
+      parts: [
+        { partId: 'a', socket: 'one', key: false, object: a },
+        { partId: 'b', socket: 'two', key: false, object: b },
+      ],
+      sockets: [],
+      plaques: [],
+    };
+    const at = screenOf(cam, b);
+    const hits = gatherHits(items, cam, W, H, at.x, at.y);
+    expect(hits).toHaveLength(2);
+    expect(hits.every((h) => h.distPx === 0)).toBe(true);
+    const centre = (id: string): number => (hits.find((h) => h.kind === 'part' && h.partId === id) as { centrePx: number }).centrePx;
+    expect(centre('b')).toBeLessThan(centre('a'));
+  });
+});
+
+describe('what the pointer is on (two parts a few pixels apart)', () => {
+  it('records how far along the ray the part under the pointer is, and none for a part it misses', () => {
+    const cam = camera();
+    const scene = new Scene();
+    const on = box(scene, 0);
+    const off = box(scene, 0.012); // its target still contains the pointer, its mesh does not
+    const items: PickItems = {
+      parts: [
+        { partId: 'on', socket: null, key: false, object: on },
+        { partId: 'off', socket: null, key: false, object: off },
+      ],
+      sockets: [],
+      plaques: [],
+    };
+    const p = screenOf(cam, on);
+    const hits = gatherHits(items, cam, W, H, p.x, p.y);
+    expect(hits.find((h) => h.kind === 'part' && h.partId === 'on')?.rayM).toBeGreaterThan(0.3);
+    expect(hits.find((h) => h.kind === 'part' && h.partId === 'off')?.rayM).toBeUndefined();
+  });
+
+  it('pointOn finds a point where the part is what a finger would be on, even with a neighbour in front', () => {
+    const cam = camera();
+    const scene = new Scene();
+    const back = box(scene, 0, 0.02);
+    const front = box(scene, 0.004, 0.02);
+    front.position.y = 0.012; // nearer the camera, covering the back part's upper half
+    front.updateMatrixWorld(true);
+    const at = pointOn(back, [back, front], cam, W, H);
+    expect(at).not.toBeNull();
+    const hits = gatherHits({ parts: [{ partId: 'back', socket: null, key: false, object: back }, { partId: 'front', socket: null, key: false, object: front }], sockets: [], plaques: [] }, cam, W, H, (at as { x: number }).x, (at as { y: number }).y);
+    const [bk, fr] = [hits.find((h) => h.kind === 'part' && h.partId === 'back'), hits.find((h) => h.kind === 'part' && h.partId === 'front')];
+    expect(bk?.rayM).toBeDefined();
+    expect(fr?.rayM === undefined || (bk?.rayM as number) <= fr.rayM).toBe(true);
   });
 });

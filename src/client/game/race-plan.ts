@@ -32,9 +32,13 @@ export interface RacePlan {
   readonly build: BuildPlan;
 }
 
-/** The repair a challenge is, in the shape `planBuild` takes. Its `id` and `letterId` are placeholders: nothing reads them. */
-export function repairOf(challenge: Challenge, blueprint: MachineBlueprint): RepairDef {
+/**
+ * The repair a challenge is, in the shape `planBuild` takes. Its `id` and `letterId` are placeholders: nothing reads them. `socketId` names the faulty socket: a machine
+ * that holds the same part twice (the Clock Tower's 10-tooth gear) cannot be told from the part alone, and `repairStart` reads it from here.
+ */
+export function repairOf(challenge: Challenge, blueprint: MachineBlueprint): RepairDef & { readonly socketId: string } {
   return {
+    socketId: challenge.faultySocket,
     id: 'race' as RepairId,
     blueprintId: challenge.machine,
     letterId: 'letter_1',

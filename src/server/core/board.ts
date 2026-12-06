@@ -1,7 +1,8 @@
 import { realtime, redis } from '@devvit/web/server';
 import type { JsonValue } from '@devvit/web/shared';
 import type { BoardRow, DayKey, FinishMessage, Live } from '../../shared/api';
-import { channelOf, k } from './keys';
+import { raceChannel } from '../../shared/channel';
+import { k } from './keys';
 import { now } from './time';
 
 /** Rows shown on init, after a finish and in a realtime message (the message stays well under 2 KB). */
@@ -66,7 +67,7 @@ export async function publish(day: DayKey, top: BoardRow[], live: Live): Promise
   await redis.hSet(k.cfg, { 'rt:last': String(t) });
   const msg: FinishMessage = { type: 'finish', live, top };
   try {
-    await realtime.send(channelOf(day), msg as unknown as JsonValue);
+    await realtime.send(raceChannel(day), msg as unknown as JsonValue);
   } catch (e) {
     console.error('realtime send failed', e); // never fail a finish over a broadcast
     return false;

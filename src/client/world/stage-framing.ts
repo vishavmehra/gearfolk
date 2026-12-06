@@ -76,9 +76,9 @@ function corners(boxes: readonly StageBox[]): V3[] {
 
 /**
  * Where the boxes land on screen with zoom 1, in units where the window is two units tall (y up) and `W / H` times two wide.
- * Every corner is in front of the camera: the stage is half a metre away and the camera looks at it.
+ * Every corner is in front of the camera: the stage is half a metre away and the camera looks at it. `rolled`: the camera has turned a quarter (`BENCH_ROLL`).
  */
-export function projectedBounds(boxes: readonly StageBox[]): { xmin: number; xmax: number; ymin: number; ymax: number } {
+export function projectedBounds(boxes: readonly StageBox[], rolled = false): { xmin: number; xmax: number; ymin: number; ymax: number } {
   let xmin = Infinity;
   let xmax = -Infinity;
   let ymin = Infinity;
@@ -86,8 +86,9 @@ export function projectedBounds(boxes: readonly StageBox[]): { xmin: number; xma
   for (const q of corners(boxes)) {
     const d = sub([STAGE_ORIGIN[0] + q[0], STAGE_ORIGIN[1] + q[1], STAGE_ORIGIN[2] + q[2]], PREVIEW_CAMERA.position);
     const depth = dot(d, FORWARD) * tanHalfFov;
-    const x = dot(d, RIGHT) / depth;
-    const y = dot(d, UP) / depth;
+    // A camera rolled a quarter turn (`BENCH_ROLL`) has the world's right for its up and the world's down for its right.
+    const x = (rolled ? -dot(d, UP) : dot(d, RIGHT)) / depth;
+    const y = (rolled ? dot(d, RIGHT) : dot(d, UP)) / depth;
     xmin = Math.min(xmin, x);
     xmax = Math.max(xmax, x);
     ymin = Math.min(ymin, y);
@@ -100,11 +101,19 @@ export function projectedBounds(boxes: readonly StageBox[]): { xmin: number; xma
  * The zoom and the shift that put `boxes` in the middle of the window minus `insets`, as large as fits (never beyond
  * `maxZoom`). A degenerate window gives the floor zoom and no shift.
  */
-export function frameBoxes(viewW: number, viewH: number, boxes: readonly StageBox[], insets: Insets = PREVIEW_INSETS, maxZoom = MAX_ZOOM, margin = MARGIN): StageFrame {
+export function frameBoxes(
+  viewW: number,
+  viewH: number,
+  boxes: readonly StageBox[],
+  insets: Insets = PREVIEW_INSETS,
+  maxZoom = MAX_ZOOM,
+  margin = MARGIN,
+  rolled = false,
+): StageFrame {
   const freeW = viewW - insets.left - insets.right;
   const freeH = viewH - insets.top - insets.bottom;
   if (!(viewW > 0 && viewH > 0 && freeW > 0 && freeH > 0)) return { zoom: MIN_ZOOM, offsetX: 0, offsetY: 0 };
-  const b = projectedBounds(boxes);
+  const b = projectedBounds(boxes, rolled);
   const halfW = (b.xmax - b.xmin) / 2;
   const halfH = (b.ymax - b.ymin) / 2;
   const zoom = Math.max(MIN_ZOOM, Math.min(maxZoom, (margin * freeW) / viewH / halfW, (margin * freeH) / viewH / halfH));
@@ -149,8 +158,23 @@ export function benchInsets(viewW: number, viewH: number): Insets {
 }
 
 /**
- * The race bench's camera framing: the workbench (or `box`, the part of it the race shows) as large as fits, centred in the part of the window
- * `benchInsets` leaves. On a phone held upright that is the top 72% with a margin all round; the town is not shown in a race.
+ * A phone held upright turns the camera a quarter about its line of sight (`camera.rotateZ(BENCH_ROLL)`): the bench's long side runs up the screen, the parts tray
+ * is below the machine, and the machine (with the winding key above it) is as large as the narrow width allows. Landscape keeps the authored view.
  */
-export const benchFrame = (viewW: number, viewH: number, box: StageBox = BENCH_BOX): StageFrame => frameBoxes(viewW, viewH, [box], benchInsets(viewW, viewH), MAX_ZOOM);
+export const BENCH_ROLL = -Math.PI / 2;
+/** Whether a window of this shape plays the bench rolled. */
+export const benchRolled = (viewW: number, viewH: number): boolean => viewH > viewW;
+/**
+ * What a race needs of the workbench on a phone held upright: the parts tray and the machine with its winding key out to x = +12.5 cm. The blueprint sheet and the
+ * run sign beyond it are left out (the page's own controls carry Run, X-ray, Helper and Finish).
+ */
+export const PORTRAIT_PLAY_BOX: StageBox = { min: [-0.225, 0, 0.15], max: [0.125, 0.17, 0.4] };
 
+/**
+ * The race bench's camera framing: the workbench (or `box`) as large as fits, centred in the part of the window `benchInsets` leaves. On a phone held upright that is
+ * the top 72%, with the camera rolled a quarter (`BENCH_ROLL`) and the tray and machine (`PORTRAIT_PLAY_BOX`) filling it; the town is not shown in a race.
+ */
+export function benchFrame(viewW: number, viewH: number, box?: StageBox): StageFrame {
+  const rolled = benchRolled(viewW, viewH);
+  return frameBoxes(viewW, viewH, [box ?? (rolled ? PORTRAIT_PLAY_BOX : BENCH_BOX)], benchInsets(viewW, viewH), MAX_ZOOM, MARGIN, rolled);
+}

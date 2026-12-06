@@ -116,10 +116,12 @@ export function installTouch(world: World, view: BenchView, options: TouchOption
       if (!object || !visible(object) || e.hasComponent(Grabbed)) continue;
       const socket = seatedIn(e, map);
       if (e.hasComponent(SnappedTo) && socket === null) continue; // seated somewhere that is not this machine
+      if (isLocked(object) && !e.hasComponent(WindKey)) continue; // the machine's own part: nothing to pull, and one target fewer on a crowded phone screen
       parts.push({ partId: partIdOf(e), socket, key: e.hasComponent(WindKey), object, ref: e.index });
     }
     const nodes: PickItems['sockets'][number][] = [];
     for (const [id, entity] of map) {
+      if (entity.getValue(Socket, 'occupant')) continue; // a socket with a part in it takes nothing: a tap there is a tap on the part
       const node = entity.getValue(Socket, 'node') as Object3D | undefined;
       if (node) nodes.push({ id, object: node });
     }
@@ -386,6 +388,9 @@ export function installTouch(world: World, view: BenchView, options: TouchOption
     },
   };
 }
+
+/** The machine's own part (`Gameplay.lockPart` marks it): it stays where it is. Its winding key is the one thing a hand still does to it (wind). */
+const isLocked = (object: Object3D): boolean => object.userData.gfLocked === true;
 
 /** Is the object and every ancestor visible: a hidden plaque or a part of a hidden panel is not a target. */
 function visible(object: Object3D): boolean {
