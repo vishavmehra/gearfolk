@@ -14,8 +14,8 @@ const rows = JSON.parse(
 ) as Row[];
 
 describe('race-path first-load assets', () => {
-  it('measures all six machines', () => {
-    expect(rows.map((r) => r.id).sort()).toEqual(['belfry', 'carousel', 'clock_tower', 'music_box', 'well', 'windmill']);
+  it('measures all eight machines, the six of Tockton and the two of Saltwind', () => {
+    expect(rows.map((r) => r.id).sort()).toEqual(['belfry', 'carousel', 'clock_tower', 'lighthouse', 'music_box', 'well', 'winch', 'windmill']);
   });
   for (const row of rows) {
     it(`${row.id} is at most 6 MiB`, () => {

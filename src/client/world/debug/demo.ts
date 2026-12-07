@@ -31,7 +31,7 @@ import { clockTowerEvents, startClockTower } from '../machines/clock-tower';
 import type { MaterialRegistry } from '../materials';
 import { applyLibraryMaterials } from '../materials';
 import type { RenderBudget } from '../render-budget';
-import { allFaults, challengeFrom, startAssembly } from '../../../shared/race';
+import { allFaults, challengeFrom, startAssembly, townOfMachine } from '../../../shared/race';
 import { faultPool } from '../../../shared/race/pool';
 import { MAX_WIND_UNITS } from '../../../shared/sim';
 import type { SolveResult } from '../../../shared/sim';
@@ -72,7 +72,7 @@ export function faultChallenge(id: string): Challenge | null {
   const repair = faultPool().find((r) => r.id === id);
   const socket = repair && repairStart(repair)?.faultySocket;
   const fault = repair && allFaults().find((f) => f.machine === repair.blueprintId && f.socket === socket && f.faultyPartId === repair.faultyPartId);
-  return fault ? challengeFrom(FAULT_DAY, FAULT_DAY, [fault]) : null;
+  return fault ? challengeFrom(FAULT_DAY, FAULT_DAY, [fault], { town: townOfMachine(fault.machine) }) : null; // the machine's own town hosts the day (a Saltwind fault is no Tockton day)
 }
 
 /** The repair `&fault=<repair id>` asks for, as the race's challenge, or null (with a warning when the id is wrong). */
@@ -349,6 +349,7 @@ async function place(world: World, town: TownRuntime, materials: MaterialRegistr
     const plot = plotOf(machine);
     if (plot === undefined) {
       // Saltwind's machines have no plot in Tockton: the demo stands one on the stage's own origin, where the camera looks.
+      town.restore(PLOT_IDS); // the backdrop is Tockton, awake, as behind the other machines' loops
       stage.add(rig.root);
       town.addRig(rig);
       return rig.root;

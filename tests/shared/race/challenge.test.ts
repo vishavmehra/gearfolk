@@ -3,7 +3,7 @@ import { CAROUSEL, getBlueprint, repairStart } from '../../../src/shared/content
 import { hasPart } from '../../../src/shared/content/parts';
 import { MACHINE_IDS, REPAIR_IDS, REPAIRS } from '../../../src/shared/game/content';
 import type { MachineId } from '../../../src/shared/game/content';
-import { allFaults, challengeFor, challengeFrom, checkBuild, eligibleMachines, repairSockets, startAssembly } from '../../../src/shared/race';
+import { allFaults, challengeFor, challengeFrom, checkBuild, eligibleMachines, repairSockets, startAssembly, townOfMachine } from '../../../src/shared/race';
 import { FALLBACK_MIN_RUN_SECONDS, faultsFromBlueprint, socketsOf } from '../../../src/shared/race/faults';
 import { faultPool } from '../../../src/shared/race/pool';
 import type { PoolRepair } from '../../../src/shared/race/pool';
@@ -68,7 +68,7 @@ describe('challengeFor', () => {
   });
 
   it('the live 14-day season shows every eligible machine, never the same one two days running', () => {
-    const machines = eligibleMachines();
+    const machines = eligibleMachines().filter((m) => townOfMachine(m) === 'tockton'); // Saltwind's machines take turns in their own pool (saltwind.test.ts)
     const season = Array.from({ length: 14 }, (_, i) => challengeFor(dayAt(i), SEASON_START));
     expect(season.map((c) => c.seasonDay)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
     for (const m of machines) expect(season.some((c) => c.machine === m), `${m} never appears in 14 days`).toBe(true);
@@ -193,7 +193,7 @@ describe('400 consecutive days', () => {
 
   it('serves every fault of the content at least once', () => {
     const served = new Set(days.map((d) => { const c = challengeFor(d, SEASON_START); return `${c.machine}|${c.faultySocket}|${c.faultyPartId}`; }));
-    for (const f of allFaults()) expect(served.has(`${f.machine}|${f.socket}|${f.faultyPartId}`), `${f.machine}.${f.socket}=${f.faultyPartId}`).toBe(true);
+    for (const f of allFaults().filter((x) => townOfMachine(x.machine) === 'tockton')) expect(served.has(`${f.machine}|${f.socket}|${f.faultyPartId}`), `${f.machine}.${f.socket}=${f.faultyPartId}`).toBe(true);
   });
 
   it('its symptom is what the solver gives for the fault', () => {

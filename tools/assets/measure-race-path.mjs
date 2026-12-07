@@ -45,6 +45,9 @@ const housingByMachine = {
   clock_tower: ['tockton/clock_tower/clock_tower_base.glb', 'tockton/clock_tower/clock_tower_shell.glb'],
   well: ['tockton/well/well_base.glb'],
   belfry: ['tockton/belfry/belfry_base.glb', 'tockton/belfry/belfry_vane.glb'],
+  // Saltwind's two (a day's machine when the town hosts Saltwind): each housing, plus the winch drum and the lantern lens, which the part list brings in
+  winch: ['saltwind/winch/winch_base.glb'],
+  lighthouse: ['saltwind/lighthouse/lighthouse_base.glb'],
 };
 
 const materialsLib = JSON.parse(await readFile(join(pub, 'materials/library.json'), 'utf8'));
@@ -88,8 +91,10 @@ const worst = new Map();
 const start = Date.parse(`${SEASON_START}T00:00:00Z`);
 for (let i = 0; i < DAYS; i++) {
   const day = new Date(start + i * 86_400_000).toISOString().slice(0, 10);
-  const row = await loadOf(mod.challengeFor(day, SEASON_START));
-  if (!worst.has(row.id) || row.total > worst.get(row.id).total) worst.set(row.id, row);
+  for (const town of ['tockton', 'saltwind']) {
+    const row = await loadOf(mod.challengeFor(day, SEASON_START, town));
+    if (!worst.has(row.id) || row.total > worst.get(row.id).total) worst.set(row.id, row);
+  }
 }
 const rows = [...worst.values()];
 

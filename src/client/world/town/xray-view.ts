@@ -36,6 +36,7 @@ export const XRAY_SHELL: Readonly<Record<string, readonly string[]>> = {
   clock_tower: ['ClockTowerBase_', 'ClockTowerBaseWalls_', 'ClockTowerShell_', 'ClockTower_'], // the base, its walls and the shell round the escapement (the walls and the shell are merged by src/machines/clock-tower/bake.ts, under these names)
   well: ['Well_Plate_'], // the basin, its walnut rim and the teal paint; the pump, the pulleys and the chain stay solid
   belfry: ['Belfry_Plinth_'], // the stone and painted plinth bands; the train, the shaft, the flywheel, the vane and the bell stay solid
+  lighthouse: ['Lighthouse_Plinth_'], // the striped tower and the machine room's panels; the train, the shaft, the lens and the lantern stay solid (the Winch has no casing)
 };
 
 /** Whether `mesh` is casing: it carries the flag the static batching gives a merged casing mesh, or its name starts with one of `prefixes`. */

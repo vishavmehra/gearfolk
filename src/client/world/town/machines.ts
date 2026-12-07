@@ -14,6 +14,8 @@ import { MUSIC_BOX, socketIdOfNode } from '../../../shared/content/blueprints';
 import { modelPath, requirePart } from '../../../shared/content/parts';
 import type { MachineId } from '../../../shared/game/content';
 import { BELFRY_BELL_NODE, buildBelfry } from '../machines/belfry/build';
+import { buildLighthouse } from '../machines/lighthouse/build';
+import { buildWinch, WINCH_NODE } from '../machines/winch/build';
 import { buildClockTower } from '../machines/clock-tower/build';
 import { CLOCK_TOWER_NODE } from '../machines/clock-tower/rig';
 import { buildWell, WELL_NODE } from '../machines/well/build';
@@ -251,6 +253,10 @@ function assemble(id: MachineId, source: ModelSource, registry: MaterialRegistry
       return buildWell(source, registry); // ADR-048: rotors by the solver, plus the pump, pawl and water of src/machines/well
     case 'belfry':
       return buildBelfry(source, registry); // ADR-048: rotors by the solver, plus the bell of src/machines/belfry
+    case 'winch':
+      return buildWinch(source, registry); // Saltwind: rotors by the solver, plus the pawl and the rope and hook of src/machines/winch
+    case 'lighthouse':
+      return buildLighthouse(source, registry); // Saltwind: rotors by the solver, plus the lamp and its two beams of src/machines/lighthouse
     default:
       return Promise.resolve(null);
   }
@@ -267,6 +273,7 @@ const KEEP_BY_NAME: Partial<Record<MachineId, readonly string[]>> = {
   clock_tower: Object.values(CLOCK_TOWER_NODE),
   well: Object.values(WELL_NODE),
   belfry: Object.values(BELFRY_BELL_NODE),
+  winch: Object.values(WINCH_NODE),
 };
 
 /**

@@ -1075,6 +1075,405 @@
     }
    ],
    "colliderRadiusM": 0.0296
+  },
+  {
+   "id": "winch_base",
+   "filename": "winch_base.glb",
+   "displayName": "Winch base",
+   "blenderSource": "blender/scripts/gen_winch.py",
+   "glbPath": "public/assets/models/saltwind/winch/winch_base.glb",
+   "meshes": [
+    "WinchBase_Quay",
+    "WinchBase_Timber",
+    "WinchBase_Posts",
+    "WinchBase_Board",
+    "WinchBase_Border",
+    "WinchBase_Medallion",
+    "WinchBase_PinS",
+    "WinchBase_PinM",
+    "WinchBase_PinD",
+    "WinchBase_PawlPost",
+    "WinchBase_Brackets",
+    "WinchBase_Crate",
+    "WinchBase_Barrel",
+    "WinchBase_Bollard",
+    "WinchBase_RopeCoil",
+    "Winch_Rope",
+    "Winch_Hook"
+   ],
+   "materials": [
+    "Mat_Stone",
+    "Mat_Walnut",
+    "Mat_TealPaint",
+    "Mat_CreamEnamel",
+    "Mat_PolishedBrass",
+    "Mat_Fabric"
+   ],
+   "colliders": [
+    "COL_Case (box, for placement and X-ray: half extents 0.085 x 0.065 x 0.085 about y 0.065)"
+   ],
+   "sockets": [
+    {
+     "name": "SOCKET_GearDrive",
+     "positionM": [
+      -0.026,
+      0.058,
+      -0.004
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_Spring",
+     "positionM": [
+      -0.026,
+      0.058,
+      0.0096
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_Crank",
+     "positionM": [
+      -0.026,
+      0.058,
+      0.0232
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_GearMid",
+     "positionM": [
+      0.0073,
+      0.0773,
+      -0.004
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_GearPinion",
+     "positionM": [
+      0.0073,
+      0.0773,
+      -0.0206
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_Ratchet",
+     "positionM": [
+      0.0073,
+      0.0773,
+      0.0075
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_Pawl",
+     "positionM": [
+      0.0262,
+      0.1109,
+      0.0075
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_GearDrum",
+     "positionM": [
+      0.0385,
+      0.0953,
+      -0.0206
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_Drum",
+     "positionM": [
+      0.0385,
+      0.0953,
+      0.0204
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_BaseHandle",
+     "positionM": [
+      0,
+      0.01,
+      0.05
+     ],
+     "axis": "+Z"
+    }
+   ],
+   "approxDimensionsM": [
+    0.17,
+    0.13,
+    0.1
+   ],
+   "dimensionsBasis": "proposal",
+   "budgets": {
+    "triangles": 40000,
+    "primitives": 48,
+    "materials": 6,
+    "textureMiB": 0,
+    "glbKB": 1048,
+    "basis": "lead brief: at most 40k triangles, 1.0 MiB, 6 materials"
+   },
+   "status": "EXPORTED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "min",
+    "z": "centre"
+   },
+   "notes": "Winch_Rope (origin = top end, hangs 65.3 mm) and Winch_Hook (origin = the eye) are children of the root at their own origins (pivot_nodes hint), so the mesh box is not checked: dimensionsBasis stays 'proposal'."
+  },
+  {
+   "id": "winch_drum",
+   "filename": "winch_drum.glb",
+   "displayName": "Winch drum",
+   "blenderSource": "blender/scripts/gen_winch.py",
+   "glbPath": "public/assets/models/saltwind/winch/winch_drum.glb",
+   "meshes": [
+    "WinchDrum_Core",
+    "WinchDrum_Rope",
+    "WinchDrum_Brass"
+   ],
+   "materials": [
+    "Mat_Walnut",
+    "Mat_Fabric",
+    "Mat_PolishedBrass"
+   ],
+   "colliders": [],
+   "approxDimensionsM": [
+    0.03,
+    0.03,
+    0.0458
+   ],
+   "dimensionsBasis": "measured",
+   "budgets": {
+    "triangles": 20000,
+    "primitives": 8,
+    "materials": 3,
+    "textureMiB": 0,
+    "glbKB": 300,
+    "basis": "lead brief: at most 20k triangles and 300 KiB"
+   },
+   "status": "EXPORTED",
+   "owner": "Machines",
+   "origin": {
+    "x": "centre",
+    "y": "centre",
+    "z": "centre"
+   }
+  },
+  {
+   "id": "lighthouse_base",
+   "filename": "lighthouse_base.glb",
+   "displayName": "Lighthouse base",
+   "blenderSource": "blender/scripts/gen_lighthouse.py",
+   "glbPath": "public/assets/models/saltwind/lighthouse/lighthouse_base.glb",
+   "meshes": [
+    "Lighthouse_Plinth",
+    "LighthouseBase_Foot",
+    "LighthouseBase_Plaque",
+    "LighthouseBase_PinMid",
+    "LighthouseBase_PinDrive",
+    "LighthouseBase_PinSpring",
+    "LighthouseBase_Deck",
+    "LighthouseBase_DeckRing",
+    "LighthouseBase_Door",
+    "LighthouseBase_Porthole",
+    "LighthouseBase_Gallery",
+    "LighthouseBase_Corbel",
+    "LighthouseBase_Lantern",
+    "LighthouseBase_Roof",
+    "LighthouseBase_Finial",
+    "LighthouseBase_Dial"
+   ],
+   "materials": [
+    "Mat_CreamEnamel",
+    "Mat_TealPaint",
+    "Mat_Walnut",
+    "Mat_PolishedBrass",
+    "Mat_AgedBrass",
+    "Mat_WarmGlass"
+   ],
+   "colliders": [
+    "COL_Case (box, for placement and X-ray: half extents 0.075 x 0.15 x 0.075 about y 0.15)"
+   ],
+   "sockets": [
+    {
+     "name": "SOCKET_GearPinion",
+     "positionM": [
+      -0.036,
+      0.0665,
+      -0.0095
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_Spring",
+     "positionM": [
+      -0.036,
+      0.0665,
+      0.0041
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_Key",
+     "positionM": [
+      -0.036,
+      0.0665,
+      0.0111
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_GearMid",
+     "positionM": [
+      -0.036,
+      0.095,
+      -0.0095
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_GearMidPinion",
+     "positionM": [
+      -0.036,
+      0.095,
+      -0.0261
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_GearDrive",
+     "positionM": [
+      0,
+      0.095,
+      -0.0261
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_BevelA",
+     "positionM": [
+      0,
+      0.095,
+      -0.011
+     ],
+     "axis": "-Z"
+    },
+    {
+     "name": "SOCKET_BevelB",
+     "positionM": [
+      0,
+      0.1074,
+      0
+     ],
+     "axis": "-Y"
+    },
+    {
+     "name": "SOCKET_BearingFoot",
+     "positionM": [
+      0,
+      0.123,
+      0
+     ],
+     "axis": "-Y"
+    },
+    {
+     "name": "SOCKET_Shaft",
+     "positionM": [
+      0,
+      0.189,
+      0
+     ],
+     "axis": "-Y"
+    },
+    {
+     "name": "SOCKET_Lens",
+     "positionM": [
+      0,
+      0.2445,
+      0
+     ],
+     "axis": "-Y"
+    },
+    {
+     "name": "SOCKET_BaseHandle",
+     "positionM": [
+      0,
+      0.01,
+      0.06
+     ],
+     "axis": "+Z"
+    }
+   ],
+   "approxDimensionsM": [
+    0.15,
+    0.3,
+    0.1059
+   ],
+   "dimensionsBasis": "measured",
+   "budgets": {
+    "triangles": 60000,
+    "primitives": 48,
+    "materials": 6,
+    "textureMiB": 0,
+    "glbKB": 1200,
+    "basis": "owner brief: at most 60k triangles, 1.2 MiB, 6 materials"
+   },
+   "status": "EXPORTED",
+   "owner": "Machines",
+   "allowAlpha": [
+    "Mat_WarmGlass"
+   ]
+  },
+  {
+   "id": "lighthouse_lens",
+   "filename": "lighthouse_lens.glb",
+   "displayName": "Lighthouse lens",
+   "blenderSource": "blender/scripts/gen_lighthouse.py",
+   "glbPath": "public/assets/models/saltwind/lighthouse/lighthouse_lens.glb",
+   "meshes": [
+    "LighthouseLens_Frame",
+    "LighthouseLens_Bulb",
+    "LighthouseLens_Fresnel_A",
+    "LighthouseLens_Fresnel_B"
+   ],
+   "materials": [
+    "Mat_PolishedBrass",
+    "Mat_AgedBrass",
+    "Mat_WarmGlass",
+    "Mat_WarmEmissive"
+   ],
+   "colliders": [],
+   "approxDimensionsM": [
+    0.0434,
+    0.0424,
+    0.045
+   ],
+   "dimensionsBasis": "spec",
+   "budgets": {
+    "triangles": 25000,
+    "primitives": 8,
+    "materials": 4,
+    "textureMiB": 0,
+    "glbKB": 300,
+    "basis": "owner brief: at most 25k triangles and 300 KiB"
+   },
+   "status": "EXPORTED",
+   "owner": "Machines",
+   "allowAlpha": [
+    "Mat_WarmGlass"
+   ],
+   "origin": {
+    "x": "centre",
+    "y": "centre",
+    "z": "centre"
+   }
   }
  ]
 }

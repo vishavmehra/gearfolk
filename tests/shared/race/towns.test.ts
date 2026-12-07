@@ -7,7 +7,7 @@ import { fnv1a } from '../../../src/shared/race/seed';
 import { dayAt, SEASON_START } from './helpers';
 
 // Pool routing (P2 "more towns"): the day's machine is drawn from the hosting town's machines. Saltwind has none yet in this build, so its pool is a test fixture
-// (a machine of Tockton's that a stand-in `townOf` calls Saltwind's); Tockton's days must not move when a town is added.
+// (a machine of Tockton's that a stand-in `townOf` calls Saltwind's; the real Winch and Lighthouse are covered by saltwind.test.ts); Tockton's days must not move when a town is added.
 
 const saltwindFixture = (machines: readonly MachineId[]) => (m: MachineId): TownId => (machines.includes(m) ? 'saltwind' : 'tockton');
 
@@ -49,7 +49,7 @@ describe('townPool', () => {
 
   it('falls back to Tockton\'s machines when the town has none, so a day always has a machine', () => {
     expect(townPool(some, { town: 'saltwind', townOf: saltwindFixture([]) })).toEqual(some);
-    expect(townPool(some, { town: 'saltwind' })).toEqual(some); // the real blueprints: no machine of Saltwind's in this build
+    expect(townPool(some, { town: 'saltwind' })).toEqual(some); // the real blueprints: none of these four is Saltwind's
   });
 
   it('defaults to Tockton', () => {
@@ -84,8 +84,8 @@ describe('challengeFrom with a Saltwind pool', () => {
 
   it('an empty Saltwind pool is Tockton\'s day exactly', () => {
     const none = { town: 'saltwind', townOf: saltwindFixture([]) } as const;
-    for (let i = 0; i < 40; i++) expect(challengeFrom(dayAt(i), SEASON_START, faults, none)).toEqual(challengeFor(dayAt(i), SEASON_START));
-    for (let i = 0; i < 40; i++) expect(challengeFor(dayAt(i), SEASON_START, 'saltwind')).toEqual(challengeFor(dayAt(i), SEASON_START));
+    const tocktonOnly = faults.filter((f) => townOfMachine(f.machine) === 'tockton'); // a game with no machine of Saltwind's (it has two now: saltwind.test.ts)
+    for (let i = 0; i < 40; i++) expect(challengeFrom(dayAt(i), SEASON_START, tocktonOnly, none)).toEqual(challengeFor(dayAt(i), SEASON_START));
   });
 
   it('a Tockton day does not move when another town\'s machines join the game', () => {

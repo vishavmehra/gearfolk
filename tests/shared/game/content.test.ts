@@ -4,7 +4,7 @@ import {
   ENGRAVINGS,
   LETTER_IDS,
   LETTERS,
-  MACHINE_IDS,
+  TOCKTON_MACHINE_IDS,
   MACHINE_PLOT,
   PLOT_IDS,
   REPAIR_IDS,
@@ -56,7 +56,7 @@ describe('letters (PRODUCT_SPEC §7)', () => {
   });
 
   it('writes every machine through exactly one build letter', () => {
-    for (const id of MACHINE_IDS) {
+    for (const id of TOCKTON_MACHINE_IDS) {
       const builders = LETTER_IDS.filter((l) => {
         const o = LETTERS[l].objective;
         return o.type === 'build_and_run' && o.blueprintId === id;
@@ -127,7 +127,7 @@ describe('machines and plots', () => {
       well: 'plot_well',
       belfry: 'plot_belfry',
     });
-    expect(new Set(Object.values(MACHINE_PLOT)).size).toBe(MACHINE_IDS.length);
+    expect(new Set(Object.values(MACHINE_PLOT)).size).toBe(TOCKTON_MACHINE_IDS.length); // Saltwind's two have no plot in Tockton
     expect([...PLOT_IDS].sort()).toEqual(Object.values(MACHINE_PLOT).sort());
   });
 });

@@ -51,6 +51,8 @@ import type { GameSession } from './game/session';
 import { interactionIntents, isGazeModeOn, isXRayLensOn, setXRayLens, Socket, SnappedTo, SocketSnapSystem, WindKey, XRayTarget, xrayFlag } from './interaction';
 import type { InteractionIntent } from './interaction';
 import { BELFRY_MODEL_PATHS } from './machines/belfry';
+import { LIGHTHOUSE_MODEL_PATHS } from './machines/lighthouse';
+import { WINCH_MODEL_PATHS } from './machines/winch';
 import { CLOCK_TOWER_MODEL_PATHS, ClockTowerRigComponent, ClockTowerSystem, clockTowerEvents, installClockTower, TheatreDoors } from './machines/clock-tower';
 import { WELL_MODEL_PATHS } from './machines/well';
 import { applyLibraryMaterials } from './materials';
@@ -179,6 +181,8 @@ const FINISHED_MODEL_PATHS: Readonly<Record<string, readonly string[] | undefine
   clock_tower: CLOCK_TOWER_MODEL_PATHS,
   well: WELL_MODEL_PATHS,
   belfry: BELFRY_MODEL_PATHS,
+  winch: WINCH_MODEL_PATHS,
+  lighthouse: LIGHTHOUSE_MODEL_PATHS,
 };
 
 export class Gameplay {

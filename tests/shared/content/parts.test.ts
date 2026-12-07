@@ -97,7 +97,7 @@ describe('part catalogue', () => {
     // The follower's and the pawl's COL_Grab are thin boxes (smallest half-extent 4 mm and 2.6 mm): the interaction layer lifts a grab collider to
     // the minimum at run time (glb-reader.ts `colliderBoost`), never the visible mesh, so the catalogue keeps the file's own value.
     const thin = PART_DEFINITIONS.filter((p) => p.grab.enabled && p.grab.colliderRadius < MIN_GRAB_RADIUS_M).map((p) => p.id);
-    expect(thin).toEqual(['follower_roller_brass', 'pawl_standard_brass']);
+    expect(thin).toEqual(['follower_roller_brass', 'pawl_standard_brass', 'crank_standard_polished_brass']); // the Winch's crank is a thin box too (smallest half-extent 4 mm)
     for (const p of PART_DEFINITIONS) {
       if (p.grab.enabled) expect(p.grab.colliderRadius, p.id).toBeGreaterThan(0);
       else expect(p.grab.colliderRadius, p.id).toBe(0);
