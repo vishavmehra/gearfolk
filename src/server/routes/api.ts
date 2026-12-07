@@ -12,7 +12,7 @@ import { giveRibbon, ribbons } from '../core/ribbons';
 import { saboteurDay, saboteurState, submitSaboteur, voteSaboteur } from '../core/saboteur';
 import { stats } from '../core/season';
 import { shareScore } from '../core/share';
-import { concealed, sharpEyePick, sharpEyeState } from '../core/sharp-eye';
+import { concealed, sealGuess, sharpEyePick, sharpEyeState } from '../core/sharp-eye';
 import { currentShow } from '../core/show';
 import { today } from '../core/time';
 import { tipFor } from '../core/tip';
@@ -23,7 +23,11 @@ import { context } from '@devvit/web/server';
 /** Endpoints the client calls (`/api/*`). Request and response shapes are in `shared/api.ts` (`ApiEndpoints`). */
 export const api = new Hono();
 
-api.get('/init', async (c) => c.json(await init()));
+api.get('/init', async (c) => {
+  const answer = await init();
+  await sealGuess(answer); // this answer carries the faulty part: the day's Sharp Eye guess is shut from here on
+  return c.json(answer);
+});
 
 api.post('/race/start', async (c) => c.json<StartResponse>(await startRace()));
 

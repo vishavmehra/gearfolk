@@ -39,5 +39,6 @@ export const k = {
   sabPick: (sat: DayKey) => `sabpick:${sat}`, // JSON of the chosen design and its challenge (P2)
   gc: (week: string) => `gc:${week}`, // the Great Clock of an ISO week: hash of turns and goals; holds no user data, expires after the week (lane GC)
   enc: (d: DayKey) => `enc:${d}`, // uid -> the player's best Encore time that day, milliseconds (Encore)
+  opened: (d: DayKey) => `opened:${d}`, // uid -> when the workshop page's full init (the faulty part) was first served to that player: shuts the day's Sharp Eye guess (lane GX)
   encRun: (d: DayKey, uid: string) => `encrun:${d}:${uid}`, // the player's current Encore attempt: start, stage, wrong, helpers, ms (Encore)
 } as const;

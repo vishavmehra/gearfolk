@@ -1,5 +1,6 @@
 // Sharp Eye (round 4): a signed-in player guesses which of four parts is at fault before opening the box. One guess a day. It is refused once the player has
-// started the ranked run (so nobody guesses after seeing inside), and the answer leaves the server only after that player's ranked finish or once the day has closed.
+// started the ranked run or opened the workshop page (its `/api/init` carries the faulty part, so nobody guesses after seeing inside), and the answer leaves the
+// server only after that player's ranked finish or once the day has closed. A guess made before opening stays, and still earns the bonus.
 // The guess is one hash field per player (`sharp:<day>`), the crowd's tally another hash (`sharpn:<day>`); both keep the 30-day expiry.
 
 import { context, redis } from '@devvit/web/server';
@@ -17,6 +18,18 @@ import { now, today } from './time';
 
 const guessKey = (d: DayKey): string => `sharp:${d}`; // uid -> the option id the player picked
 const tallyKey = (d: DayKey): string => `sharpn:${d}`; // `o:<option id>` -> picks, `n` -> everybody who guessed
+
+/** Whether the player has seen inside: they started the ranked run, or the workshop page's full init was served to them that day. Either shuts the guess. */
+async function seenInside(day: DayKey, uid: string): Promise<boolean> {
+  return !!(await redis.hGet(k.run(day, uid), 'start')) || !!(await redis.hGet(k.opened(day), uid));
+}
+
+/** Called by `GET /api/init` (the workshop page, never the inline card) with the answer it is about to send: from then on today's Sharp Eye guess is shut for this viewer. A past or Gazette post, or a signed-out viewer, shuts nothing. */
+export async function sealGuess(init: InitResponse): Promise<void> {
+  const uid = context.userId;
+  if (!uid || init.postKind !== 'race' || !isToday(init.postDay, now())) return;
+  if (await redis.hSetNX(k.opened(init.postDay), uid, String(now()))) await touch(k.opened(init.postDay));
+}
 
 /** The init answer for the inline card: today's machine, letter and symptom, without the faulty part, the repair sockets or the tray, so the card never holds the answer. */
 export const concealed = (init: InitResponse): InitResponse => ({ ...init, challenge: { ...init.challenge, faultySocket: '', faultyPartId: '', unlocked: [], tray: [] } });
@@ -39,20 +52,21 @@ export async function sharpEyeState(): Promise<SharpEyeResponse> {
   const uid = context.userId;
   const closed = day < today();
   if (!uid && !closed) return off; // a signed-out viewer cannot guess, and has no right to the answer while the day is open
-  const [run, guess] = await Promise.all([
+  const [run, guess, opened] = await Promise.all([
     uid ? redis.hMGet(k.run(day, uid), ['start', 'finish', 'card']) : Promise.resolve([null, null, null]),
     uid ? redis.hGet(guessKey(day), uid) : Promise.resolve(undefined),
+    uid ? redis.hGet(k.opened(day), uid) : Promise.resolve(undefined),
   ]);
   const [start, finish, card] = run;
   const mine = guess ? { guess } : {};
-  if (!closed && !finish) return { day, status: start || guess ? 'locked' : 'open', options, ...mine };
+  if (!closed && !finish) return { day, status: start || opened || guess ? 'locked' : 'open', options, ...mine };
   const answer = challenge.faultySocket;
   const bonus = card ? ((JSON.parse(card) as ScoreCard).sharpEye?.bonus ?? 0) : 0;
   const crowd = closed ? await crowdOf(day, answer) : undefined;
   return { day, status: 'revealed', options, ...mine, reveal: { answer, called: guess === answer, bonus, ...(crowd ? { crowd } : {}) } };
 }
 
-/** `POST /api/sharp-eye {pick}`: records the viewer's one guess. 401 signed out, 400 for a pick that is not one of the four, 409 when the day is not open, the run has started or a guess was made. */
+/** `POST /api/sharp-eye {pick}`: records the viewer's one guess. 401 signed out, 400 for a pick that is not one of the four, 409 when the day is not open, the run has started, the workshop was opened or a guess was made. */
 export async function sharpEyePick(body: unknown): Promise<SharpEyeResponse> {
   const uid = needUser();
   const pick = typeof body === 'object' && body !== null ? (body as { pick?: unknown }).pick : undefined;
@@ -62,13 +76,12 @@ export async function sharpEyePick(body: unknown): Promise<SharpEyeResponse> {
   const options = sharpEyeOptions(await challengeOf(post.day));
   if (!options) throw new ApiError(409, 'there is no Sharp Eye today');
   if (!options.some((o) => o.id === pick)) throw new ApiError(400, 'pick must be one of the four parts');
-  const runKey = k.run(post.day, uid);
-  if (await redis.hGet(runKey, 'start')) throw new ApiError(409, 'the run has started, so the guess is shut');
+  if (await seenInside(post.day, uid)) throw new ApiError(409, 'the workshop is open, so the guess is shut');
   if (!(await redis.hSetNX(guessKey(post.day), uid, pick))) throw new ApiError(409, 'you have already made your guess');
-  // The run may have started between the check and the write: then the start came first and the guess does not count.
-  if (await redis.hGet(runKey, 'start')) {
+  // The run may have started, or the workshop opened, between the check and the write: then that came first and the guess does not count.
+  if (await seenInside(post.day, uid)) {
     await redis.hDel(guessKey(post.day), [uid]);
-    throw new ApiError(409, 'the run has started, so the guess is shut');
+    throw new ApiError(409, 'the workshop is open, so the guess is shut');
   }
   await redis.hIncrBy(tallyKey(post.day), `o:${pick}`, 1);
   await redis.hIncrBy(tallyKey(post.day), 'n', 1);
