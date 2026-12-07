@@ -71,7 +71,7 @@ import {
   latchSpot,
 } from './layout.js';
 import { createGiftLink, shortLink, showLinkInPage, type GiftHost, type ShareEnv } from './gift-flow.js';
-import { paintBlueprint, paintChoice, paintClosing, paintLetter, paintMedallion, paintPanel, paintSlip, paintStepSheet, resultSlip, type BlueprintSlot } from './paint.js';
+import { PX_PER_M, paintBlueprint, paintChecklistScroll, paintChoice, paintClosing, paintLetter, paintMedallion, paintPanel, paintSlip, paintStepSheet, resultSlip, type BlueprintSlot, type ChecklistFace } from './paint.js';
 import { PALETTE, ensureFonts } from './palette.js';
 import { Plaque, Surface, domCanvas, type CanvasFactory } from './surface.js';
 import { freshLocal, viewFor, type LocalFlow, type TownLoad, type View } from './view.js';
@@ -108,7 +108,9 @@ export type FlowEvent =
    */
   | { type: 'difficulty'; value: Difficulty; first: boolean }
   /** The Helper medallion was pressed: a tap, or `long` for a hold in hands mode (design §7.2). The ladder (show, demonstrate, place) is the director's. */
-  | { type: 'helper'; long: boolean };
+  | { type: 'helper'; long: boolean }
+  /** The scroll on the bench was tapped (a race): open the full-screen repair checklist. The page's own panel does it; the scene has nothing to do. */
+  | { type: 'checklist' };
 
 /** Intricate assembly (ADR-050). Left out, or `enabled: false`: today's build, with no card, Helper, step list or Difficulty row. */
 export interface AssemblyOptions {
@@ -172,6 +174,8 @@ class Hot {
 /** The tray rises this far (metres) as the parcel opens; parts are seated for its rest pose. */
 const TRAY_RISE = 0.02;
 const PANEL_GIFT = { w: 0.29, h: 0.3 } as const;
+/** The race scroll's texture density (the blueprint sheet's is `PX_PER_M`): the checklist is read, not just looked at, so its words are drawn at 1.5 times the texels. */
+const RACE_SHEET_PX_PER_M = 6000;
 /** The pause panel with the Difficulty row (ADR-050): one setting row (0.056) taller. It grows upward, so its bottom edge stays where the five-row panel's was. */
 const PANEL_TALL = { w: PAUSE_PANEL_BASE.w, h: PAUSE_PANEL_BASE.h + SETTING_ROW_STEP } as const;
 /** The first-build difficulty card: three choices (0.23 x 0.07, 0.075 apart) under the title, the note under them. */
@@ -295,6 +299,10 @@ export class FlowUi {
   private lensHot!: Hot;
   private helperHot!: Hot;
   private stepHelpHot!: Hot;
+  /** The scroll as a tap target (a race only): it opens the full-screen checklist. */
+  private checklistHot!: Hot;
+  /** The steps the bench's scroll shows in a race (`setChecklist`), or null: the blueprint list. */
+  private checklist: ChecklistFace | null = null;
   private choiceHots: Hot[] = [];
   /** What the lens medallion was last painted as, so the per-frame check repaints only on a change. */
   private lensLit = false;
@@ -425,6 +433,14 @@ export class FlowUi {
     if (!this.ready) return;
     if (had) this.sync();
     else this.paintBlueprint();
+  }
+
+  /** A race: the scroll shows these steps in large type instead of the parts list, and a tap on it opens the full sheet. `null` brings the parts list back. */
+  setChecklist(face: ChecklistFace | null): void {
+    this.checklist = face;
+    if (!this.ready) return;
+    this.paintBlueprint();
+    this.showChecklistHot();
   }
 
   /**
@@ -625,11 +641,14 @@ export class FlowUi {
     this.tray = { root: trayRoot, entity: trayEntity };
     const sheetEntity = this.mount(sheetRoot, bench);
     sheetRoot.position.set(BENCH.blueprint.x, BENCH.blueprint.y, BENCH.blueprint.z);
-    const overlay = new Surface(this.factory, SHEET_PAPER.w, SHEET_PAPER.h);
+    // A race's scroll is the checklist, set in big type: its texture is sharper (6000 px per metre) and the paper is a tap target.
+    const overlay = new Surface(this.factory, SHEET_PAPER.w, SHEET_PAPER.h, this.opt.race === true ? RACE_SHEET_PX_PER_M : PX_PER_M);
     overlay.mesh.rotation.x = -Math.PI / 2;
     overlay.mesh.position.y = SHEET_PAPER.y;
+    overlay.mesh.name = 'UI_Checklist';
     sheetRoot.add(overlay.mesh);
     this.sheet = { root: sheetRoot, entity: sheetEntity, overlay };
+    this.checklistHot = this.hot(this.world.createTransformEntity(overlay.mesh, { parent: sheetEntity }), () => this.openChecklist());
     const parcelEntity = this.mount(parcelRoot, bench);
     parcelRoot.position.set(BENCH.blueprint.x, BENCH.blueprint.y, BENCH.blueprint.z);
     this.glbs.push(setupGlbInteraction(this.world, parcelRoot));
@@ -918,6 +937,7 @@ export class FlowUi {
     this.showHint(view);
     this.showHelper(view);
     this.showStepHelp(view);
+    this.showChecklistHot();
     this.showTownCue(view);
 
     // Panels
@@ -1465,6 +1485,17 @@ export class FlowUi {
     this.setHot(this.stepHelpHot, live);
   }
 
+  /** The scroll answers a tap while it is on the bench in a race, drawn (not hidden for a phone held upright) and showing the steps. */
+  private showChecklistHot(): void {
+    const view = this.view;
+    this.setHot(this.checklistHot, this.opt.race === true && this.checklist !== null && view?.blueprint === true && view.panel === 'none' && !this.signHidden);
+  }
+
+  private openChecklist(): void {
+    this.cue('paper');
+    this.opt.onEvent?.({ type: 'checklist' });
+  }
+
   private showStepNow(): void {
     if (this.assembly === null || this.session.save.settings.difficulty !== 'master') return;
     this.cue('button');
@@ -1508,6 +1539,11 @@ export class FlowUi {
   private paintBlueprint(): void {
     const b = this.blueprint;
     if (!b) return;
+    const c = this.checklist;
+    if (c) {
+      this.sheet.overlay.paint(`c|${c.heading}|${c.cue}|${c.rows.map((r) => `${r.label}:${r.done ? 1 : 0}`).join(',')}`, (ctx, w, h) => paintChecklistScroll(ctx, w, h, c));
+      return;
+    }
     const a = this.assembly;
     if (a) {
       // A build with stages: Master shows stage names only until the "?" is poked (design §6.1, §7.4).

@@ -8,10 +8,12 @@ import '../styles/panes.css';
 import type { BoardRow, InitResponse, Live } from '../../shared/api';
 import type { RaceController, RaceState } from '../game/race';
 import { api } from './api';
+import { createChecklist } from './checklist';
 import { createCoach } from './coach';
 import { h, Skins } from './dom';
-import { displayMs } from './format';
+import { displayMs, formatTime } from './format';
 import { createHud, type ControlId } from './hud';
+import type { ChecklistFace } from '../world/ui/paint';
 import { createLetter } from './letter';
 import { createModebar } from './modebar';
 import type { Session, Tab } from './pane';
@@ -26,6 +28,11 @@ export interface RaceUiHandle {
   openBoard(): void;
   /** Opens the results sheet on a tab (Score only once a run has finished). */
   open(tab: Tab): void;
+  /** Opens the full-screen repair checklist (the HUD's Checklist plaque does the same; so does a tap on the scroll on the bench). */
+  openChecklist(): void;
+  /** The checklist's steps as the bench's scroll shows them (large type, crossed ones struck), and a listener for when they change. */
+  checklistView(): ChecklistFace;
+  onChecklist(cb: () => void): () => void;
   /** The winding key has been turned `units` of `max` times (`byHand` false: the machine has no key to turn). */
   setWind(units: number, max: number, byHand: boolean): void;
   /** Removes the panels and stops every timer. */
@@ -87,6 +94,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
   const hud = createHud(skins, init.user !== null, typeof ctrl.armDecor === 'function', {
     press,
     letter: () => letter.open(false),
+    checklist: () => checklist.open(),
     board: () => sheet.open('board'),
     results: () => sheet.open('score'),
     flourish: () => modebar.openDecor(),
@@ -106,6 +114,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     init.isSaboteurDay ? init.saboteurCredit : undefined,
     init.settings?.town
   );
+  const checklist = createChecklist(skins, init.challenge, () => apply());
   const sheet = createSheet(skins, ctrl, init, session, () => apply(), prefs);
   const home = (): Tab => (state.card ? 'score' : 'board');
   const modebar = createModebar({
@@ -121,20 +130,22 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
 
   const townsfolk = createTownsfolk(init.postDay, () => api('GET /api/tip', { day: init.postDay }));
 
-  const rootEl = h('div', 'gf-root', hud.el, coach.el, townsfolk.el, modebar.el, letter.el, sheet.el);
+  const rootEl = h('div', 'gf-root', hud.el, coach.el, townsfolk.el, modebar.el, letter.el, checklist.el, sheet.el);
   root.append(rootEl);
 
   /** The state the HUD draws: once the letter is dismissed, a stalled `letter` phase counts as the first working phase. */
   function apply(): void {
     const shown: RaceState = state.phase === 'letter' && letterSeen ? { ...state, phase: 'diagnose' } : state;
     hud.render(shown, { sending, hintOverride });
-    hud.setClock(displayMs(state, receivedAt, performance.now()));
+    const shownMs = displayMs(state, receivedAt, performance.now());
+    hud.setClock(shownMs);
+    checklist.setClock(formatTime(shownMs));
     sheet.setState(state);
     modebar.setState(state);
     townsfolk.setState(state);
     const playing = shown.phase === 'diagnose' || shown.phase === 'fixing' || shown.phase === 'runsTrue';
     // The coach marks teach the repair ("find the part that is wrong"); a Grand Build has the plaque and the hint line for that.
-    if (letterSeen && playing && !letter.isOpen() && !sheet.isOpen() && init.challenge.grand === undefined) coach.start();
+    if (letterSeen && playing && !letter.isOpen() && !checklist.isOpen() && !sheet.isOpen() && init.challenge.grand === undefined) coach.start();
     coach.observe(state);
   }
 
@@ -146,14 +157,22 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     if (!letterSeen && !letter.isOpen() && s.phase !== 'loading' && s.phase !== 'finished') letter.open(true);
     apply();
     const finished = s.phase === 'finished' && s.card !== undefined;
-    if (finished && !wasFinished) sheet.open('score');
+    if (finished && !wasFinished) {
+      checklist.close(); // the results come first
+      sheet.open('score');
+    }
+    if (wasFinished && s.phase !== 'finished') checklist.reset(); // Practice again: a new go starts with a clean list
     wasFinished = finished;
   }
 
   const off = ctrl.onState(onState);
   apply();
   const tick = window.setInterval(() => {
-    if (!document.hidden) hud.setClock(displayMs(state, receivedAt, performance.now()));
+    if (!document.hidden) {
+      const now = displayMs(state, receivedAt, performance.now());
+      hud.setClock(now);
+      checklist.setClock(formatTime(now));
+    }
   }, CLOCK_TICK_MS);
 
   return {
@@ -161,11 +180,18 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     openBoard: () => sheet.open('board'),
     open: (tab) => sheet.open(tab),
     setWind: (units, max, byHand) => hud.setWind(units, max, byHand),
+    openChecklist: () => {
+      if (state.phase === 'loading' || state.phase === 'finished' || letter.isOpen()) return; // never over the opening letter or the results
+      checklist.open();
+    },
+    checklistView: () => checklist.view(),
+    onChecklist: (cb) => checklist.onChange(cb),
     dispose() {
       off();
       window.clearInterval(tick);
       window.clearTimeout(hintTimer);
       sheet.dispose();
+      checklist.dispose();
       modebar.dispose();
       townsfolk.dispose();
       coach.dispose();

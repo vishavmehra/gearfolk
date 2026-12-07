@@ -19,6 +19,8 @@ const CONTROLS: readonly { id: ControlId; glyph: MedallionGlyph; label: string; 
 export interface HudActions {
   press(id: ControlId): void;
   letter(): void;
+  /** Opens the full-screen repair checklist (the Letter's neighbour: it never starts or stops the clock). */
+  checklist(): void;
   board(): void;
   results(): void;
   /** Opens the flourish tray (only offered when the controller can arm decor). */
@@ -47,11 +49,12 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
   clockBox.setAttribute('aria-label', 'Elapsed time');
   const chip = h('span', 'gf-chip', '');
   const letterBtn = button('gf-small', 'Letter', act.letter);
+  const checklistBtn = button('gf-small', 'Checklist', act.checklist);
   const boardBtn = button('gf-small', 'Board', act.board);
   const resultsBtn = button('gf-small', 'Results', act.results);
   resultsBtn.hidden = true;
-  for (const b of [letterBtn, boardBtn, resultsBtn]) skins.plaque(b);
-  const top = h('header', 'gf-top', h('div', 'gf-top-left', clockBox, chip), h('div', 'gf-top-right', letterBtn, resultsBtn, boardBtn));
+  for (const b of [letterBtn, checklistBtn, boardBtn, resultsBtn]) skins.plaque(b);
+  const top = h('header', 'gf-top', h('div', 'gf-top-left', clockBox, chip), h('div', 'gf-top-right', letterBtn, checklistBtn, resultsBtn, boardBtn));
 
   // ---- hint and banner
   const hintText = h('span', '', '');
@@ -130,6 +133,7 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
       hint.classList.toggle('slip--good', !o.hintOverride && hnt.tone === 'good');
       hint.classList.toggle('slip--warn', !!o.hintOverride || hnt.tone === 'warn');
       letterBtn.hidden = finished;
+      checklistBtn.hidden = finished; // the repair is done: the steps are of no more use, and the Results plaque takes the place
       resultsBtn.hidden = !finished;
       dock.hidden = finished;
       // Flourishes are sent with the finish, so they are offered once the machine runs true and until the time is sent.
