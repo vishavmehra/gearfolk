@@ -6,7 +6,7 @@ import './splash.css';
 import type { BoardResponse, GuildStanding, GuildStateResponse, InitResponse, Live } from '../../shared/api';
 import { MACHINE_NAMES } from '../world/ui/copy';
 import { paintMedallion, paintPaper, paintPlaque } from '../ui/paint-dom';
-import { dayLabel, dayStamp, guildChips, guildSummary, liveLine, startNote, symptomLine } from './format';
+import { dayLabel, dayLine, dayStamp, guildChips, guildSummary, liveLine, startNote, symptomLine } from './format';
 import { asLive, watchLive } from './live';
 import { handleStart } from './start';
 import { mountLoop } from './video';
@@ -110,7 +110,7 @@ function render(init: InitResponse): void {
   const { challenge, today, postDay } = init;
   const isToday = postDay === today;
   const machine = MACHINE_NAMES[challenge.machine] ?? 'Machine';
-  setText('day', `Day ${challenge.seasonDay} · ${machine}`);
+  setText('day', dayLine(challenge.seasonDay, machine, init.settings?.town));
   setText('letter-text', challenge.letter.message);
   setText('letter-from', `— ${challenge.letter.sender}`);
   setText('live-text', liveLine(init.live, isToday));

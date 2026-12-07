@@ -33,6 +33,17 @@
         "helpText": "The hour the daily race post goes up. 0 posts it at midnight UTC with the Gazette. A later hour is scheduled by the app; if scheduling fails the post goes up at midnight.",
         "defaultValue": 0,
         "validationEndpoint": "/internal/settings/validate-post-hour"
+      },
+      "town": {
+        "type": "select",
+        "label": "Town",
+        "helpText": "Which town the daily repairs, letters and town view belong to. Tockton is the music-box town. Saltwind is a harbour town whose lighthouse and winches stopped the night the tide clock stopped. Rotate by season: odd seasons Tockton, even seasons Saltwind.",
+        "options": [
+          { "label": "Tockton", "value": "tockton" },
+          { "label": "Saltwind", "value": "saltwind" },
+          { "label": "Rotate by season", "value": "rotate" }
+        ],
+        "defaultValue": "tockton"
       }
     }
   },

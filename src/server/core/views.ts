@@ -9,7 +9,7 @@ import { crownedGuild, standings } from './guild';
 import { k } from './keys';
 import { resolvePost, seasonStart, viewerName } from './post';
 import { saboteurPick } from './saboteur';
-import { GRAND_BUILD_ON, modSettings } from './settings';
+import { GRAND_BUILD_ON, modSettings, townField } from './settings';
 import { addDays, today, weekday } from './time';
 import { town } from './town';
 import { activeBadge, loadUser, shownStreak } from './user';
@@ -79,5 +79,5 @@ export async function board(day: DayKey): Promise<BoardResponse> {
 export async function gazette(rawDay: string | undefined): Promise<GazetteResponse> {
   const post = await resolvePost();
   const day = dayParam(rawDay, post.kind === 'gazette' ? post.day : addDays(today(), -1));
-  return { gazette: await readGazette(day) };
+  return { gazette: await readGazette(day), ...(await townField()) };
 }

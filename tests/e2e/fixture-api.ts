@@ -10,8 +10,11 @@ import type {
   InitResponse,
   Live,
   ScoreCard,
+  TownResponse,
 } from '../../src/shared/api';
 import { challengeFor, checkBuild } from '../../src/shared/race';
+import { SALTWIND_LETTERS } from '../../src/shared/content/saltwind-letters';
+import type { TownId } from '../../src/shared/content/towns';
 
 // A stub for the whole `/api` surface, so the e2e tests run against `vite preview` with no server. Every key of `ApiEndpoints`
 // has a typed answer below; a request for an unknown endpoint gets a 404 so a missing stub fails loudly.
@@ -21,6 +24,8 @@ export interface FixtureOptions {
   loggedIn: boolean;
   /** The race day (UTC). The challenge is the real generator's for that day, so the machine, the faulty part and the tray are ones the game can build. Default `2026-12-14`: the Music Box. */
   day?: DayKey;
+  /** The town the subreddit hosts (`init.settings.town`). Saltwind has no machine of its own yet, so the day's machine is Tockton's and only the copy, the letter's words and the town view are Saltwind's. */
+  town?: TownId;
 }
 
 /** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
@@ -77,9 +82,12 @@ const gazette: GazetteData = {
 /** The answer for each endpoint, keyed exactly like `ApiEndpoints`. A P1/P2 endpoint with no answer here is a 404 until its lane adds one. */
 function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoints[K]['res'] } {
   const DAY = opts.day ?? DEFAULT_DAY;
-  const challenge = challengeOf(DAY);
+  const saltwind = opts.town === 'saltwind';
+  const tockton = challengeOf(DAY);
+  const slow = SALTWIND_LETTERS.find((l) => l.machine === 'winch' && l.tone === 'slow');
+  const challenge: Challenge = saltwind && slow ? { ...tockton, letter: { sender: slow.sender, message: slow.message } } : tockton;
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
-  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board };
+  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };
   return {
     'GET /api/init': init,
     'POST /api/race/start': { ranked: opts.loggedIn, startedAt: 1_765_000_000_000 },
@@ -87,9 +95,11 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
     'GET /api/board': { day: DAY, board, live },
     'POST /api/share': { ok: true },
     'POST /api/flair': { on: true, preview: 'Gearfolk 710' },
-    'GET /api/gazette': { gazette },
+    'GET /api/gazette': { gazette, ...(opts.town ? { town: opts.town } : {}) },
     'GET /api/replay': { day: DAY, name: 'brassfox', actions: topRunOf(challenge), ms: 41_200, total: 740, yourMs: 47_300 },
-    'GET /api/town': { day: DAY, awake: { music_box: '2026-12-06', carousel: '2026-12-08' }, todayMachine: challenge.machine },
+    'GET /api/town': saltwind
+      ? ({ day: DAY, awake: { winch: '2026-12-06' }, todayMachine: 'lighthouse' } as unknown as TownResponse) // the Winch Quay awake, the Lantern Pier waking today
+      : { day: DAY, awake: { music_box: '2026-12-06', carousel: '2026-12-08' }, todayMachine: challenge.machine },
     'GET /api/ribbons': {
       day: DAY,
       cards: [{ id: 'c1', name: 'brassfox', total: 740, ms: 41_200, build: { [challenge.faultySocket]: fixPartOf(challenge) }, ribbons: 2, given: false, mine: false }],

@@ -1,6 +1,7 @@
 // The letter card: today's symptom letter on cream paper, over a scrim. Shown when the race opens and again from the HUD's Letter plaque.
 
 import type { Challenge } from '../../shared/api';
+import { DEFAULT_TOWN, townName, townOf } from '../../shared/content/towns';
 import { MACHINE_TITLES, symptomLine } from './format';
 import { button, h, PAPER_INSET, type Skins } from './dom';
 
@@ -13,7 +14,7 @@ export interface LetterCard {
 }
 
 /** `credit` is the designer's name on a Saboteur Saturday: the letter says whose fault this is (P2). */
-export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => void, onClosed: () => void, credit?: string): LetterCard {
+export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => void, onClosed: () => void, credit?: string, town?: unknown): LetterCard {
   const { sender, message } = challenge.letter;
   const begin = button('gf-primary', 'Begin the repair', () => {
     const first = begin.dataset.first === '1';
@@ -25,7 +26,7 @@ export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => 
   const body = h(
     'div',
     'gf-content',
-    h('p', 'gf-eyebrow', `Repair no. ${challenge.seasonDay}, ${MACHINE_TITLES[challenge.machine]}`),
+    h('p', 'gf-eyebrow', `Repair no. ${challenge.seasonDay}, ${MACHINE_TITLES[challenge.machine] ?? 'the machine'}${townOf(town) === DEFAULT_TOWN ? '' : ` of ${townName(town)}`}`),
     h('h2', 'gf-title', `A letter from ${sender}`),
     h('p', 'gf-letter-body', message),
     h('p', 'gf-symptom', h('strong', '', 'What you will notice. '), symptomLine(challenge.symptom)),

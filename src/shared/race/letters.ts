@@ -1,6 +1,7 @@
 // The townsfolk's letters, one voice per machine and per way it can be wrong (authored text only, never user input; no names of real people,
 // no links). The generator picks the letter that matches the fault's tone, so the words always agree with what the machine does.
 
+import { SALTWIND_LETTERS } from '../content/saltwind-letters';
 import type { MachineId } from '../game/content';
 
 /** How the machine misbehaves: `fast` runs too quickly, `slow` too slowly, `short` stops after a moment. */
@@ -33,7 +34,9 @@ export const RACE_LETTERS: readonly RaceLetter[] = [
   { machine: 'belfry', tone: 'short', sender: 'Bell-ringer', message: 'The bell stirs once, the vane turns a few degrees, and everything stops. Could you see what has gone tired?' },
 ];
 
-const matching = (machine: MachineId, tone: Tone): RaceLetter[] => RACE_LETTERS.filter((l) => l.machine === machine && l.tone === tone);
+/** Every town's letters. Tockton's are `RACE_LETTERS`; Saltwind's are keyed by their own machine ids (content/saltwind-letters.ts). */
+const matching = (machine: MachineId, tone: Tone): Array<{ sender: string; message: string }> =>
+  [...RACE_LETTERS, ...SALTWIND_LETTERS].filter((l) => l.machine === machine && l.tone === tone);
 
 /** True when the machine has a letter for this tone: a fault nobody can write about is never offered. */
 export const hasLetter = (machine: MachineId, tone: Tone): boolean => matching(machine, tone).length > 0;

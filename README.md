@@ -84,6 +84,8 @@ Install Gearfolk on your subreddit and it sets itself up. On install it records 
 
 The race post goes up at the hour set in the app settings, **Race post hour (UTC, 0-23)**. The default is 0, which is midnight UTC. A later hour is scheduled by the app. If scheduling fails, the post goes up at midnight.
 
+The town is the **Town** setting: Tockton (the default), Saltwind, or Rotate by season (odd seasons Tockton, even seasons Saltwind). The day's machine, the letters, the Gazette masthead and the "See ..." town view all follow it.
+
 Each day at 00:00 UTC, the app closes the previous day. It posts the Gazette, sets category flair, and posts the new race if it is not up yet. The daily close runs once per day, so running it again does nothing.
 
 Mod menu items (subreddit menu, moderators only):

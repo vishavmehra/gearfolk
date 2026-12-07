@@ -2,12 +2,18 @@
 
 import type { DayKey, Guild, GuildStanding, InitResponse, Live } from '../../shared/api';
 import { GUILD_LABELS } from '../../shared/lists';
+import { DEFAULT_TOWN, townName, townOf } from '../../shared/content/towns';
 import type { RepairSymptom } from '../../shared/game/content';
 
 /** Elapsed time as `m:ss`: 41234 becomes `0:41`, 125000 becomes `2:05`. Anything that is not a finite number of milliseconds reads `0:00`. */
 export function formatMs(ms: number): string {
   const total = Number.isFinite(ms) && ms > 0 ? Math.round(ms / 1000) : 0;
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** The splash's day line: "Day 4 · Winch". A town other than the default is named after it: "Day 4 · Winch · Saltwind". */
+export function dayLine(seasonDay: number, machine: string, town?: unknown): string {
+  return `Day ${seasonDay} · ${machine}${townOf(town) === DEFAULT_TOWN ? '' : ` · ${townName(town)}`}`;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;

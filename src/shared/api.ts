@@ -4,6 +4,7 @@
 
 import type { MachineId, RepairSymptom } from './game/content';
 import type { BadgeId } from './lists';
+import type { TownId } from './content/towns';
 
 /** A UTC calendar day, `YYYY-MM-DD`. */
 export type DayKey = string;
@@ -292,6 +293,8 @@ export interface GuildDuel {
 export interface ModSettings {
   /** The UTC hour (0-23) the daily race post goes up. */
   postHourUtc: number;
+  /** The town this subreddit hosts (P2 "more towns"): absent means Tockton. Copy that names the town reads it (`townName` in content/towns.ts). */
+  town?: TownId;
 }
 
 /** The Gazette: the day's results, written at rollover. Plain data; the post's markdown fallback is built from it. */
@@ -338,6 +341,8 @@ export interface GazetteData {
 export interface GazetteResponse {
   /** The Gazette for that day, or null when it has not been written yet. */
   gazette: GazetteData | null;
+  /** The town this subreddit hosts, for the masthead: absent means Tockton. */
+  town?: TownId;
 }
 
 /** GET /api/replay?day=YYYY-MM-DD (P1.12): the actions of a finisher, for the gallery. */

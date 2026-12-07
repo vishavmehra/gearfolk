@@ -1,8 +1,8 @@
 // The race controller's contract (C-CTRL): what the DOM panels read and call. Types only; the race-mode lane implements it.
 
 import type { FinishRequest, InitResponse, ScoreCard, TownResponse } from '../../shared/api';
-import { MACHINE_PLOT } from '../../shared/game/content';
-import type { MachineId, PlotId } from '../../shared/game/content';
+import { plotOfMachine } from '../../shared/content/towns';
+import type { PlotId } from '../../shared/game/content';
 import { isDecorId } from '../../shared/lists';
 import { flourishAnchors, isValidDecor, scoreRun, stylePoints } from '../../shared/race';
 import type { SolveStatus } from '../../shared/sim';
@@ -148,7 +148,7 @@ export interface DecorPort {
 
 /** What the controller needs from the town view (`game/town-view.ts`; tests fake it). */
 export interface TownPort {
-  /** Loads Tockton the first time, takes the bench out of sight and shows it: the `awake` districts awake, the `ripple` district waking, the night look when `night`. Rejects when it cannot be loaded. */
+  /** Loads the town (Tockton, or Saltwind) the first time, takes the bench out of sight and shows it: the `awake` districts awake, the `ripple` district waking, the night look when `night`. Rejects when it cannot be loaded. */
   open(view: { awake: readonly PlotId[]; ripple: PlotId | null; night: boolean }): Promise<void>;
   /** Puts the bench back. */
   close(): void;
@@ -535,8 +535,8 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
         } catch (e) {
           console.warn('[gearfolk] the town could not be asked for; showing what the day knew:', e);
         }
-        const awake = (Object.keys(town?.awake ?? {}) as MachineId[]).flatMap((m) => (MACHINE_PLOT[m] ? [MACHINE_PLOT[m]] : []));
-        const today = MACHINE_PLOT[town?.todayMachine ?? challenge.machine] ?? MACHINE_PLOT[challenge.machine];
+        const awake = Object.keys(town?.awake ?? {}).flatMap((m) => plotOfMachine(m) ?? []); // a district of Saltwind has its own wake slot (towns.ts)
+        const today = plotOfMachine(town?.todayMachine ?? challenge.machine) ?? plotOfMachine(challenge.machine) ?? null;
         await opt.town.open({ awake: awake.filter((plot) => plot !== today), ripple: today, night: isNightHour(hour()) });
         if (townNow() !== 'loading') opt.town.close(); // the player left while it loaded
         else set({ townPhase: 'open' });

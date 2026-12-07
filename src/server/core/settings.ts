@@ -1,9 +1,13 @@
 import { scheduler, settings } from '@devvit/web/server';
 import type { DayKey, ModSettings } from '../../shared/api';
+import { DEFAULT_TOWN, parseTownSetting, resolveTown } from '../../shared/content/towns';
+import type { TownId } from '../../shared/content/towns';
+import { SEASON } from './season';
 import { now } from './time';
 
 /** The mod setting key in `devvit.json` (subreddit scope). */
 const POST_HOUR_KEY = 'postHourUtc';
+const TOWN_KEY = 'town';
 const HOUR_MS = 3_600_000;
 
 /** The Sunday Grand Build is behind this flag (P2): its scoring path and touch targets are not in the contract yet, so it stays off and only the init field exists. */
@@ -20,9 +24,25 @@ export async function postHourUtc(): Promise<number> {
   }
 }
 
+/** The town this subreddit hosts (P2): the `town` setting, with `rotate` read by the season (odd seasons Tockton, even Saltwind). Tockton when unset or unreadable. */
+export async function hostTown(): Promise<TownId> {
+  try {
+    return resolveTown(parseTownSetting(await settings.get(TOWN_KEY)), SEASON);
+  } catch (e) {
+    console.error('town setting read failed', e);
+    return DEFAULT_TOWN;
+  }
+}
+
+/** The `town` field of a payload: absent for Tockton (what an old payload means), so a Tockton subreddit's responses stay as they were. */
+export async function townField(): Promise<{ town?: TownId }> {
+  const town = await hostTown();
+  return town === DEFAULT_TOWN ? {} : { town };
+}
+
 /** The mod-set values the client may show. */
 export async function modSettings(): Promise<ModSettings> {
-  return { postHourUtc: await postHourUtc() };
+  return { postHourUtc: await postHourUtc(), ...(await townField()) };
 }
 
 /** The validation endpoint of the setting: a whole number of hours from 0 to 23. */
