@@ -9,6 +9,7 @@ import { paintMedallion, paintPaper, paintPlaque } from '../ui/paint-dom';
 import { dayHeading, dayLabel, dayLine, dayStamp, GRAND_SYMPTOM, guildChips, guildSummary, liveLine, startLabel, startNote, symptomLine } from './format';
 import { asLive, watchLive } from './live';
 import { watchShow } from '../show';
+import { mountSharpEye } from './sharp-eye';
 import { handleStart } from './start';
 import { mountLoop } from './video';
 
@@ -18,6 +19,7 @@ const video = byId<HTMLVideoElement>('loop');
 const sign = byId('sign');
 const letter = byId('letter');
 const start = byId<HTMLButtonElement>('start');
+const sharpEye = mountSharpEye({ stage });
 
 // ---- Start: first thing wired, and synchronous ------------------------------------------------------------------------
 
@@ -57,7 +59,7 @@ async function getJson<T>(url: string): Promise<T> {
 async function loadInit(): Promise<InitResponse | null> {
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      return await getJson<InitResponse>('/api/init');
+      return await getJson<InitResponse>('/api/init/inline'); // the card never holds the faulty part (Sharp Eye)
     } catch (err) {
       console.warn('init failed', err);
       await new Promise((r) => setTimeout(r, 2500));
@@ -135,12 +137,14 @@ function render(init: InitResponse): void {
   paintAll();
 
   mountLoop(stage, video, challenge.machine, challenge.symptom, () => stage.classList.add('has-media'));
+  if (init.postKind === 'race' && !init.isGrandBuildDay) void sharpEye.start(symptomLine(challenge.symptom));
   watchLive({
     day: postDay,
     realtime: isToday,
     poll: async () => asLive((await getJson<BoardResponse>(`/api/board?day=${encodeURIComponent(postDay)}`)).live),
     onLive: (live) => {
       setText('live-text', liveLine(live, isToday));
+      sharpEye.nudge();
       if (live.leadingGuild === lead) return;
       // The leader moved: mark it now, then fetch the standings so the scores match the new order (a failed fetch keeps the marker only).
       lead = live.leadingGuild;

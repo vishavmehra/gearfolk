@@ -11,6 +11,7 @@ import { giveRibbon, ribbons } from '../core/ribbons';
 import { saboteurDay, saboteurState, submitSaboteur, voteSaboteur } from '../core/saboteur';
 import { stats } from '../core/season';
 import { shareScore } from '../core/share';
+import { concealed, sharpEyePick, sharpEyeState } from '../core/sharp-eye';
 import { currentShow } from '../core/show';
 import { today } from '../core/time';
 import { tipFor } from '../core/tip';
@@ -78,3 +79,8 @@ api.post('/saboteur/vote', async (c) => c.json(await voteSaboteur(await bodyOf(c
 api.get('/tip', async (c) => c.json(await tipFor(dayParam(c.req.query('day'), (await resolvePost()).day))));
 api.get('/show', async (c) => c.json(await currentShow()));
 api.post('/remind', async (c) => c.json<RemindResponse>(await setRemind(((await bodyOf(c)) as Partial<RemindRequest> | null)?.on)));
+
+// Sharp Eye (round 4): the inline card reads the init without the answer, then guesses and reads its own state.
+api.get('/init/inline', async (c) => c.json(concealed(await init())));
+api.get('/sharp-eye', async (c) => c.json(await sharpEyeState()));
+api.post('/sharp-eye', async (c) => c.json(await sharpEyePick(await bodyOf(c))));

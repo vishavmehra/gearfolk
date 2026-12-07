@@ -56,7 +56,7 @@ async function open(width: number, height: number, url: string, init: object | n
   page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && !m.text().includes('ERR_FAILED') && report(`console.error: ${m.text()}`, url));
   await page.route('**/api/**', (route) => {
     const path = new URL(route.request().url()).pathname;
-    if (path === '/api/init' && init) return route.fulfill({ json: init });
+    if ((path === '/api/init' || path === '/api/init/inline') && init) return route.fulfill({ json: init });
     if (path === '/api/gazette') return route.fulfill({ json: { gazette } });
     return route.fulfill({ status: 404, json: { error: 'not in the fixture' } });
   });
