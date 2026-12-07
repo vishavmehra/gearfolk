@@ -8,6 +8,7 @@ import { MACHINE_NAMES } from '../world/ui/copy';
 import { paintMedallion, paintPaper, paintPlaque } from '../ui/paint-dom';
 import { dayLabel, dayStamp, guildChips, guildSummary, liveLine, startNote, symptomLine } from './format';
 import { asLive, watchLive } from './live';
+import { watchShow } from '../show';
 import { handleStart } from './start';
 import { mountLoop } from './video';
 
@@ -158,3 +159,6 @@ void loadInit().then((init) => {
   if (init) render(init);
   else setText('live-text', 'The workshop is still waking. You can start anyway.');
 });
+
+// Opening night (a season's last day): the show plays over the card, lit on the machine's window; the Start tap works again as soon as it ends or is skipped. No sound inline.
+watchShow({ spot: () => stage.getBoundingClientRect() });

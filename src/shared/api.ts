@@ -4,6 +4,7 @@
 
 import type { MachineId, RepairSymptom } from './game/content';
 import type { BadgeId } from './lists';
+import type { ShowResponse } from './show';
 
 /** A UTC calendar day, `YYYY-MM-DD`. */
 export type DayKey = string;
@@ -599,4 +600,5 @@ export interface ApiEndpoints {
   'GET /api/saboteur': { req: { day?: DayKey }; res: SaboteurStateResponse };
   'POST /api/saboteur': { req: SaboteurSubmitRequest; res: SaboteurSubmitResponse };
   'POST /api/saboteur/vote': { req: SaboteurVoteRequest; res: SaboteurVoteResponse };
+  'GET /api/show': { req: void; res: ShowResponse };
 }
