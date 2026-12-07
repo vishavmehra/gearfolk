@@ -38,4 +38,6 @@ export const k = {
   tip: (d: DayKey) => `tip:${d}`, // the day's townsfolk tip as JSON, cached for TIP_TTL seconds (P1.9)
   sabPick: (sat: DayKey) => `sabpick:${sat}`, // JSON of the chosen design and its challenge (P2)
   gc: (week: string) => `gc:${week}`, // the Great Clock of an ISO week: hash of turns and goals; holds no user data, expires after the week (lane GC)
+  enc: (d: DayKey) => `enc:${d}`, // uid -> the player's best Encore time that day, milliseconds (Encore)
+  encRun: (d: DayKey, uid: string) => `encrun:${d}:${uid}`, // the player's current Encore attempt: start, stage, wrong, helpers, ms (Encore)
 } as const;

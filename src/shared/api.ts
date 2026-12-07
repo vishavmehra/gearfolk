@@ -6,6 +6,7 @@ import type { MachineId, RepairSymptom } from './game/content';
 import type { CabinetBadgeId, CabinetEarned } from './badges';
 import type { BadgeId } from './lists';
 import type { TownId } from './content/towns';
+import type { EncoreBoardResponse, EncoreStageRequest, EncoreStageResponse, EncoreStartResponse } from './encore-api';
 import type { ShowResponse } from './show';
 import type { ConditionId } from './race/conditions';
 import type { SharpEyeRequest, SharpEyeResponse, SharpEyeResult } from './sharp-eye';
@@ -705,4 +706,7 @@ export interface ApiEndpoints {
   'GET /api/init/inline': { req: void; res: InitResponse };
   'GET /api/sharp-eye': { req: void; res: SharpEyeResponse };
   'POST /api/sharp-eye': { req: SharpEyeRequest; res: SharpEyeResponse };
+  'POST /api/encore/start': { req: void; res: EncoreStartResponse };
+  'POST /api/encore/stage': { req: EncoreStageRequest; res: EncoreStageResponse };
+  'GET /api/encore/board': { req: { day?: DayKey }; res: EncoreBoardResponse };
 }

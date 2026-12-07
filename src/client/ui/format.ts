@@ -170,10 +170,17 @@ export const grandHint = (stage: GrandStageView): Hint =>
   stage.complete ? { text: 'The machine is whole. Wind the key, then press Run.', tone: 'plain' } : { text: 'Tap a part, then its glowing socket.', tone: 'plain' };
 
 /** The stage plaque's words: "Stage 3 of 7: the comb", and once every stage is built, "All 7 stages built". */
-export const stagePlaque = (stage: GrandStageView): string => (stage.complete ? `All ${stage.total} stages built` : `Stage ${stage.stage} of ${stage.total}: ${stage.title}`);
+export const stagePlaque = (stage: GrandStageView): string =>
+  stage.label ? `${stage.label} ${stage.stage} of ${stage.total}` : stage.complete ? `All ${stage.total} stages built` : `Stage ${stage.stage} of ${stage.total}: ${stage.title}`;
 
 /** The line shown under the clock for a state; `xray` is already in the state. */
 export function phaseHint(s: RaceState): Hint {
+  // An Encore (`game/encore.ts`): the open fault's symptom until a Run has said otherwise; a mended stage waits for the next fault; the rest are the repair's own words.
+  if (s.stage?.label) {
+    if (s.phase === 'runsTrue') return { text: s.stage.stage < s.stage.total ? 'Mended. The next fault is going in.' : 'Mended. Sending your Encore time.', tone: 'good' };
+    if (s.phase === 'finished') return { text: 'Encore done. Well played.', tone: 'good' };
+    if (s.stage.symptom && (s.phase === 'diagnose' || s.phase === 'fixing') && s.status === null) return { text: symptomLine(s.stage.symptom), tone: 'plain' };
+  }
   // A Grand Build has no faulty part to find: until a Run has said otherwise, the line says what the open stage wants.
   if (s.stage && (s.phase === 'diagnose' || s.phase === 'fixing') && s.status === null) return grandHint(s.stage);
   switch (s.phase) {

@@ -48,12 +48,12 @@ const PRACTICE_MAX_MS = 3_600_000;
 
 // ---- Request parsing (the trust boundary: nothing past here sees raw client data) ------------------------------------------
 
-const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
-const shortStr = (v: unknown, max = 80): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
-const clampInt = (v: unknown, hi: number): number =>
+export const isRec = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+export const shortStr = (v: unknown, max = 80): v is string => typeof v === 'string' && v.length > 0 && v.length <= max;
+export const clampInt = (v: unknown, hi: number): number =>
   typeof v === 'number' && Number.isFinite(v) ? Math.min(Math.max(Math.trunc(v), 0), hi) : 0;
 
-function stringMap(v: unknown, max: number, what: string): Record<string, string> {
+export function stringMap(v: unknown, max: number, what: string): Record<string, string> {
   if (!isRec(v)) throw new ApiError(400, `${what} must be an object`);
   const entries = Object.entries(v);
   if (entries.length > max) throw new ApiError(400, `${what} has too many entries`);

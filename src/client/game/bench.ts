@@ -36,7 +36,8 @@ export function benchPortOf(gameplay: Gameplay): RaceBench {
     pressHelper: () => gameplay.pressPlaque('UI_Helper'),
     setXray: (on) => gameplay.setXray(on),
     xrayOn: () => gameplay.xrayOn(),
-    reset: () => gameplay.resetRace(),
+    reset: (challenge) => gameplay.resetRace(challenge),
+    warm: (challenge) => gameplay.warmRace(challenge),
     occupantOf: (socket) => {
       const occupant = gameplay.benchSockets().get(socket)?.getValue(Socket, 'occupant') as Entity | null | undefined;
       return occupant?.active ? partIdOf(occupant) || null : null;

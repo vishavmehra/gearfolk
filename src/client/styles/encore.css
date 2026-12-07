@@ -1,0 +1,67 @@
+/* Encore: the offer on the score card, the Encore board on the Board tab, and the "Encore done" card. The tokens, the sheet's rows and the paper do most of the work;
+   this only sets what is new. Flat colours, no gradients; every control is at least 44 px tall. */
+
+.gf-encore-offer {
+  margin: 14px 0 0;
+  padding: 12px 12px 10px;
+  border: 2px solid var(--teal);
+  border-radius: var(--radius);
+  background: var(--paper-shade);
+  text-align: center;
+}
+.gf-encore-offer[hidden],
+.gf-encore-board[hidden] {
+  display: none;
+}
+.gf-encore-offer .gf-eyebrow {
+  margin: 0 0 8px;
+}
+.gf-root .gf-encore-offer .gf-encore-go {
+  margin-top: 0;
+  min-height: 52px;
+}
+.gf-encore-best {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.gf-encore-board {
+  margin-top: 18px;
+}
+.gf-encore-board .gf-h3 {
+  margin-top: 0;
+}
+/* Rank, name, time: the day's board has a fourth column for points; an Encore has none. */
+.gf-board--encore li {
+  grid-template-columns: 2rem 1fr auto;
+}
+.gf-board--encore {
+  margin-bottom: 6px;
+}
+
+/* The done card. The overlay is the letter's: a centred card over a scrim; its content scrolls only when the screen is short. */
+.gf-encore-card .gf-content {
+  padding-bottom: 22px;
+}
+.gf-time.gf-encore-time strong {
+  font: 700 2.5rem/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.gf-encore-card .gf-rows {
+  margin-bottom: 6px;
+}
+.gf-encore-card .gf-standing {
+  margin-top: 12px;
+}
+.gf-encore-card .gf-note:empty {
+  display: none;
+}
+.gf-encore-card .gf-primary {
+  margin-top: 14px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gf-encore-card {
+    animation: none;
+  }
+}

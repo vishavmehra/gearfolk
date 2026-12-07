@@ -5,6 +5,7 @@ import { getBlueprint, stepState } from '../../shared/content/blueprints';
 import type { Assembly, MachineBlueprint, StagesPlan } from '../../shared/content/blueprints';
 import { requirePart } from '../../shared/content/parts';
 import type { Challenge } from '../../shared/api';
+import type { RepairSymptom } from '../../shared/game/content';
 import { grandStages, grandStart, stageTitle } from '../../shared/race';
 import { planBuild } from '../world/build-plan';
 import type { RacePlan } from './race-plan';
@@ -26,6 +27,9 @@ export interface GrandStageView {
   readonly complete: boolean;
   /** The sockets that take a part now (the open stage's, whose carrier and dependencies are in). */
   readonly armed: readonly string[];
+  /** An Encore's plaque (`game/encore.ts`) names itself here ("Encore 2 of 3") and says what is wrong in `symptom`; a Grand Build sets neither. */
+  readonly label?: string;
+  readonly symptom?: RepairSymptom;
 }
 
 /** The same stage and the same progress: the plaque has nothing new to say. */

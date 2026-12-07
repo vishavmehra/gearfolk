@@ -1,6 +1,6 @@
 // The race controller's contract (C-CTRL): what the DOM panels read and call. Types only; the race-mode lane implements it.
 
-import type { FinishRequest, InitResponse, ScoreCard, TownResponse } from '../../shared/api';
+import type { Challenge, FinishRequest, InitResponse, ScoreCard, TownResponse } from '../../shared/api';
 import type { CabinetBadgeId } from '../../shared/badges';
 import type { Milestone } from '../../shared/great-clock';
 import { plotOfMachine } from '../../shared/content/towns';
@@ -140,8 +140,10 @@ export interface RaceBenchPort {
   setXray(on: boolean): void;
   /** Whether the lens is on now. */
   xrayOn(): boolean;
-  /** Takes the machine off and sets it out again, as at the start (another, unranked go). */
-  reset(): Promise<void>;
+  /** Takes the machine off and sets it out again, as at the start (another, unranked go). With `challenge` it sets that one out instead (an Encore stage; the controller always names today's own so a bench an Encore left is put right). */
+  reset(challenge?: Challenge): Promise<void>;
+  /** Starts fetching the parts of a challenge that will be set out soon (the Encore's later stages), so that its stage opens without waiting. */
+  warm?(challenge: Challenge): void;
   /** Calls `cb` when a Run begins (the machine is complete and wound, and the solver is about to be asked). */
   onRunStart(cb: () => void): () => void;
   /** Calls `cb` with the verdict of every Run, after `onRunStart`. */
@@ -187,6 +189,8 @@ export interface RaceControllerHandle extends RaceController {
   snapshot(): RaceState;
   /** The commands recorded so far, on the race clock. */
   actions(): Command[];
+  /** Puts the finished card's bench back (the machine as the player left it) after an Encore has used it. Does nothing outside `finished`. */
+  restore(): void;
   /** Stops listening and ticking. */
   dispose(): void;
 }
@@ -436,7 +440,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
   /** Sets the bench out again and puts the viewer's own finished build, and flourishes, back on it. */
   async function restoreOwn(): Promise<void> {
     const mine = ++op;
-    await bench.reset();
+    await bench.reset(challenge);
     if (mine !== op) return;
     if (finishedBuild) await seatBuild(finishedBuild);
     if (mine === op) opt.decor?.show(state.decor ?? {});
@@ -518,7 +522,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       finishBadges = [];
       set({ phase: 'loading', status: null, canFinish: false, ranked: false, card: undefined, newBadges: undefined, elapsedMs: 0, ran: false });
       bench
-        .reset()
+        .reset(challenge)
         .then(() => {
           set({ phase: 'diagnose' });
           startClock();
@@ -564,7 +568,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       set({ viewing: undefined, replayState: { playing: false, done: false, t: 0, durationMs: 0 } });
       opt.decor?.show({});
       bench
-        .reset()
+        .reset(challenge)
         .then(() => {
           if (mine !== op) return;
           bench.keepAwake?.();
@@ -628,7 +632,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       replayer.reset();
       set({ replayState: undefined, viewing: true });
       opt.decor?.show({});
-      await bench.reset();
+      await bench.reset(challenge);
       if (mine !== op) return false;
       const seated = await seatBuild(build);
       if (mine !== op) return false;
@@ -639,6 +643,9 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       if (!state.viewing) return;
       set({ viewing: undefined });
       restoreOwn().catch((e: unknown) => console.error('[gearfolk] could not put the finished bench back:', e));
+    },
+    restore() {
+      if (state.phase === 'finished') restoreOwn().catch((e: unknown) => console.error('[gearfolk] could not put the finished bench back:', e));
     },
     snapshot: () => state,
     actions: () => [...recorded],

@@ -37,6 +37,7 @@ import { getBlueprint } from '../../shared/content/blueprints/index.js';
 import type { InitResponse } from '../../shared/api.js';
 import { callApi } from './api.js';
 import { benchPortOf, type RaceBench } from './bench.js';
+import { createEncore, withEncore } from './encore.js';
 import { buzzOnCommands, createHaptics } from './haptics.js';
 import { watchBoard } from './live-board.js';
 import { benchProbe } from './probe.js';
@@ -257,7 +258,8 @@ try {
     say('Setting out today\'s repair…');
     const { controller, gameplay, bench, decor, audio, session } = await installRace(world, materials, texturesReady, budget, gate, init);
     // The panels first: the controller replays its current state to a panel that subscribes, and its first state is `loading`.
-    const panels = mountRaceUi(document.body, controller, init);
+    const encore = createEncore({ init, race: controller, bench, decor }); // Encore: three more faults after the day's finish; the panels read the controller through it
+    const panels = mountRaceUi(document.body, withEncore(controller, encore, init), init);
     bench.onWind(panels.setWind);
     // The scroll on the bench shows the checklist's steps in large type and opens the full sheet when tapped; what is crossed off there is struck on the scroll too.
     onChecklist = panels.openChecklist;
@@ -279,8 +281,8 @@ try {
     // Another player's finish moves the board at once (the sheet's Board tab also reads `/api/board` when it opens).
     if (init.postDay === init.today) watchBoard(init.challenge.day, panels.pushBoard);
     // Opening night: the show plays over the 3D view, never over a race on the clock (the letter, the first look and the finished card are fine). The fanfare is the game's alone.
-    watchShow({ canPlay: () => ['loading', 'letter', 'finished'].includes(controller.snapshot().phase), fanfare: () => playFanfare(audio) });
-    debugHandle = { ...gameplay.debug(), race: controller, touch, probe: benchProbe(world, view, init.challenge.machine), decor: { points: () => decor?.screenPoints(world!.camera, window.innerWidth, window.innerHeight) ?? [] }, town: townView };
+    watchShow({ canPlay: () => ['loading', 'letter', 'finished'].includes(controller.snapshot().phase) && encore.snapshot().mode === 'idle', fanfare: () => playFanfare(audio) });
+    debugHandle = { ...gameplay.debug(), race: controller, encore, touch, probe: benchProbe(world, view, init.challenge.machine), decor: { points: () => decor?.screenPoints(world!.camera, window.innerWidth, window.innerHeight) ?? [] }, town: townView };
     if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __world: world, __gf: debugHandle }); // opt-in QA hook: set before the bench is loaded
     try {
       await controller.load();
