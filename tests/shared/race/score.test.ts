@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { challengeFor, scoreRun } from '../../../src/shared/race';
+import { challengeFor, conditionBonus, scoreRun } from '../../../src/shared/race';
 import { closeness } from '../../../src/shared/race/score';
 import { blueprintOf, dayAt, pinned, SEASON_START } from './helpers';
 
@@ -58,15 +58,15 @@ describe('scoreRun', () => {
     expect(run()).toMatchObject({ ranked: false, practice: true });
   });
 
-  it('the rows are whole numbers that add up to the total, and the total never passes 800, for every day', () => {
+  it('the rows are whole numbers that add up to the total, and the total never passes 800 plus the workshop bonus of the day, for every day', () => {
     for (let i = 0; i < 120; i++) {
       const day = challengeFor(dayAt(i), SEASON_START);
       const bp = blueprintOf(day);
       for (const ms of [0, 45_000, 100_001, 322_500, 599_999, 1e9]) {
         const card = scoreRun({ challenge: day, build: { [day.faultySocket]: bp.intended[day.faultySocket] }, ms, swaps: 1, runs: 2, helper: false });
         for (const v of [card.fix, card.speed, card.precision, card.thrift, card.total]) expect(Number.isInteger(v)).toBe(true);
-        expect(card.total).toBe(card.fix + card.speed + card.precision + card.thrift);
-        expect(card.total).toBeLessThanOrEqual(800);
+        expect(card.total).toBe(card.fix + card.speed + card.precision + card.thrift + (card.workshop ?? 0));
+        expect(card.total).toBeLessThanOrEqual(800 + conditionBonus(day.condition)); // the day's workshop bonus is on top of the 800
         expect(card.fix).toBe(300);
         expect(card.precision).toBe(150);
       }

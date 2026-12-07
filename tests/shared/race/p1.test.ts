@@ -21,6 +21,7 @@ import {
   validateSaboteur,
 } from '../../../src/shared/race';
 import { challengeOnFault } from '../../../src/shared/race/challenge';
+import { CROWDED_EXTRA } from '../../../src/shared/race/conditions';
 import { partPools } from '../../../src/shared/race/faults';
 import { GRAND_FAST_MS, GRAND_SLOW_MS } from '../../../src/shared/race/p1';
 import { dayAt, rawSolve, SEASON_START } from './helpers';
@@ -98,7 +99,7 @@ describe('classifyTray', () => {
     const weekend = wk.filter((c) => [0, 6].includes(new Date(`${c.day}T00:00:00Z`).getUTCDay()));
     const weekday = wk.filter((c) => !weekend.includes(c));
     const decoys = (c: (typeof wk)[number]): number => Object.values(classifyTray(c)).filter((k) => k === 'wrong').length;
-    for (const c of weekday) expect(decoys(c), c.day).toBe(2);
+    for (const c of weekday) expect(decoys(c), c.day).toBe(c.condition === 'crowded_tray' ? 2 + CROWDED_EXTRA : 2); // a Crowded tray (a weekday condition) adds its decoys
     for (const c of weekend) expect(decoys(c), c.day).toBeGreaterThanOrEqual(2);
     expect(Math.max(...weekend.map(decoys))).toBe(4);
     // The decoys a weekend tray takes from the parts that fit the socket are the ones that miss by the least.

@@ -29,6 +29,7 @@ import { commands } from '../touch/commands';
 import type { Command } from '../touch/commands';
 import { finishBuild, planRace, repairOf, settleWave, sheetSlots } from '../game/race-plan';
 import type { RacePlan } from '../game/race-plan';
+import { HELPER_OUT_NOTE, noteCondition, STIFF_NOTE } from '../game/conditions';
 import { planGrand } from '../game/grand-plan';
 import type { GrandStageView } from '../game/grand-plan';
 import { HelperCues } from './assembly/helper-cues';
@@ -59,6 +60,7 @@ import { applyLibraryMaterials } from './materials';
 import type { MaterialRegistry } from './materials';
 import { machineAssetIds, PartLoader } from './parts';
 import type { MachineInstance, PartInstance } from './parts';
+import { rulesOf, windThrough } from '../../shared/race';
 import { MAX_WIND_UNITS } from '../../shared/sim';
 import type { SolveResult } from '../../shared/sim';
 import { STAGE_NODE_ID, StageSystem } from './stage';
@@ -404,6 +406,7 @@ export class Gameplay {
         this.bench?.setDifficulty(event.value);
         break;
       case 'helper':
+        if (this.race && !rulesOf(this.race.challenge.condition).helper) return void noteCondition(HELPER_OUT_NOTE); // a workshop condition: the Helper is out today
         this.emit({ kind: 'helper' });
         if (this.race) this.raceHelper();
         else this.bench?.helperPressed(event.long, !isGazeModeOn());
@@ -857,11 +860,15 @@ export class Gameplay {
         this.bench?.wrong(); // a wrong attempt: it counts towards the Helper's offer
         break;
       case 'wind':
-      case 'windEnd':
-        this.windUnits = intent.units;
-        if (this.build) this.reportWind(intent.units);
+      case 'windEnd': {
+        // A stiff key (a workshop condition) swallows its first turns: the solver and the dial see what is left of them.
+        const slack = rulesOf(this.race?.challenge.condition).windSlack;
+        this.windUnits = slack > 0 ? windThrough(intent.units, slack) : intent.units;
+        if (slack > 0 && intent.type === 'wind' && intent.units <= slack) noteCondition(STIFF_NOTE);
+        if (this.build) this.reportWind(this.windUnits);
         this.opt.keepAwake();
         break;
+      }
       default:
         break;
     }
@@ -875,8 +882,9 @@ export class Gameplay {
 
   /** The wind counter of the 3D sign, and the same count for the race's own panels. */
   private reportWind(units: number): void {
-    this.ui.setWind(units, MAX_WIND_UNITS);
-    this.raceHooks?.wind(units, MAX_WIND_UNITS, this.build !== null && keyByHand(this.build));
+    const max = MAX_WIND_UNITS - rulesOf(this.race?.challenge.condition).windSlack; // a stiff key's dial counts to what is left after the slack
+    this.ui.setWind(units, max);
+    this.raceHooks?.wind(units, max, this.build !== null && keyByHand(this.build));
   }
 
   // ---- Run ----------------------------------------------------------------------------------------------------------

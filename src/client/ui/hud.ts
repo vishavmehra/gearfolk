@@ -1,7 +1,10 @@
 // The HUD: the clock and the mode chip and two plaques along the top, a hint slip, the logged-out banner, and the four medallions
 // (Run, X-ray, Helper, Finish) in the thumb zone. It owns no state: `render` paints a `RaceState` and the callbacks do the rest.
 
+import type { ConditionDef } from '../../shared/race';
+import { HELPER_OUT_NOTE, LAMP_SPENT_NOTE, noteCondition } from '../game/conditions';
 import type { RaceState } from '../game/race';
+import { createConditionChip } from './conditions';
 import { controlStates, formatTime, phaseHint, stagePlaque, type ControlStates } from './format';
 import { button, h, setEnabled, type Skins } from './dom';
 import { createMedalPill } from './medal-ui';
@@ -42,8 +45,9 @@ export interface Hud {
   setWind(units: number, max: number, byHand: boolean): void;
 }
 
-/** `par` is the day's par time in milliseconds: the HUD shows it as a chip and keeps a medallion beside the clock that drops from Gold to Silver to Bronze as the clock passes it. */
-export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, act: HudActions, par?: number): Hud {
+/** `par` is the day's par time in milliseconds: the HUD shows it as a chip and keeps a medallion beside the clock that drops from Gold to Silver to Bronze as the clock passes it.
+ *  `workshop` is the day's condition: a real one (not Fair weather) gets a chip beside the Ranked or Practice tag that says what it does when it is tapped. */
+export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, act: HudActions, par?: number, workshop?: ConditionDef): Hud {
   // ---- top bar
   const clock = h('span', 'gf-clock-time', '0:00');
   const clockBox = h('div', 'gf-clock', clock);
@@ -58,7 +62,8 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
   const resultsBtn = button('gf-small', 'Results', act.results);
   resultsBtn.hidden = true;
   for (const b of [letterBtn, checklistBtn, boardBtn, resultsBtn]) skins.plaque(b);
-  const top = h('header', 'gf-top', h('div', 'gf-top-left', h('div', 'gf-clockrow', clockBox, medalPill?.el), h('div', 'gf-chips', chip, parChip)), h('div', 'gf-top-right', letterBtn, checklistBtn, resultsBtn, boardBtn));
+  const cond = workshop?.id ? createConditionChip(workshop) : null;
+  const top = h('header', 'gf-top', h('div', 'gf-top-left', h('div', 'gf-clockrow', clockBox, medalPill?.el), h('div', 'gf-chips', chip, parChip, cond?.el)), h('div', 'gf-top-right', letterBtn, checklistBtn, resultsBtn, boardBtn));
 
   // ---- hint and banner
   const hintText = h('span', '', '');
@@ -83,8 +88,12 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
   const repaints = {} as Record<ControlId, () => void>;
   const wraps: HTMLElement[] = [];
   let xrayOn = false;
+  let lampSpent = false;
   for (const c of CONTROLS) {
-    const b = button('gf-medal', '', () => act.press(c.id), c.id === 'finish' ? act.finishBlocked : undefined);
+    // A tap on a medallion the day's condition has switched off says why (the Helper is out, the lamp is spent); the Finish medallion says what it waits for.
+    const blocked =
+      c.id === 'finish' ? act.finishBlocked : c.id === 'helper' && workshop?.id === 'no_helper' ? () => noteCondition(HELPER_OUT_NOTE) : c.id === 'xray' ? () => void (lampSpent && noteCondition(LAMP_SPENT_NOTE)) : undefined;
+    const b = button('gf-medal', '', () => act.press(c.id), blocked);
     b.setAttribute('aria-label', c.aria);
     if (c.id === 'xray') b.setAttribute('aria-pressed', 'false');
     repaints[c.id] = skins.medallion(b, c.glyph, () => c.id === 'xray' && xrayOn);
@@ -123,6 +132,7 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
     },
     render(s, o) {
       const finished = s.phase === 'finished';
+      lampSpent = s.lampSpent === true && !s.xray;
       chip.textContent = s.ranked ? 'Ranked' : 'Practice';
       chip.classList.toggle('gf-chip--ranked', s.ranked);
       medalPill?.settle(finished ? (s.card?.medal ?? null) : null);

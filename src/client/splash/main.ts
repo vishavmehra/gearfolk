@@ -9,6 +9,7 @@ import { paintMedallion, paintPaper, paintPlaque } from '../ui/paint-dom';
 import { dayHeading, dayLabel, dayLine, dayStamp, GRAND_SYMPTOM, guildChips, guildSummary, liveLine, startLabel, startNote, symptomLine } from './format';
 import { asLive, watchLive } from './live';
 import { watchShow } from '../show';
+import { drawCondition, foggy, symptomShown } from './conditions';
 import { handleStart } from './start';
 import { mountLoop } from './video';
 
@@ -127,14 +128,15 @@ function render(init: InitResponse): void {
 
   const symptom = byId('symptom');
   symptom.hidden = false;
-  const line = init.isGrandBuildDay ? GRAND_SYMPTOM : symptomLine(challenge.symptom);
+  const line = init.isGrandBuildDay ? GRAND_SYMPTOM : symptomShown(challenge, symptomLine(challenge.symptom));
   symptom.textContent = isToday ? line : `${dayLabel(postDay)}: ${line}`;
 
   signLabel = machine;
   sign.hidden = false;
   paintAll();
 
-  mountLoop(stage, video, challenge.machine, challenge.symptom, () => stage.classList.add('has-media'));
+  drawCondition(challenge, stage);
+  mountLoop(stage, video, challenge.machine, foggy(challenge) ? { kind: 'speed_ratio', ratio: 1 } : challenge.symptom, () => stage.classList.add('has-media')); // under the fog the loop shows no tell
   watchLive({
     day: postDay,
     realtime: isToday,

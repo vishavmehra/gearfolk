@@ -10,6 +10,8 @@ import type { Challenge, DayKey } from '../api';
 import { MACHINE_IDS } from '../game/content';
 import type { MachineId } from '../game/content';
 import { dayNumber } from '../game/date';
+import { conditionFor, rulesOf } from './conditions';
+import type { ConditionId } from './conditions';
 import { allFaults, partPools, socketsOf } from './faults';
 import type { Fault } from './faults';
 import { toneOf } from './faults';
@@ -73,9 +75,9 @@ export function challengeFrom(day: DayKey, seasonStart: DayKey, faults: readonly
 
 /**
  * The challenge a given `fault` makes on `day`: its tray, its letter and its unlocked sockets (those of `machineFaults`, every fault of its machine).
- * `challengeFrom` picks the fault by the day; Saturday's Saboteur design picks it by hand. Same inputs, same challenge.
+ * `challengeFrom` picks the fault by the day; Saturday's Saboteur design picks it by hand (`saboteur`: only the workshop conditions that leave that design as proven). Same inputs, same challenge.
  */
-export function challengeOnFault(day: DayKey, seasonStart: DayKey, fault: Fault, machineFaults: readonly Fault[]): Challenge {
+export function challengeOnFault(day: DayKey, seasonStart: DayKey, fault: Fault, machineFaults: readonly Fault[], { saboteur = false }: { saboteur?: boolean } = {}): Challenge {
   const dn = dayNumber(day);
   const seasonDay = dn - dayNumber(seasonStart) + 1;
   const machine = fault.machine;
@@ -90,7 +92,13 @@ export function challengeOnFault(day: DayKey, seasonStart: DayKey, fault: Fault,
   const fitting = shuffled(pools.fitting, rng);
   if (weekend) fitting.sort((a, b) => (a.off === b.off ? 0 : a.off < b.off ? -1 : 1));
   const own = (fault.decoys ?? []).filter((d) => getPart(d)?.grab.enabled === true && d !== bp.intended[fault.socket] && d !== fault.faultyPartId && !pools.inBand.includes(d));
-  const decoys = [...new Set([...own, ...fitting.map((f) => f.partId), ...shuffled(pools.other, rng), ...shuffled(pools.spare, rng)])].slice(0, weekend ? WEEKEND_DECOYS : WEEKDAY_DECOYS);
+  const spare = [...new Set([...own, ...fitting.map((f) => f.partId), ...shuffled(pools.other, rng), ...shuffled(pools.spare, rng)])];
+  const base = weekend ? WEEKEND_DECOYS : WEEKDAY_DECOYS;
+  // The workshop condition (conditions.ts), a pure function of the day. A condition the day cannot honour is not picked: a machine with no key to wind has no stiff
+  // key, and a tray with no spare part to add has no crowded tray. A crowded tray adds decoys from the same ordered list (never an in-band part: those are in already).
+  const exclude: ConditionId[] = [...(bp.sockets.some((s) => s.family === 'winding_key') ? [] : ['stiff_key' as const]), ...(spare.length >= base + rulesOf('crowded_tray').extraDecoys ? [] : ['crowded_tray' as const])];
+  const condition = conditionFor(day, { saboteur, exclude });
+  const decoys = spare.slice(0, base + rulesOf(condition).extraDecoys);
   const tray = shuffled([bp.intended[fault.socket], ...pools.inBand, ...decoys], rng).map((partId) => ({ partId, quantity: 1 }));
 
   return {
@@ -103,6 +111,7 @@ export function challengeOnFault(day: DayKey, seasonStart: DayKey, fault: Fault,
     unlocked,
     tray,
     symptom: { ...fault.symptom },
+    ...(condition ? { condition } : {}),
   };
 }
 

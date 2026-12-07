@@ -114,7 +114,7 @@ export function validateSaboteur(design: SaboteurDesign, day: DayKey, seasonStar
   const mine = allFaults().filter((f) => f.machine === machine);
   const fault = mine.find((f) => f.socket === socket && f.faultyPartId === partId);
   if (!fault) return refuse('unknown'); // unreachable while the list above is built from the same faults
-  const challenge = challengeOnFault(day, seasonStart, fault, mine);
+  const challenge = challengeOnFault(day, seasonStart, fault, mine, { saboteur: true });
   const fixes = challenge.tray.some((t) => checkBuild(challenge, { [socket]: t.partId }).ok);
   return fixes ? { ok: true, fault, challenge } : refuse('no_fix');
 }

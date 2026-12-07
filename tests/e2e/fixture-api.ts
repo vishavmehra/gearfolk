@@ -15,6 +15,7 @@ import type {
 } from '../../src/shared/api';
 import type { CabinetBadgeId, CabinetEarned } from '../../src/shared/badges';
 import { challengeFor, checkBuild, grandChallenge } from '../../src/shared/race';
+import type { ConditionId } from '../../src/shared/race';
 import type { TownId } from '../../src/shared/content/towns';
 
 // A stub for the whole `/api` surface, so the e2e tests run against `vite preview` with no server. Every key of `ApiEndpoints`
@@ -35,6 +36,8 @@ export interface FixtureOptions {
   grand?: boolean;
   /** The Tinkerer's cabinet: the badges the player holds (`/api/stats`) and the ones the finish earns (`newBadges` of `/api/race/finish`). Absent: an empty cabinet and a finish that earns nothing. */
   badges?: { held?: CabinetEarned; onFinish?: CabinetBadgeId[] };
+  /** Forces the day's workshop condition: an id to carry that one (only the label and the rules change, the tray stays the day's own), `null` to carry none. Absent: the generator's own. */
+  condition?: ConditionId | null;
 }
 
 /** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
@@ -100,7 +103,9 @@ const gazette: GazetteData = {
 function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoints[K]['res'] } {
   const DAY = opts.day ?? (opts.grand ? GRAND_DAY : DEFAULT_DAY);
   const saltwind = opts.town === 'saltwind';
-  const challenge: Challenge = opts.grand ? grandChallengeOf(DAY) : saltwind ? saltwindChallengeOf(DAY) : challengeOf(DAY);
+  const base: Challenge = opts.grand ? grandChallengeOf(DAY) : saltwind ? saltwindChallengeOf(DAY) : challengeOf(DAY);
+  const { condition: _own, ...bare } = base;
+  const challenge: Challenge = opts.condition === undefined ? base : opts.condition === null ? bare : { ...bare, condition: opts.condition };
   const otherDistrict = challenge.machine === 'winch' ? 'lighthouse' : 'winch'; // Saltwind: today's district wakes, the other one is already awake
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
   const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand ? { isGrandBuildDay: true } : {}), ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };

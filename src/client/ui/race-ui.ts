@@ -6,11 +6,12 @@ import '../styles/race-ui.css';
 import '../styles/panes.css';
 
 import type { BoardRow, InitResponse, Live } from '../../shared/api';
-import { parFor } from '../../shared/race';
+import { parFor, workshopOf } from '../../shared/race';
 import type { RaceController, RaceState } from '../game/race';
 import { api } from './api';
 import { createChecklist } from './checklist';
 import { createCoach } from './coach';
+import { onConditionNote } from '../game/conditions';
 import { h, Skins } from './dom';
 import { displayMs, formatTime } from './format';
 import { createHud, type ControlId } from './hud';
@@ -100,7 +101,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     results: () => sheet.open('score'),
     flourish: () => modebar.openDecor(),
     finishBlocked: () => flashHint('It has to run true first. Press Run to test it.'),
-  }, parFor(init.challenge));
+  }, parFor(init.challenge), workshopOf(init.challenge));
   const letter = createLetter(
     skins,
     init.challenge,
@@ -138,6 +139,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
   function apply(): void {
     const shown: RaceState = state.phase === 'letter' && letterSeen ? { ...state, phase: 'diagnose' } : state;
     hud.render(shown, { sending, hintOverride });
+    letter.setRan(state.ran === true);
     const shownMs = displayMs(state, receivedAt, performance.now());
     hud.setClock(shownMs);
     checklist.setClock(formatTime(shownMs));
@@ -166,6 +168,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     wasFinished = finished;
   }
 
+  const offNote = onConditionNote(flashHint); // a workshop condition said no (the lamp is spent, the Helper is out, the key is stiff)
   const off = ctrl.onState(onState);
   apply();
   const tick = window.setInterval(() => {
@@ -189,6 +192,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     onChecklist: (cb) => checklist.onChange(cb),
     dispose() {
       off();
+      offNote();
       window.clearInterval(tick);
       window.clearTimeout(hintTimer);
       sheet.dispose();

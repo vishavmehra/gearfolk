@@ -15,6 +15,9 @@ export { CLEAN_BONUS, cleanStatsFrom, evidenceOf, isCleanRepair, medalFor, parFo
 export type { CleanStats } from './medals';
 // P2: the Sunday Grand Build (grand.ts).
 export { checkGrandBuild, GRAND_LETTER, GRAND_TASK, grandChallenge, grandSockets, grandStages, grandStagesDone, grandStart, isGrandBuildDay, stageTitle } from './grand';
+// Workshop conditions (conditions.ts): the day's modifier, its rules and its bonus.
+export { CONDITION_IDS, CONDITIONS, conditionBonus, conditionFor, FAIR_WEATHER, isConditionId, rulesOf, windThrough, workshopOf } from './conditions';
+export type { ConditionDef, ConditionId, ConditionRules } from './conditions';
 // Additive: what the content lets a day be (the machines, their repair sockets, the faults), for the splash, the bench and the tests.
 export { allFaults, eligibleMachines, repairSockets } from './faults';
 export type { Fault, Tone } from './faults';

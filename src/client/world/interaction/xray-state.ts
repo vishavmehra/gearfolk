@@ -21,7 +21,15 @@ export const xrayFlag: XRayFlag = state;
  * the gesture or the lens asks for it. This is a UI input, not machine state.
  */
 export function setXRayLens(on: boolean): void {
+  if (gate && !gate(on, lens)) return;
   lens = on;
+}
+
+let gate: ((on: boolean, wasOn: boolean) => boolean) | null = null;
+
+/** The race's workshop conditions may refuse a switch-on (Low lamp). Every input goes through `setXRayLens`, so one gate covers the lens button, the HUD and a replay. `null` removes it. */
+export function setXRayLensGate(next: ((on: boolean, wasOn: boolean) => boolean) | null): void {
+  gate = next;
 }
 
 export const isXRayLensOn = (): boolean => lens;
