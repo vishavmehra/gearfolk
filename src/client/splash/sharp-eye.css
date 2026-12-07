@@ -1,0 +1,238 @@
+/* Sharp Eye on the inline card. A small brass tab in the corner of the machine's window (it takes no room from the card's rows, so the Start medallion and the live
+   line stay where they are), and a chooser that covers the card while the player picks. Taps only, nothing scrolls, every target is at least 44 px.
+   Contrast: ink on brass 7:1, ink on cream 14:1, ink on lamp 11:1, cream on walnut 8:1, cream on teal 7:1. */
+
+/* ---- The tab in the window ---- */
+.sharp-tab {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  min-height: 44px;
+  max-width: 58%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px 4px 6px;
+  border: 3px solid var(--ink);
+  border-radius: var(--radius);
+  background: var(--brass);
+  color: var(--ink);
+  box-shadow: 0 2px 0 var(--shadow);
+  font: 400 1rem/1.1 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.sharp-tab:active {
+  transform: translateY(1px);
+}
+.sharp-tab[hidden] {
+  display: none;
+}
+.sharp-eye {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: block;
+}
+.sharp-eye svg,
+.sharp-glyph svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.sharp-lines {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.sharp-l1 {
+  font: 700 0.8125rem/1.1 var(--font-body);
+}
+.sharp-l2 {
+  font: 400 0.75rem/1.15 var(--font-body);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sharp-tab--locked,
+.sharp-tab--info {
+  background: var(--cream);
+}
+.sharp-tab--win {
+  background: var(--lamp);
+}
+.sharp-tab--miss {
+  background: var(--walnut);
+  border-color: var(--cream);
+  color: var(--cream);
+}
+/* A window with the tab keeps the day's stamp (Saboteur Saturday) clear of it. */
+.stage.has-sharp .stamp {
+  max-width: calc(42% - 8px);
+}
+.stage.has-sharp .stamp-credit {
+  min-width: 0;
+  max-width: 100%;
+}
+@media (max-height: 400px) {
+  /* The short card's stamp is one row and would squeeze the designer's name to "Fault by…" beside the tab: stack it, label over credit, and keep the label on one line. */
+  .stage.has-sharp .stamp {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .stage.has-sharp .stamp-label {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.8125rem;
+  }
+}
+
+/* ---- The chooser over the card ---- */
+.sharp {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  align-items: center;
+  padding: 6px;
+  background: rgb(42 26 15 / 0.86);
+}
+.sharp .sharp-card {
+  max-width: 560px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 6px 12px 10px;
+  display: grid;
+  gap: 6px;
+  border-radius: var(--radius-lg);
+}
+.sharp-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sharp-title {
+  margin: 0;
+  font: 400 1.375rem/1 var(--font-display);
+  color: var(--teal);
+}
+.sharp-x {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin-right: -8px;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: 700 1.75rem/1 var(--font-body);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.sharp-q {
+  margin: 0;
+  font: 700 0.875rem/1.3 var(--font-body);
+}
+.sharp-chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.sharp-chip {
+  position: relative;
+  width: 100%;
+  min-height: 48px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px 4px 6px;
+  border: 3px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--cream);
+  color: var(--ink);
+  font: 700 0.9375rem/1.15 var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.sharp-chip[aria-disabled='true'] {
+  cursor: default;
+}
+.sharp-chip.is-pick {
+  background: var(--lamp);
+  border-color: var(--ink);
+}
+.sharp-chip.is-answer {
+  border-color: var(--teal);
+  box-shadow: inset 0 0 0 2px var(--teal);
+}
+.sharp-chip.is-dim {
+  background: var(--paper-shade);
+  border-color: var(--paper-shade);
+}
+.sharp-glyph {
+  flex: none;
+  width: 32px;
+  height: 32px;
+}
+.sharp-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sharp-tag {
+  position: absolute;
+  right: 6px;
+  top: -9px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--teal);
+  color: var(--cream);
+  font: 700 0.6875rem/1.3 var(--font-body);
+  font-style: normal;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.sharp-foot {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sharp-note {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 400 0.8125rem/1.3 var(--font-body);
+  color: var(--walnut);
+}
+.sharp-note.is-error {
+  color: var(--ink);
+  font-weight: 700;
+}
+.sharp-go {
+  flex: none;
+  padding: 6px 14px;
+  font-size: 0.9375rem;
+}
+
+/* A short inline frame (the regular height): the chooser gives up a little padding. */
+@media (max-height: 400px) {
+  .sharp .sharp-card {
+    padding-block: 4px 8px;
+    gap: 4px;
+  }
+  .sharp-title {
+    font-size: 1.25rem;
+  }
+}

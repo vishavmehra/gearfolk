@@ -16,6 +16,7 @@ import type {
 import type { MachineId, RepairSymptom } from '../../shared/game/content';
 import { GUILDS, GUILD_LABELS, ORIGINALITY_MAX, RIBBON_MAX, STYLE_MAX } from '../../shared/lists';
 import { CLEAN_BONUS } from '../../shared/race';
+import { SHARP_EYE_CAP } from '../../shared/sharp-eye';
 import type { SolveStatus } from '../../shared/sim';
 import type { GrandStageView } from '../game/grand-plan';
 import type { RacePhase, RaceState } from '../game/race';
@@ -67,7 +68,7 @@ export function formatTime(ms: number): string {
 
 /** One line of the points table. */
 export interface PointsRow {
-  id: 'fix' | 'speed' | 'precision' | 'thrift' | 'flourish' | 'clean' | 'workshop' | 'originality' | 'ribbons' | 'other';
+  id: 'fix' | 'speed' | 'precision' | 'thrift' | 'flourish' | 'clean' | 'workshop' | 'sharp' | 'originality' | 'ribbons' | 'other';
   label: string;
   points: number;
   /** The most this line can give, when it has a fixed ceiling (P0: 300 + 250 + 150 + 100; style 50, originality 100, ribbons 50). */
@@ -93,6 +94,7 @@ export function pointsRows(card: ScoreCard): { rows: PointsRow[]; total: number;
   if (whole(card.flourish) > 0) rows.push({ id: 'flourish', label: 'Style', points: whole(card.flourish), max: STYLE_MAX });
   if (whole(card.clean) > 0) rows.push({ id: 'clean', label: 'Clean Repair', points: whole(card.clean), max: CLEAN_BONUS });
   if (whole(card.workshop) > 0) rows.push({ id: 'workshop', label: 'Workshop', points: whole(card.workshop) }); // the day's condition: counted in the total from the finish
+  if (whole(card.sharpEye?.bonus) > 0) rows.push({ id: 'sharp', label: 'Sharp Eye', points: whole(card.sharpEye?.bonus), max: SHARP_EYE_CAP });
   const total = whole(card.total);
   const base = rows.reduce((sum, r) => sum + r.points, 0);
   const originality: PointsRow | null =

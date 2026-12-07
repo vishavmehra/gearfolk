@@ -30,6 +30,7 @@ import { SEASON } from './season';
 import { wakeDistrict } from './town';
 import { challengeOf } from './challenge';
 import { resolvePost, viewerName } from './post';
+import { sharpEyeAtFinish } from './sharp-eye';
 import { touch } from './store';
 import { now, today } from './time';
 import { blankUser, loadUser, recordRankedDay, saveUser } from './user';
@@ -234,6 +235,11 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
           ...(isRareBuild(count, racers) ? { rareBuild: true } : {}),
         }),
   };
+  const sharp = await sharpEyeAtFinish(post.day, uid, challenge); // Sharp Eye: the bonus for a correct call, counted in the total from the finish
+  if (sharp) {
+    card.sharpEye = sharp;
+    card.total += sharp.bonus;
+  }
   await recordRank(post.day, uid, name, card, req, fp, ms, prev.guild);
 
   const rec = recordRankedDay(prev, post.day, card.total);

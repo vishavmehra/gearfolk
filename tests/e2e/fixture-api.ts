@@ -16,6 +16,9 @@ import type {
 import type { CabinetBadgeId, CabinetEarned } from '../../src/shared/badges';
 import { challengeFor, checkBuild, grandChallenge } from '../../src/shared/race';
 import type { ConditionId } from '../../src/shared/race';
+import { sharpEyeOptions } from '../../src/shared/race/sharp-eye';
+import { sharpEyeBonus } from '../../src/shared/sharp-eye';
+import type { SharpEyeResponse } from '../../src/shared/sharp-eye';
 import type { TownId } from '../../src/shared/content/towns';
 
 // A stub for the whole `/api` surface, so the e2e tests run against `vite preview` with no server. Every key of `ApiEndpoints`
@@ -38,6 +41,10 @@ export interface FixtureOptions {
   badges?: { held?: CabinetEarned; onFinish?: CabinetBadgeId[] };
   /** Forces the day's workshop condition: an id to carry that one (only the label and the rules change, the tray stays the day's own), `null` to carry none. Absent: the generator's own. */
   condition?: ConditionId | null;
+  /** Sharp Eye: `'open'` stubs the endpoints as the server serves them to a player who may still guess: a guess locks, Start shuts the guess, Finish reveals it. `'closed'` is a past day (revealed, with the crowd). Absent: the server says there is no Sharp Eye. */
+  sharpEye?: 'open' | 'closed';
+  /** A Saboteur Saturday stamp on the card, crediting this designer (`isSaboteurDay` and `saboteurCredit` on the init). */
+  saboteur?: string;
 }
 
 /** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
@@ -108,7 +115,7 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
   const challenge: Challenge = opts.condition === undefined ? base : opts.condition === null ? bare : { ...bare, condition: opts.condition };
   const otherDistrict = challenge.machine === 'winch' ? 'lighthouse' : 'winch'; // Saltwind: today's district wakes, the other one is already awake
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
-  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand ? { isGrandBuildDay: true } : {}), ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };
+  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand ? { isGrandBuildDay: true } : {}), ...(opts.saboteur ? { isSaboteurDay: true, saboteurCredit: opts.saboteur } : {}), ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };
   return {
     'GET /api/init': init,
     'POST /api/race/start': { ranked: opts.loggedIn, startedAt: 1_765_000_000_000 },
@@ -131,6 +138,8 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
     'POST /api/guild': { guild: 'brass' },
     'GET /api/tip': { tip: opts.tip ?? null },
     'GET /api/show': { show: null, now: Date.now() }, // no opening night unless a spec stubs one (tests/e2e/show.e2e.ts)
+    'GET /api/init/inline': init,
+    'GET /api/sharp-eye': { day: DAY, status: 'off' },
     'GET /api/stats': { season: 1, daysRaced: 3, seasonTotal: 1_900, best: 740, longestStreak: 3, last14: Array(14).fill(false), ...(opts.badges?.held ? { badges: opts.badges.held } : {}) },
   };
 }
@@ -142,15 +151,55 @@ export interface ApiLog {
   bodies<T>(key: keyof ApiEndpoints): T[];
 }
 
+/** Sharp Eye as a small state machine over the same four options the server picks: guess once, Start locks, Finish reveals. The answer is only in `reveal`, as on the server. */
+function sharpEyeStub(challenge: Challenge, day: DayKey, mode: 'open' | 'closed'): { state: () => SharpEyeResponse; pick: (id: string) => SharpEyeResponse | null; start: () => void; finish: () => { called: boolean; bonus: number; answer: string } | undefined } {
+  const options = sharpEyeOptions(challenge) ?? [];
+  let guess: string | undefined;
+  let started = false;
+  let finished = false;
+  const reveal = (): SharpEyeResponse => {
+    const called = guess === challenge.faultySocket;
+    return { day, status: 'revealed', options, ...(guess ? { guess } : {}), reveal: { answer: challenge.faultySocket, called, bonus: finished ? sharpEyeBonus(called) : 0, ...(mode === 'closed' ? { crowd: { pct: 41, guesses: 29 } } : {}) } };
+  };
+  const state = (): SharpEyeResponse => (mode === 'closed' || finished ? reveal() : { day, status: guess || started ? 'locked' : 'open', options, ...(guess ? { guess } : {}) });
+  return {
+    state,
+    pick: (id) => {
+      if (guess || started || !options.some((o) => o.id === id)) return null;
+      guess = id;
+      return state();
+    },
+    start: () => void (started = true),
+    finish: () => {
+      finished = true;
+      if (!guess) return undefined;
+      return { called: guess === challenge.faultySocket, bonus: sharpEyeBonus(guess === challenge.faultySocket), answer: challenge.faultySocket };
+    },
+  };
+}
+
 /** Installs the stub on `page`. Call before `page.goto`. Unknown `/api` routes answer 404 with an ErrorResponse body. Returns the log of what was asked. */
 export async function installApiFixture(page: Page, opts: FixtureOptions = { loggedIn: true }): Promise<ApiLog> {
   const table = answers(opts);
+  const sharp = opts.sharpEye ? sharpEyeStub(table['GET /api/init']?.challenge ?? challengeOf(opts.day), opts.day ?? DEFAULT_DAY, opts.sharpEye) : undefined;
   const log: ApiLog = { calls: [], bodies: (key) => log.calls.filter((c) => c.key === key).map((c) => c.body as never) };
   await page.route('**/api/**', async (route: Route) => {
     const req = route.request();
     const url = new URL(req.url());
     const key = `${req.method()} ${url.pathname}` as keyof ApiEndpoints;
     log.calls.push({ key, body: req.postDataJSON() ?? undefined });
+    if (sharp && key === 'GET /api/sharp-eye') return void (await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sharp.state()) }));
+    if (sharp && key === 'POST /api/sharp-eye') {
+      const next = sharp.pick(String((req.postDataJSON() as { pick?: unknown } | null)?.pick));
+      return void (await route.fulfill({ status: next ? 200 : 409, contentType: 'application/json', body: JSON.stringify(next ?? { error: 'the guess is shut' }) }));
+    }
+    if (sharp && key === 'POST /api/race/start') sharp.start();
+    if (sharp && key === 'POST /api/race/finish') {
+      const result = sharp.finish();
+      const ranked = { ...(table['POST /api/race/finish'] as FinishResponse) };
+      ranked.card = { ...ranked.card, ...(result ? { sharpEye: result, total: ranked.card.total + result.bonus } : {}) };
+      return void (await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ranked) }));
+    }
     if (!(key in table)) {
       await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: `no fixture for ${key}` }) });
       return;

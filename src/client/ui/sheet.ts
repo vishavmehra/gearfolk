@@ -20,6 +20,7 @@ import { prefs as sharedPrefs, type PrefsStore } from './prefs';
 import { createRibbonsPane } from './ribbons';
 import { createSaboteurPane } from './saboteur';
 import { createSettings } from './settings';
+import { sharpEyeLine } from './sharp-eye';
 import { shareView } from './share';
 import { createStatsPane } from './stats';
 import { store } from './storage';
@@ -233,12 +234,15 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     timeLine.append(h('span', '', 'Your time'), h('strong', '', formatTime(card.ms)));
     const fixNote = fixClassLine(card);
     const day = workshopOf(init.challenge); // the day's condition names the Workshop row: its bonus is in the total
+    const sharpNote = card.sharpEye ? h('li', 'gf-row-sub', sharpEyeLine(card.sharpEye)) : null; // Sharp Eye: the call, under its row (a miss has no row: the line closes the list)
     rowsList.replaceChildren(
       ...rows.flatMap((r) => {
         const li = pointsRow(r.label, r.points, r.max, r.id);
         if (r.id === 'workshop' && day?.id) return [li, h('li', 'gf-row-sub', `${day.name}: ${day.rule}`)];
+        if (r.id === 'sharp' && sharpNote) return [li, sharpNote];
         return r.id === 'fix' && fixNote ? [li, h('li', 'gf-row-sub', fixNote)] : [li];
-      })
+      }),
+      ...(sharpNote && !rows.some((r) => r.id === 'sharp') ? [sharpNote] : [])
     );
     const hint = typeof ctrl.armDecor === 'function' ? styleHint(card) : null; // the tip is only for a bench that can place flourishes
     styleNote.textContent = hint ?? '';

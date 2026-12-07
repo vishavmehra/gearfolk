@@ -8,6 +8,7 @@ import type { BadgeId } from './lists';
 import type { TownId } from './content/towns';
 import type { ShowResponse } from './show';
 import type { ConditionId } from './race/conditions';
+import type { SharpEyeRequest, SharpEyeResponse, SharpEyeResult } from './sharp-eye';
 
 /** A UTC calendar day, `YYYY-MM-DD`. */
 export type DayKey = string;
@@ -136,6 +137,8 @@ export interface ScoreCard {
   medal?: Medal;
   /** The Clean Repair bonus (points, already in `total`): present only when the run used no X-ray, no Helper and made one Run. Its presence is the Clean Repair seal. */
   clean?: number;
+  /** Sharp Eye (round 4): the player's call on which part was at fault, with its bonus (already in `total`). Only for a ranked finisher who guessed. */
+  sharpEye?: SharpEyeResult;
 }
 
 // ---- Endpoints -----------------------------------------------------------------------------------------------------------
@@ -689,4 +692,8 @@ export interface ApiEndpoints {
   'GET /api/tip': { req: { day?: DayKey }; res: TipResponse };
   'GET /api/show': { req: void; res: ShowResponse };
   'POST /api/remind': { req: RemindRequest; res: RemindResponse };
+  /** `/api/init` for the inline card: the same answer without the faulty part, the repair sockets and the tray (Sharp Eye, round 4). */
+  'GET /api/init/inline': { req: void; res: InitResponse };
+  'GET /api/sharp-eye': { req: void; res: SharpEyeResponse };
+  'POST /api/sharp-eye': { req: SharpEyeRequest; res: SharpEyeResponse };
 }
