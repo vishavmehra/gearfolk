@@ -11,8 +11,8 @@ export const SEASON = 1;
 const BOARD_N = 10;
 
 /** The top of the season table, best first. `ms` is 0 on these rows: the season ranks by points. */
-async function seasonBoard(): Promise<BoardRow[]> {
-  const rows = await redis.zRange(k.season(SEASON), 0, BOARD_N - 1, { by: 'rank', reverse: true });
+export async function seasonBoard(n = BOARD_N): Promise<BoardRow[]> {
+  const rows = await redis.zRange(k.season(SEASON), 0, n - 1, { by: 'rank', reverse: true });
   const recs = await Promise.all(rows.map((r) => redis.hGetAll(k.user(r.member))));
   return rows.map((r, i) => {
     const guild = recs[i]?.guild;

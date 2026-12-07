@@ -8,5 +8,5 @@ import { hostTown } from './settings';
 export async function challengeOf(day: DayKey): Promise<Challenge> {
   const s = await seasonStart();
   const start = s <= day ? s : day;
-  return (await saboteurPick(day, start))?.challenge ?? challengeFor(day, start, await hostTown());
+  return (await saboteurPick(day, start))?.challenge ?? challengeFor(day, start, await hostTown(day));
 }

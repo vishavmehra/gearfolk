@@ -12,6 +12,7 @@ import { challengeOf } from './challenge';
 import { refreshFlair } from './flair';
 import { crownedGuild, recomputeCup, refreshGuildScore } from './guild';
 import { k } from './keys';
+import { recordLeague } from './league';
 import { ribbonPoints } from './ribbons';
 import { SEASON } from './season';
 import { touch } from './store';
@@ -144,6 +145,7 @@ export async function closeDay(day: DayKey): Promise<Closing> {
 
   await Promise.all([...new Set(done.map((d) => d.guild).filter((g): g is Guild => g !== undefined))].map((g) => refreshGuildScore(day, g)));
   await recomputeCup(day);
+  await recordLeague(day, done.map((d) => d.total)); // the Town League (global Redis); never throws
 
   // How the subreddit solved it: the share of finishers that seated each tray part on the faulty socket.
   const classes = classifyTray(challenge);

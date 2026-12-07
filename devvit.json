@@ -22,7 +22,8 @@
   "scheduler": {
     "tasks": {
       "rollover": { "endpoint": "/internal/cron/rollover", "cron": "0 0 * * *" },
-      "race-post": { "endpoint": "/internal/cron/race-post" }
+      "race-post": { "endpoint": "/internal/cron/race-post" },
+      "opening-night": { "endpoint": "/internal/cron/opening-night", "cron": "0 20 * * *" }
     }
   },
   "settings": {
@@ -62,6 +63,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/close-day"
+      },
+      {
+        "label": "Gearfolk: start opening night now (test)",
+        "description": "Play the season-finale show on every open Gearfolk post in 15 seconds, for testing",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/opening-night"
       }
     ]
   },

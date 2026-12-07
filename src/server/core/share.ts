@@ -71,6 +71,7 @@ export async function shareScore(): Promise<ShareResponse> {
 export async function dropComment(commentId: string, postId: string): Promise<void> {
   const info = await redis.hGetAll(k.post(postId));
   if (!info.day) return;
+  await redis.del(k.tip(info.day)); // a deleted comment may have been the cached tip: the next bench asks again
   if (info.sticky === commentId) await redis.hDel(k.post(postId), ['sticky']);
   const shares = await redis.hGetAll(k.share(info.day));
   const gone = Object.keys(shares).filter((uid) => shares[uid] === commentId);

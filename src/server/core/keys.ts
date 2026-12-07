@@ -34,5 +34,6 @@ export const k = {
   sab: (sat: DayKey) => `sab:${sat}`, // designer uid -> JSON design (P2)
   sabv: (sat: DayKey) => `sabv:${sat}`, // designer uid -> votes (P2)
   sabu: (sat: DayKey, uid: string) => `sabu:${sat}:${uid}`, // designer uid -> '1' for each vote this voter cast (P2)
+  tip: (d: DayKey) => `tip:${d}`, // the day's townsfolk tip as JSON, cached for TIP_TTL seconds (P1.9)
   sabPick: (sat: DayKey) => `sabpick:${sat}`, // JSON of the chosen design and its challenge (P2)
 } as const;

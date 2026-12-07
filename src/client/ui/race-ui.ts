@@ -7,6 +7,7 @@ import '../styles/panes.css';
 
 import type { BoardRow, InitResponse, Live } from '../../shared/api';
 import type { RaceController, RaceState } from '../game/race';
+import { api } from './api';
 import { createCoach } from './coach';
 import { h, Skins } from './dom';
 import { displayMs } from './format';
@@ -15,6 +16,7 @@ import { createLetter } from './letter';
 import { createModebar } from './modebar';
 import type { Session, Tab } from './pane';
 import { createSheet } from './sheet';
+import { createTownsfolk } from './townsfolk';
 
 export interface RaceUiHandle {
   /** Replaces the board and live line (feed it the realtime `FinishMessage`: `top` and `live`). */
@@ -116,7 +118,9 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
   });
   const coach = createCoach(skins, hud.controls, () => rootEl.classList.toggle('is-coaching', !coach.el.hidden));
 
-  const rootEl = h('div', 'gf-root', hud.el, coach.el, modebar.el, letter.el, sheet.el);
+  const townsfolk = createTownsfolk(init.postDay, () => api('GET /api/tip', { day: init.postDay }));
+
+  const rootEl = h('div', 'gf-root', hud.el, coach.el, townsfolk.el, modebar.el, letter.el, sheet.el);
   root.append(rootEl);
 
   /** The state the HUD draws: once the letter is dismissed, a stalled `letter` phase counts as the first working phase. */
@@ -126,6 +130,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     hud.setClock(displayMs(state, receivedAt, performance.now()));
     sheet.setState(state);
     modebar.setState(state);
+    townsfolk.setState(state);
     const playing = shown.phase === 'diagnose' || shown.phase === 'fixing' || shown.phase === 'runsTrue';
     if (letterSeen && playing && !letter.isOpen() && !sheet.isOpen()) coach.start();
     coach.observe(state);
@@ -160,6 +165,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
       window.clearTimeout(hintTimer);
       sheet.dispose();
       modebar.dispose();
+      townsfolk.dispose();
       coach.dispose();
       skins.dispose();
       rootEl.remove();

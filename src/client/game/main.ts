@@ -31,6 +31,7 @@ import { installFlowUi } from '../world/ui/index.js';
 import { commandClock, installTouch } from '../touch/index.js';
 import type { BenchView, Touch } from '../touch/index.js';
 import { mountRaceUi } from '../ui/race-ui.js';
+import { playFanfare, watchShow } from '../show/index.js';
 import { getBlueprint } from '../../shared/content/blueprints/index.js';
 import type { InitResponse } from '../../shared/api.js';
 import { callApi } from './api.js';
@@ -120,7 +121,7 @@ async function installRace(
   budget: RenderBudget,
   gate: RenderGate,
   init: InitResponse,
-): Promise<{ controller: RaceControllerHandle; gameplay: Gameplay; bench: RaceBench; decor: DecorBench | undefined }> {
+): Promise<{ controller: RaceControllerHandle; gameplay: Gameplay; bench: RaceBench; decor: DecorBench | undefined; audio: AudioEngine }> {
   const session = new GameSession({ storage: null });
   session.beginRace();
   session.setSetting('easySnap', true); // touch first: a part released near its socket seats
@@ -163,7 +164,7 @@ async function installRace(
     },
   });
   claimAnchorTaps(gameWorld, controller, decor);
-  return { controller, gameplay, bench, decor };
+  return { controller, gameplay, bench, decor, audio };
 }
 
 /**
@@ -241,7 +242,7 @@ try {
     }
     mark('init');
     say('Setting out today\'s repair…');
-    const { controller, gameplay, bench, decor } = await installRace(world, materials, texturesReady, budget, gate, init);
+    const { controller, gameplay, bench, decor, audio } = await installRace(world, materials, texturesReady, budget, gate, init);
     // The panels first: the controller replays its current state to a panel that subscribes, and its first state is `loading`.
     const panels = mountRaceUi(document.body, controller, init);
     bench.onWind(panels.setWind);
@@ -257,6 +258,8 @@ try {
     });
     // Another player's finish moves the board at once (the sheet's Board tab also reads `/api/board` when it opens).
     if (init.postDay === init.today) watchBoard(init.challenge.day, panels.pushBoard);
+    // Opening night: the show plays over the 3D view, never over a race on the clock (the letter, the first look and the finished card are fine). The fanfare is the game's alone.
+    watchShow({ canPlay: () => ['loading', 'letter', 'finished'].includes(controller.snapshot().phase), fanfare: () => playFanfare(audio) });
     debugHandle = { ...gameplay.debug(), race: controller, touch, probe: benchProbe(world, view), decor: { points: () => decor?.screenPoints(world!.camera, window.innerWidth, window.innerHeight) ?? [] } };
     if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __world: world, __gf: debugHandle }); // opt-in QA hook: set before the bench is loaded
     try {

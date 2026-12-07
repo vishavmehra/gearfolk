@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GazetteResponse, InitResponse } from '../../src/shared/api';
 import { hostTown, modSettings } from '../../src/server/core/settings';
+import { addDays } from '../../src/server/core/time';
 import { call } from './call';
 import { DAY, fake, fakeRace, openPost, resetWorld } from './harness';
 
@@ -55,10 +56,18 @@ describe('the hosting town', () => {
     expect(await modSettings()).toEqual({ postHourUtc: 0 });
   });
 
-  it('rotates by season: the first season is Tockton', async () => {
+  it('rotates by the season the day falls in (src/shared/season.ts): the first season is Tockton, the second Saltwind, and a past day keeps its own season\'s town', async () => {
     fake.settings.values.town = 'rotate';
-    expect(await hostTown()).toBe('tockton'); // SEASON is 1 (odd); an even season would be Saltwind (resolveTown, tests/shared/content/towns.test.ts)
+    expect(await hostTown()).toBe('tockton'); // no cfg.seasonStart yet: today starts season 1
     expect((await call<InitResponse>('GET', '/api/init')).json.settings).toEqual({ postHourUtc: 0 });
+    await fake.redis.hSet('cfg', { seasonStart: addDays(DAY, -14) }); // today is the first day of season 2
+    expect(await hostTown()).toBe('saltwind');
+    expect(await hostTown(addDays(DAY, -1))).toBe('tockton'); // yesterday was the last day of season 1
+    expect(await hostTown(addDays(DAY, 13))).toBe('saltwind');
+    expect(await hostTown(addDays(DAY, 14))).toBe('tockton'); // season 3
+    expect((await call<InitResponse>('GET', '/api/init')).json.settings).toEqual({ postHourUtc: 0, town: 'saltwind' });
+    fake.settings.values.town = 'saltwind';
+    expect(await hostTown(addDays(DAY, -1)), 'a fixed town is the same in every season').toBe('saltwind');
   });
 });
 
