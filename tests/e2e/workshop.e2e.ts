@@ -1,5 +1,5 @@
 import { test, expect, type Locator, type Page } from '@playwright/test';
-import { CONDITIONS, FAIR_WEATHER, FOG_LINE } from '../../src/shared/race/conditions';
+import { CONDITIONS, FOG_LINE } from '../../src/shared/race/conditions';
 import type { ConditionId } from '../../src/shared/race/conditions';
 import { installApiFixture, installDevvitStub } from './fixture-api';
 
@@ -92,11 +92,11 @@ test.describe('workshop conditions: the splash', () => {
     });
   }
 
-  test('a Monday with no condition shows Fair weather', async ({ page }, info) => {
-    await installApiFixture(page, { loggedIn: true, condition: null });
+  test('a Monday shows Fair weather', async ({ page }, info) => {
+    await installApiFixture(page, { loggedIn: true, condition: 'fair_weather' });
     await installDevvitStub(page);
     await page.goto('/splash.html');
-    await expect(page.locator('#cond')).toContainText(FAIR_WEATHER.name);
+    await expect(page.locator('#cond')).toContainText(CONDITIONS.fair_weather.name);
     await page.screenshot({ path: `${SHOTS}/workshop-${info.project.name}-splash-fair.png` });
   });
 });

@@ -5,7 +5,6 @@ import {
   CONDITION_IDS,
   CONDITIONS,
   CROWDED_EXTRA,
-  FAIR_WEATHER,
   FOG_LINE,
   LOW_LAMP_USES,
   STIFF_SLACK,
@@ -69,17 +68,20 @@ describe('seeding and determinism', () => {
       expect(def.bonus).toBeGreaterThan(0);
       for (const text of [def.name, def.flavour, def.rule]) expect(text).not.toMatch(/https?:|www\./i);
     }
-    expect(FAIR_WEATHER).toMatchObject({ name: 'Fair weather', bonus: 0 });
+    expect(CONDITIONS.fair_weather).toMatchObject({ name: 'Fair weather', bonus: 5 }); // Monday's: gentle, a token bonus and no rule against the player
   });
 });
 
 describe('the weekday ramp', () => {
-  it('is no condition on a Monday (shown as Fair weather) and none on a Sunday', () => {
+  it('carries the gentle Fair weather on every Monday, so every repair day shows a chip, and none on a Sunday', () => {
+    expect(byWeekday(MON).length).toBeGreaterThan(50);
     for (const c of byWeekday(MON)) {
-      expect(c.condition, c.day).toBeUndefined();
-      expect(workshopOf(c), c.day).toBe(FAIR_WEATHER);
+      expect(c.condition, c.day).toBe('fair_weather');
+      expect(workshopOf(c), c.day).toBe(CONDITIONS.fair_weather);
     }
+    for (const w of [2, 3, 4, 5, 6]) for (const c of byWeekday(w)) expect(workshopOf(c), c.day).toBeDefined(); // some condition shows on Tuesday to Saturday too
     for (const c of byWeekday(SUN)) expect(c.condition, c.day).toBeUndefined();
+    expect(rampOf(MON)).toEqual(['fair_weather']);
   });
 
   it('never puts a condition on a Grand Build Sunday, and the Grand Build challenge shows none', () => {
@@ -105,11 +107,11 @@ describe('the weekday ramp', () => {
     }
   });
 
-  it('gets harder through the week: the mean bonus rises every day from Tuesday to Saturday', () => {
-    const means = [2, 3, 4, 5, 6].map((w) => mean(rampOf(w).map((id) => CONDITIONS[id].bonus)));
-    for (let i = 1; i < means.length; i++) expect(means[i], `weekday ${i + 2}`).toBeGreaterThan(means[i - 1]);
-    const served = [2, 3, 4, 5, 6].map((w) => mean(byWeekday(w).map((c) => conditionBonus(c.condition))));
-    for (let i = 1; i < served.length; i++) expect(served[i], `served weekday ${i + 2}`).toBeGreaterThan(served[i - 1]);
+  it('gets harder through the week: the mean bonus rises every day from Monday to Saturday', () => {
+    const means = [1, 2, 3, 4, 5, 6].map((w) => mean(rampOf(w).map((id) => CONDITIONS[id].bonus)));
+    for (let i = 1; i < means.length; i++) expect(means[i], `weekday ${i + 1}`).toBeGreaterThan(means[i - 1]);
+    const served = [1, 2, 3, 4, 5, 6].map((w) => mean(byWeekday(w).map((c) => conditionBonus(c.condition))));
+    for (let i = 1; i < served.length; i++) expect(served[i], `served weekday ${i + 1}`).toBeGreaterThan(served[i - 1]);
   });
 
   it('keeps Saturday the hardest: its worst day outweighs Tuesday\'s best, and it carries the biggest bonus', () => {
@@ -206,6 +208,10 @@ describe('the rules a condition sets', () => {
     expect(rulesOf(undefined)).toEqual({ xrayUses: Infinity, helper: true, windSlack: 0, fog: false, extraDecoys: 0 });
   });
 
+  it('sets nothing at all for Fair weather: a gentle day is the day as usual', () => {
+    expect(rulesOf('fair_weather')).toEqual(rulesOf(undefined));
+  });
+
   it('sets one thing for each condition and leaves the rest alone', () => {
     expect(rulesOf('low_lamp')).toEqual({ xrayUses: LOW_LAMP_USES, helper: true, windSlack: 0, fog: false, extraDecoys: 0 });
     expect(rulesOf('no_helper')).toEqual({ xrayUses: Infinity, helper: false, windSlack: 0, fog: false, extraDecoys: 0 });
@@ -240,6 +246,7 @@ describe('the bonus', () => {
       expect(conditionBonus(id)).toBe(CONDITIONS[id].bonus);
     }
     expect(conditionBonus(undefined)).toBe(0);
+    expect(CONDITIONS.fair_weather.bonus).toBe(Math.min(...CONDITION_IDS.map((id) => CONDITIONS[id].bonus))); // the gentlest day pays the least
   });
 
   it('is counted in the score card total, a practice of the day too, and shown as its own number', () => {

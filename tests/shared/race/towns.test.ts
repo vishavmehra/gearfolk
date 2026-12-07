@@ -17,8 +17,10 @@ describe('Tockton days are the days they always were', () => {
     const days = Array.from({ length: 400 }, (_, i) => challengeFor(new Date(Date.UTC(2026, 11, 6 + i)).toISOString().slice(0, 10), season));
     // The digest of the generator's output, taken over the JSON of every challenge. It was 2563435777 at 9a6b35f (before towns) and moved once, with the workshop
     // conditions: each day now carries its `condition`, and the 55 crowded-tray days hold two more decoys. The other 345 days are the old challenges plus that field
-    // (checked against the generator at e0aafeb), and the towns work still moves nothing: this digest only moves again if a day does.
-    expect(fnv1a(JSON.stringify(days))).toBe(585746181);
+    // (checked against the generator at e0aafeb), and the towns work still moves nothing: this digest only moves again if a day does. It moved a second time when
+    // Monday gained the gentle Fair weather condition (57 days gain `condition: 'fair_weather'`; with that one field taken off again the digest is still 585746181, so no
+    // machine, fault, tray or letter moved).
+    expect(fnv1a(JSON.stringify(days))).toBe(2143212907);
     expect(days.slice(0, 8).map((c) => `${c.day} ${c.machine} ${c.faultyPartId} ${c.faultySocket}`)).toEqual([
       '2026-12-06 well gear_spur_18_m1_brass cam_gear',
       '2026-12-07 windmill gear_spur_12_m1_brass gear_24',
