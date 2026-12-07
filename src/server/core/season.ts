@@ -1,6 +1,7 @@
 import { redis } from '@devvit/web/server';
 import type { BoardRow, StatsResponse } from '../../shared/api';
 import { isGuild } from '../../shared/lists';
+import { badgesOf } from './badges';
 import { k } from './keys';
 import { needUser } from './post';
 import { today } from './time';
@@ -35,5 +36,6 @@ export async function stats(): Promise<StatsResponse> {
     ...(rec.daysRaced > 0 ? { average: Math.round(rec.seasonTotal / rec.daysRaced) } : {}),
     ...(asc !== undefined ? { seasonRank: size - asc } : {}),
     seasonBoard: board,
+    badges: await badgesOf(uid), // the Tinkerer's cabinet (never throws)
   };
 }

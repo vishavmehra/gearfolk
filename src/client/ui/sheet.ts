@@ -9,6 +9,7 @@ import type { RaceController, RaceState } from '../game/race';
 import { api, ApiError } from './api';
 import { button, h, PAPER_INSET, setEnabled, type Skins } from './dom';
 import { boardView, fixClassLine, formatTime, liveLine, MACHINE_TITLES, originalityNote, pointsRows, standingLine, styleHint } from './format';
+import { createNewBadge } from './cabinet';
 import { createGuildKit } from './guild';
 import { createTip, type Pane, type PaneCtx, type Session, type Tab } from './pane';
 import { createRemind } from './remind';
@@ -117,6 +118,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
   stamp.hidden = true;
   const pendingBox = h('section', 'gf-pending');
   const scoreTiles = createTiles(pctx, (next) => sheet.open(next));
+  const newBadge = createNewBadge(pctx); // the Tinkerer's cabinet: badges this finish earned
   const shareBtn = button('gf-primary', '', () => void share());
   skins.plaque(shareBtn);
   const shareNote = h('p', 'gf-note', '');
@@ -129,6 +131,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     'div',
     'gf-pane',
     standing,
+    newBadge.el,
     timeLine,
     rowsList,
     styleNote,
@@ -427,6 +430,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     setState(s) {
       if (s.card === card) return;
       card = s.card;
+      newBadge.show(s.newBadges ?? []);
       if (!card && tab === 'score') tab = 'board';
       if (!el.hidden || card) draw();
     },

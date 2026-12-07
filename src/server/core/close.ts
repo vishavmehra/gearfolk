@@ -7,6 +7,7 @@ import type { DayKey, GazetteData, GazetteHonour, Guild, ScoreCard } from '../..
 import { BADGES, isGuild } from '../../shared/lists';
 import type { BadgeId } from '../../shared/lists';
 import { classifyTray, isRareBuild, originalityPoints } from '../../shared/race';
+import { awardAtClose } from './badges';
 import { boardScore } from './board';
 import { challengeOf } from './challenge';
 import { refreshFlair } from './flair';
@@ -97,6 +98,7 @@ export async function closeDay(day: DayKey): Promise<Closing> {
   const ids = await finishers(day);
   if (ids.length === 0) {
     await applyBadges(day, {}); // a quiet day still takes yesterday's badges away
+    await awardAtClose(day); // the cabinet: a Saturday's Saboteur and a week's crown do not need a finisher that day
     return { rareFinders: [], solutions: [], badges: [], ribbonsPodium: [] };
   }
   const n = ids.length;
@@ -173,6 +175,7 @@ export async function closeDay(day: DayKey): Promise<Closing> {
   set('streak', streakTop[0] && streakTop[0].score >= 2 ? streakTop[0].member : undefined);
   set('rare', rares[0]?.uid);
   await applyBadges(day, winners);
+  await awardAtClose(day); // the cabinet: the podium, the Saboteur's designer, the cup's crown (never throws)
 
   return {
     rareBuild,

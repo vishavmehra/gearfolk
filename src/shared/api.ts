@@ -3,6 +3,7 @@
 // Frozen for P0: add optional fields if you must, never rename or remove one without telling the integrator.
 
 import type { MachineId, RepairSymptom } from './game/content';
+import type { CabinetBadgeId, CabinetEarned } from './badges';
 import type { BadgeId } from './lists';
 import type { TownId } from './content/towns';
 import type { ShowResponse } from './show';
@@ -218,6 +219,8 @@ export interface FinishResponse {
   board: BoardRow[];
   /** The live line after this run. */
   live: Live;
+  /** The Tinkerer's cabinet badges this finish earned for the first time (ranked runs only); absent when there are none. */
+  newBadges?: CabinetBadgeId[];
 }
 
 /** GET /api/board?day=YYYY-MM-DD (day defaults to today). */
@@ -460,6 +463,8 @@ export interface StatsResponse {
   seasonRank?: number;
   /** The top of the season table, best first. */
   seasonBoard?: BoardRow[];
+  /** The Tinkerer's cabinet: each badge the player holds, with the day it was earned. */
+  badges?: CabinetEarned;
 }
 
 /** One build on the ribbons gallery (P1.3): enough to show a card and to re-seat the build on the viewer's bench. */
