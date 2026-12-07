@@ -57,6 +57,6 @@ describe('the score card', () => {
 
   it('says nothing about Sharp Eye to a player who did not guess', () => {
     finishWith(CARD);
-    expect(root.textContent).not.toMatch(/Sharp Eye|Not this time/);
+    expect(rows().join(' ')).not.toMatch(/Sharp Eye|Not this time/); // the score rows only: the cabinet in the Season pane names a Sharp Eye badge
   });
 });
