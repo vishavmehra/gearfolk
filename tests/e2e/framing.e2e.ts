@@ -6,7 +6,7 @@ import { challengeOf, installApiFixture, SEASON_START } from './fixture-api';
 
 // How big each of the six machines stands on the screen, and what lies over it. On a phone held upright a machine fills at least 40% of the window's height or 55% of its
 // width, the whole tray is on the screen under the thumb zone, and the page's own cards (timer, hint slip, medallions) do not cover the machine. Desktop must show the whole
-// machine too. Screenshots go to `E2E_SHOTS` as `bench-<machine>-<project>-<E2E_TAG>.png`; the measured boxes are printed as `FRAMING {...}`.
+// machine too, with no card over it at all. Screenshots go to `E2E_SHOTS` as `bench-<machine>-<project>-<E2E_TAG>.png`; the measured boxes are printed as `FRAMING {...}`.
 
 const SHOTS = process.env.E2E_SHOTS ?? 'test-results/shots';
 const TAG = process.env.E2E_TAG ?? 'after';
@@ -65,7 +65,7 @@ test.describe('machine size and clearance on the bench', () => {
       const w = m.x1 - m.x0;
       const h = m.y1 - m.y0;
       const covers = await rectsOf(page);
-      const covered = covers.filter((c) => overlap(m, c) > 200).map((c) => c.sel); // a card's edge may touch a weathervane's tip: more than 200 px2 is a cover
+      const covered = covers.filter((c) => overlap(m, c) > (phone ? 200 : 0)).map((c) => c.sel); // phone: a card's edge may touch a weathervane's tip (more than 200 px2 is a cover); desktop: not by a pixel
       const tray = (await gf(page, (g) => g.probe.parts())).filter((p) => p.socket === null);
       const lost: string[] = tray.filter((p) => p.at.x < 0 || p.at.x > view.width || p.at.y < 0 || p.at.y > view.height || covers.some((c) => p.at.x >= c.x0 && p.at.x <= c.x1 && p.at.y >= c.y0 && p.at.y <= c.y1)).map((p) => p.partId);
       // The winding dial is hidden until the player winds, but it takes its place over the dock then: the machine and the tray must stay clear of it (and of the dock).
@@ -91,7 +91,7 @@ test.describe('machine size and clearance on the bench', () => {
       expect(m.x1, 'inside the window, right').toBeLessThanOrEqual(view.width);
       expect(m.y0, 'inside the window, top').toBeGreaterThanOrEqual(0);
       expect(m.y1, 'inside the window, bottom').toBeLessThanOrEqual(view.height);
-      if (phone) expect(covered, 'nothing of the page lies over the machine').toEqual([]); // desktop: the hint banner touches the belfry vane and the music-box lid by a few pixels (as before this lane)
+      expect(covered, 'nothing of the page lies over the machine').toEqual([]); // the desktop too: the hint slip stands in the top band, clear of the belfry vane and the music-box lid
       expect(hidden, 'the machine stays clear of the dock and of the wind dial').toBe(0);
       if (phone) expect(wind !== null, 'the wind dial is there for the machines wound by hand only').toBe(WOUND_BY_HAND.has(machine));
       expect(lost, 'every tray part is on the screen and clear of the page controls').toEqual([]);

@@ -12,8 +12,10 @@ import { boardView, fixClassLine, formatTime, liveLine, MACHINE_TITLES, original
 import { createGuildKit } from './guild';
 import { createTip, type Pane, type PaneCtx, type Session, type Tab } from './pane';
 import { createRemind } from './remind';
+import { prefs as sharedPrefs, type PrefsStore } from './prefs';
 import { createRibbonsPane } from './ribbons';
 import { createSaboteurPane } from './saboteur';
+import { createSettings } from './settings';
 import { shareView } from './share';
 import { createStatsPane } from './stats';
 import { store } from './storage';
@@ -49,7 +51,7 @@ const TITLES: Readonly<Record<Tab, string>> = {
   saboteur: 'Saboteur Saturday',
 };
 
-export function createSheet(skins: Skins, ctrl: RaceController, init: InitResponse, session: Session, onClosed: () => void): Sheet {
+export function createSheet(skins: Skins, ctrl: RaceController, init: InitResponse, session: Session, onClosed: () => void, prefs: PrefsStore = sharedPrefs): Sheet {
   const me = init.user;
   const sharedKey = `gearfolk:shared:${init.postDay}:${me?.name ?? ''}`;
   let tab: Tab = 'board';
@@ -171,6 +173,9 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
   flair.querySelector('.gf-flair-label')?.setAttribute('id', 'gf-flair-label');
   flair.hidden = me === null;
 
+  // ---- settings: Vibration and Town lights (a race cannot open the 3D Pause panel)
+  const settings = createSettings(prefs);
+
   const body = h(
     'div',
     'gf-content',
@@ -180,7 +185,8 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     scorePane,
     boardPane,
     pageHost,
-    flair
+    flair,
+    settings.el
   );
   const panel = h('section', 'gf-card gf-sheet', body);
   panel.setAttribute('role', 'dialog');
@@ -320,6 +326,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
       repaintSeal();
     }
     flair.hidden = me === null || page || tab === 'guild' || tab === 'stats';
+    settings.el.hidden = page || tab === 'guild' || tab === 'stats';
     drawScore();
     drawShare();
     drawBoard();
@@ -430,6 +437,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     },
     dispose() {
       stopPoll();
+      settings.dispose();
       for (const p of Object.values(panes)) p?.dispose();
     },
   };
