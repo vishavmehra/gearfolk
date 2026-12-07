@@ -9,6 +9,8 @@ export type { CheckResult, GrandBuildInput, SaboteurCheck, ScoreInput, TrayClass
 export { challengeFor, challengeFrom, startAssembly } from './challenge';
 export { checkBuild } from './check';
 export { scoreRun } from './score';
+// P2: the Sunday Grand Build (grand.ts).
+export { checkGrandBuild, GRAND_LETTER, GRAND_TASK, grandChallenge, grandSockets, grandStages, grandStagesDone, grandStart, isGrandBuildDay, stageTitle } from './grand';
 // Additive: what the content lets a day be (the machines, their repair sockets, the faults), for the splash, the bench and the tests.
 export { allFaults, eligibleMachines, repairSockets } from './faults';
 export type { Fault, Tone } from './faults';

@@ -60,6 +60,8 @@ export interface Challenge {
   tray: TrayEntry[];
   /** What the player sees while the fault is present. */
   symptom: RepairSymptom;
+  /** Set on a Sunday Grand Build (P2): the whole machine is built from the tray in this many stages; `faultySocket` and `faultyPartId` are then not read. */
+  grand?: { stages: number };
 }
 
 // ---- Score and board -----------------------------------------------------------------------------------------------------
@@ -170,7 +172,7 @@ export interface InitResponse {
   isSaboteurDay?: boolean;
   /** The designer's name on a Saboteur Saturday, for the credit line (P2). */
   saboteurCredit?: string;
-  /** True when `postDay` is a Sunday Grand Build; only set while the server's flag is on (P2). */
+  /** True when `postDay` is a Sunday Grand Build (P2); the challenge then carries `grand`. */
   isGrandBuildDay?: boolean;
   /** The town at a glance, for the "See Tockton" button and the wake ripple (P1.8). */
   town?: TownResponse;

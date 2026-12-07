@@ -10,8 +10,8 @@ import { k } from './keys';
 import { resolvePost, seasonStart, viewerName } from './post';
 import { remindState } from './remind';
 import { saboteurPick } from './saboteur';
-import { GRAND_BUILD_ON, modSettings } from './settings';
-import { addDays, today, weekday } from './time';
+import { modSettings } from './settings';
+import { addDays, today } from './time';
 import { town } from './town';
 import { activeBadge, loadUser, shownStreak } from './user';
 
@@ -66,7 +66,7 @@ export async function init(): Promise<InitResponse> {
     settings: mod,
     town: townNow,
     ...(pick ? { isSaboteurDay: true, saboteurCredit: pick.name } : {}),
-    ...(GRAND_BUILD_ON && weekday(post.day) === 0 ? { isGrandBuildDay: true } : {}),
+    ...(challenge.grand ? { isGrandBuildDay: true } : {}),
   };
 }
 

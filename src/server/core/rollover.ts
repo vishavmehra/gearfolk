@@ -43,7 +43,7 @@ export async function ensureRacePost(day: DayKey): Promise<Ensured> {
   const c = await challengeOf(day);
   const postData: PostData = { kind: 'race', day };
   const post = await reddit.submitCustomPost({
-    title: `Gearfolk, day ${c.seasonDay}: ${c.letter.sender} needs a hand`,
+    title: c.grand ? `Gearfolk, day ${c.seasonDay}: Grand Build Sunday` : `Gearfolk, day ${c.seasonDay}: ${c.letter.sender} needs a hand`,
     entry: 'default',
     postData,
     textFallback: { text: `Gearfolk daily repair for ${day}.\n\n${c.letter.sender} writes: ${c.letter.message}\n\nOpen this post in the Reddit app or on the new site to play.` },

@@ -6,7 +6,7 @@ import './splash.css';
 import type { BoardResponse, GuildStanding, GuildStateResponse, InitResponse, Live } from '../../shared/api';
 import { MACHINE_NAMES } from '../world/ui/copy';
 import { paintMedallion, paintPaper, paintPlaque } from '../ui/paint-dom';
-import { dayLabel, dayStamp, guildChips, guildSummary, liveLine, startNote, symptomLine } from './format';
+import { dayHeading, dayLabel, dayStamp, GRAND_SYMPTOM, guildChips, guildSummary, liveLine, startLabel, startNote, symptomLine } from './format';
 import { asLive, watchLive } from './live';
 import { watchShow } from '../show';
 import { handleStart } from './start';
@@ -111,7 +111,7 @@ function render(init: InitResponse): void {
   const { challenge, today, postDay } = init;
   const isToday = postDay === today;
   const machine = MACHINE_NAMES[challenge.machine] ?? 'Machine';
-  setText('day', `Day ${challenge.seasonDay} · ${machine}`);
+  setText('day', dayHeading(init, challenge.seasonDay, machine));
   setText('letter-text', challenge.letter.message);
   setText('letter-from', `— ${challenge.letter.sender}`);
   setText('live-text', liveLine(init.live, isToday));
@@ -119,7 +119,7 @@ function render(init: InitResponse): void {
   let standings = init.guilds;
   let lead = init.live.leadingGuild;
   drawGuilds(standings, lead);
-  start.setAttribute('aria-label', isToday ? "Start today's repair" : 'Practice this repair');
+  start.setAttribute('aria-label', startLabel(init, isToday));
 
   const note = startNote(init);
   byId('note').hidden = note === null;
@@ -127,7 +127,8 @@ function render(init: InitResponse): void {
 
   const symptom = byId('symptom');
   symptom.hidden = false;
-  symptom.textContent = isToday ? symptomLine(challenge.symptom) : `${dayLabel(postDay)}: ${symptomLine(challenge.symptom)}`;
+  const line = init.isGrandBuildDay ? GRAND_SYMPTOM : symptomLine(challenge.symptom);
+  symptom.textContent = isToday ? line : `${dayLabel(postDay)}: ${line}`;
 
   signLabel = machine;
   sign.hidden = false;

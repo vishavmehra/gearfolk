@@ -1,12 +1,13 @@
 // The letter card: today's symptom letter on cream paper, over a scrim. Shown when the race opens and again from the HUD's Letter plaque.
 
 import type { Challenge } from '../../shared/api';
+import { GRAND_TASK } from '../../shared/race';
 import { MACHINE_TITLES, symptomLine } from './format';
 import { button, h, PAPER_INSET, type Skins } from './dom';
 
 export interface LetterCard {
   el: HTMLElement;
-  /** `first` is the opening read (the button begins the repair); otherwise it is a re-read (the button returns to the bench). */
+  /** `first` is the opening read (the button begins the repair, or the build on a Sunday); otherwise it is a re-read (the button returns to the bench). */
   open(first: boolean): void;
   close(): void;
   isOpen(): boolean;
@@ -15,7 +16,9 @@ export interface LetterCard {
 /** `credit` is the designer's name on a Saboteur Saturday: the letter says whose fault this is (P2). */
 export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => void, onClosed: () => void, credit?: string): LetterCard {
   const { sender, message } = challenge.letter;
-  const begin = button('gf-primary', 'Begin the repair', () => {
+  const grand = challenge.grand !== undefined;
+  const beginWords = grand ? 'Begin the build' : 'Begin the repair';
+  const begin = button('gf-primary', beginWords, () => {
     const first = begin.dataset.first === '1';
     card.close();
     if (first) onBegin();
@@ -25,10 +28,10 @@ export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => 
   const body = h(
     'div',
     'gf-content',
-    h('p', 'gf-eyebrow', `Repair no. ${challenge.seasonDay}, ${MACHINE_TITLES[challenge.machine]}`),
+    h('p', 'gf-eyebrow', grand ? `Grand Build Sunday, ${MACHINE_TITLES[challenge.machine]}` : `Repair no. ${challenge.seasonDay}, ${MACHINE_TITLES[challenge.machine]}`),
     h('h2', 'gf-title', `A letter from ${sender}`),
     h('p', 'gf-letter-body', message),
-    h('p', 'gf-symptom', h('strong', '', 'What you will notice. '), symptomLine(challenge.symptom)),
+    grand ? h('p', 'gf-symptom', h('strong', '', 'The build. '), GRAND_TASK) : h('p', 'gf-symptom', h('strong', '', 'What you will notice. '), symptomLine(challenge.symptom)),
     ...(credit ? [h('p', 'gf-credit', `Saboteur Saturday: this fault was designed by u/${credit}.`)] : []),
     begin
   );
@@ -46,7 +49,7 @@ export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => 
     el,
     open(first) {
       begin.dataset.first = first ? '1' : '0';
-      begin.textContent = first ? 'Begin the repair' : 'Back to the bench';
+      begin.textContent = first ? beginWords : 'Back to the bench';
       el.hidden = false;
       sheet.focus({ preventScroll: true });
     },

@@ -130,7 +130,8 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     modebar.setState(state);
     townsfolk.setState(state);
     const playing = shown.phase === 'diagnose' || shown.phase === 'fixing' || shown.phase === 'runsTrue';
-    if (letterSeen && playing && !letter.isOpen() && !sheet.isOpen()) coach.start();
+    // The coach marks teach the repair ("find the part that is wrong"); a Grand Build has the plaque and the hint line for that.
+    if (letterSeen && playing && !letter.isOpen() && !sheet.isOpen() && init.challenge.grand === undefined) coach.start();
     coach.observe(state);
   }
 

@@ -6,7 +6,7 @@
 // parts are seated for the player and cannot be pulled.
 
 import { getBlueprint, repairStart, unmetDependencies } from '../../shared/content/blueprints';
-import type { Assembly, MachineBlueprint } from '../../shared/content/blueprints';
+import type { Assembly, MachineBlueprint, StagesPlan } from '../../shared/content/blueprints';
 import { requirePart } from '../../shared/content/parts';
 import type { RepairDef, RepairId } from '../../shared/game/content';
 import type { Challenge } from '../../shared/api';
@@ -30,6 +30,8 @@ export interface RacePlan {
   readonly trayParts: ReadonlySet<string>;
   /** What to spawn and seat: `planBuild`'s answer with the race's own tray in place of the repair's single fix. */
   readonly build: BuildPlan;
+  /** A Sunday Grand Build only: the stages it is built in, one open at a time (`game/grand-plan.ts`). A repair has none. */
+  readonly stages?: StagesPlan;
 }
 
 /**
@@ -121,13 +123,13 @@ const roleName = (family: string): string => {
 
 /**
  * The blueprint sheet's slots for the race. A socket the machine owns is named by the part that belongs there, as in the story; a socket the player may change
- * is named by its role ("Spring", "Spur gear"), because the part's own name is the answer. Hardware is not a slot.
+ * is named by its role ("Spring", "Spur gear"), because the part's own name is the answer; a Grand Build has no answer to hide, so every slot is named by its part. Hardware is not a slot.
  */
-export function sheetSlots(plan: Pick<RacePlan, 'blueprint' | 'unlocked'>): Array<{ id: string; label: string }> {
+export function sheetSlots(plan: Pick<RacePlan, 'blueprint' | 'unlocked' | 'stages'>): Array<{ id: string; label: string }> {
   return plan.blueprint.sockets
     .filter((s) => s.family !== 'fastener')
     .map((s) => {
       const part = requirePart(plan.blueprint.intended[s.id]);
-      return { id: s.id, label: plan.unlocked.has(s.id) ? roleName(part.family) : part.name };
+      return { id: s.id, label: plan.unlocked.has(s.id) && plan.stages === undefined ? roleName(part.family) : part.name };
     });
 }

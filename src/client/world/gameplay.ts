@@ -29,9 +29,12 @@ import { commands } from '../touch/commands';
 import type { Command } from '../touch/commands';
 import { finishBuild, planRace, repairOf, settleWave, sheetSlots } from '../game/race-plan';
 import type { RacePlan } from '../game/race-plan';
+import { planGrand } from '../game/grand-plan';
+import type { GrandStageView } from '../game/grand-plan';
 import { HelperCues } from './assembly/helper-cues';
 import { needsDirector } from './assembly/director';
 import { Bench } from './assembly/bench';
+import { GrandStages } from './grand-stages';
 import { AssemblyFeedback } from './assembly/feedback';
 import type { RevealHinge } from './assembly/feedback';
 import { bindClockTowerAudio } from './audio';
@@ -104,6 +107,8 @@ export interface RaceHooks {
   xray(on: boolean): void;
   /** The winding key stands at `units` of `max`. `byHand` is false for a machine with no key to turn (it comes wound). */
   wind(units: number, max: number, byHand: boolean): void;
+  /** A Grand Build only: the open stage, or how much of it is in, changed. */
+  stage?(view: GrandStageView): void;
 }
 
 /** The race this page runs: today's challenge, its plan, and the machine that ran true (kept until the next go). */
@@ -122,6 +127,7 @@ interface RaceRun {
 /** The fix the Helper shows fades by itself after this many seconds. */
 const HELPER_SHOW_S = 8;
 const RACE_HELPER_SLIP = 'The glowing part goes where it pulses.';
+const RACE_HELPER_WIND_SLIP = 'The machine is whole. Wind the key, then press Run.';
 /** The bench is handed over after this long even if a part has not seated, milliseconds. */
 const RACE_READY_TIMEOUT_MS = 5000;
 /** After a part is seated, the machine's own parts that came off with the one the player pulled go back over this many frames. */
@@ -229,6 +235,8 @@ export class Gameplay {
   private race: RaceRun | null = null;
   /** Who hears the race's runs and X-ray; set by game/bench.ts. */
   raceHooks: RaceHooks | null = null;
+  /** A Sunday Grand Build's stage gate (null on a repair day and off the race). */
+  private grand: GrandStages | null = null;
   /** A finished race machine, and the lens, need no town: this steps them. */
   private readonly benchRuntime: BenchRuntime;
   private helperCues: HelperCues | null = null;
@@ -631,7 +639,21 @@ export class Gameplay {
         build.parts.push(part);
         for (const warning of part.warnings) console.warn(`[gearfolk] ${part.partId}: ${warning}`);
       }
-      this.ui.revealParts(spawned.map((part) => part.object)); // pops them in; it also moves part i to compartment i, so each goes back to its own
+      // A Grand Build opens one stage at a time: the later stages' parts stay hidden in their compartments, and pop in as their stage opens.
+      this.grand = racePlan?.stages
+        ? new GrandStages({
+            blueprint,
+            plan: racePlan.stages,
+            sockets: machine.sockets,
+            parts: () => build.parts,
+            assembly: () => this.assembly(),
+            seal: (part) => this.lockPart(build, part),
+            onView: (view) => this.raceHooks?.stage?.(view),
+            reducedMotion: typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches,
+          })
+        : null;
+      this.grand?.sync();
+      this.ui.revealParts(spawned.filter((part) => part.object.visible).map((part) => part.object)); // pops them in; it also moves part i to compartment i, so each goes back to its own
       spawned.forEach((part, i) => part.object.position.set(...lies[i].position));
       if (seatNow.length > 0) this.seat(build, spawned.slice(traySpawned), seatNow);
     }
@@ -788,6 +810,7 @@ export class Gameplay {
         if (build.race?.locked.has(socketId)) this.lockPart(build, intent.part);
         this.armSettle(build);
         this.clearHelperCues();
+        this.grand?.sync(); // the stage may have closed: its parts are sealed and the next one opens
         this.checkComplete();
         break;
       }
@@ -818,6 +841,7 @@ export class Gameplay {
           const occupant = build.machine.sockets.get(dependent)?.getValue(Socket, 'occupant') as Entity | null | undefined;
           occupant?.removeComponent(SnappedTo);
         }
+        this.grand?.sync();
         if (this.session.mode === 'wind' && this.session.backToBuild()) {
           this.ui.onModeChange();
           this.opt.keepAwake();
@@ -979,7 +1003,9 @@ export class Gameplay {
     const interactive = new Promise<void>((resolve) => {
       race.ready = resolve;
     });
-    await this.setBench(blueprint, repairOf(race.challenge, blueprint), null, (socketCount, hasSocket) => planRace(race.challenge, socketCount, hasSocket));
+    await this.setBench(blueprint, repairOf(race.challenge, blueprint), null, (socketCount, hasSocket) =>
+      race.challenge.grand ? planGrand(race.challenge, socketCount, hasSocket) : planRace(race.challenge, socketCount, hasSocket),
+    );
     this.reportWind(0); // the panels learn whether this machine has a key to turn
     this.opt.keepAwake(); // the parts are seated by the frames that follow
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -1013,6 +1039,11 @@ export class Gameplay {
     await this.buildRace();
   }
 
+  /** A Grand Build's stage view as it stands now, or null on a repair day. */
+  stageView(): GrandStageView | null {
+    return this.grand?.current() ?? null;
+  }
+
   /** The finish request's `build` for the bench as it stands: the unlocked sockets whose part changed. Empty off the race. */
   raceBuild(): Record<string, string> {
     const plan = this.race?.plan;
@@ -1043,6 +1074,7 @@ export class Gameplay {
     this.frameTime += dt;
     this.benchRuntime.update(dt, this.frameTime);
     if (this.benchRuntime.busy) this.opt.keepAwake();
+    if (this.grand?.update(dt)) this.opt.keepAwake();
     const race = this.race;
     const plan = this.build?.race;
     if (race && plan && (race.ready || race.settle > 0)) {
@@ -1106,12 +1138,16 @@ export class Gameplay {
     if (!build || !plan) return;
     const cues = (this.helperCues ??= new HelperCues(this.stage));
     cues.clear();
-    const fix = build.parts.find(
-      (p) => !p.entity.hasComponent(SnappedTo) && plan.trayParts.has(p.partId) && solveAssembly(build.blueprint, { ...plan.start, [plan.faultySocket]: p.partId }, MAX_WIND_UNITS).ok,
-    );
+    // A Grand Build: the open stage's next part glows and its socket pulses; once the machine is whole there is only the key to wind.
+    const next = this.grand?.next();
+    const fix = next
+      ? next.part
+      : build.parts.find(
+          (p) => !p.entity.hasComponent(SnappedTo) && plan.trayParts.has(p.partId) && solveAssembly(build.blueprint, { ...plan.start, [plan.faultySocket]: p.partId }, MAX_WIND_UNITS).ok,
+        );
     if (fix) cues.glow(fix.object);
-    cues.pulse((build.machine.sockets.get(plan.faultySocket)?.getValue(Socket, 'node') as Object3D | undefined) ?? null);
-    this.ui.setHelper({ offer: false, slip: RACE_HELPER_SLIP });
+    cues.pulse(next ? next.node : ((build.machine.sockets.get(plan.faultySocket)?.getValue(Socket, 'node') as Object3D | undefined) ?? null));
+    this.ui.setHelper({ offer: false, slip: next && this.grand?.current()?.complete ? RACE_HELPER_WIND_SLIP : RACE_HELPER_SLIP });
     this.helperShown = HELPER_SHOW_S;
     this.opt.keepAwake();
   }
@@ -1191,6 +1227,7 @@ export class Gameplay {
     this.build = null;
     this.bench?.end(); // before the parts go: it hands the pieces still waiting in the caddy back
     this.bench = null;
+    this.grand = null;
     this.caddy?.removeFromParent();
     this.caddy = null;
     this.seating = null;

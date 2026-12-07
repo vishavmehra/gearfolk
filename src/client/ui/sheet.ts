@@ -309,8 +309,9 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     for (const [name, pane] of Object.entries(panes)) if (pane) pane.el.hidden = name !== tab;
     pageHost.hidden = tab === 'score' || tab === 'board';
     backBtn.hidden = !page;
-    eyebrow.textContent = `Repair no. ${init.challenge.seasonDay}, ${MACHINE_TITLES[init.challenge.machine]}`;
-    title.textContent = TITLES[tab];
+    const grand = init.challenge.grand !== undefined;
+    eyebrow.textContent = grand ? `Grand Build Sunday, ${MACHINE_TITLES[init.challenge.machine]}` : `Repair no. ${init.challenge.seasonDay}, ${MACHINE_TITLES[init.challenge.machine]}`;
+    title.textContent = grand && tab === 'score' ? 'Built' : TITLES[tab];
     credit.hidden = credit.textContent === '' || page;
     const sealed = tab === 'score' && !!card?.ranked && card.rank !== undefined;
     seal.hidden = !sealed;

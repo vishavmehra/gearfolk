@@ -6,8 +6,8 @@ import { now } from './time';
 const POST_HOUR_KEY = 'postHourUtc';
 const HOUR_MS = 3_600_000;
 
-/** The Sunday Grand Build is behind this flag (P2): its scoring path and touch targets are not in the contract yet, so it stays off and only the init field exists. */
-export const GRAND_BUILD_ON = false;
+/** The Sunday Grand Build (P2): on a UTC Sunday the daily is the whole Music Box, built in stages (`shared/race/grand.ts`). Switch it off here and every day is a repair again. */
+export const GRAND_BUILD_ON = true;
 
 /** The UTC hour the mod chose for the daily race post: a whole number 0-23, and 0 (midnight, the Gazette's time) when unset, out of range or unreadable. */
 export async function postHourUtc(): Promise<number> {

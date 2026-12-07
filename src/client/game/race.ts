@@ -4,13 +4,14 @@ import type { FinishRequest, InitResponse, ScoreCard, TownResponse } from '../..
 import { MACHINE_PLOT } from '../../shared/game/content';
 import type { MachineId, PlotId } from '../../shared/game/content';
 import { isDecorId } from '../../shared/lists';
-import { flourishAnchors, isValidDecor, scoreRun, stylePoints } from '../../shared/race';
+import { flourishAnchors, grandBuildScore, grandStagesDone, isValidDecor, scoreRun, stylePoints } from '../../shared/race';
 import type { SolveStatus } from '../../shared/sim';
 import { commands } from '../touch/commands';
 import type { Command, Executor } from '../touch/commands';
 import { ApiError, callApi } from './api';
 import type { RaceApi } from './api';
 import { compactActions, noCounts, reduceCounters } from './counters';
+import type { GrandStageView } from './grand-plan';
 import type { CounterRules, Counters } from './counters';
 import { ReplayDriver } from './replay';
 
@@ -65,6 +66,8 @@ export interface RaceState {
   armedDecor?: string | null;
   /** True while another player's build is on the bench (P1.3). */
   viewing?: boolean;
+  /** A Sunday Grand Build only: the open stage and how much of it is in (`game/grand-plan.ts`). Absent on a repair day. */
+  stage?: GrandStageView;
 }
 
 /** The panels' handle on the race. `run` and `helper` reuse the Run plaque and Helper paths, emitting `click` and the `helper` event. */
@@ -136,6 +139,8 @@ export interface RaceBenchPort {
   occupantOf?(socket: string): string | null;
   /** Keeps the 2D page drawing for a moment (the render budget idles when nothing touched it); the replay and the view of a build act without a finger. */
   keepAwake?(): void;
+  /** A Grand Build only: calls `cb` with where the build stands now and whenever the stage, or how much of it is in, changes. */
+  onStage?(cb: (view: GrandStageView) => void): () => void;
 }
 
 /** What the controller needs from the flourish props on the bench (`world/decor.ts`; tests fake it). */
@@ -346,9 +351,17 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
     }
   }
 
+  /**
+   * The swaps the finish request names. A repair's seat is a swap (the ideal fix is one); a Grand Build seats every big part once, so only the seats beyond the
+   * socket count are extras (a part put back after a mistake), and the score's free swap covers the first.
+   */
+  const swapsSent = (): number => (challenge.grand ? Math.max(0, counters.swaps - challenge.unlocked.length) : counters.swaps);
+
   /** The card for a run that is not sent, or whose send failed: scored here, never ranked. */
   function localCard(build: Record<string, string>, ms: number): ScoreCard {
-    const card = scoreRun({ challenge, build, ms, swaps: counters.swaps, runs: counters.runs, helper: counters.helper });
+    const card = challenge.grand
+      ? grandBuildScore({ machine: challenge.machine, stages: challenge.grand.stages, stagesDone: grandStagesDone(build, challenge.machine), ms, swaps: swapsSent(), helper: counters.helper })
+      : scoreRun({ challenge, build, ms, swaps: counters.swaps, runs: counters.runs, helper: counters.helper });
     const flourish = stylePoints(state.decor, anchors);
     return { ...card, ...(flourish > 0 ? { flourish, total: card.total + flourish } : {}), ranked: false, practice: true, rank: undefined };
   }
@@ -417,7 +430,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
     const ms = finishedMs;
     if (again) return localCard(build, ms);
     const decor = decorOf();
-    const req: FinishRequest = { day: challenge.day, build, swaps: counters.swaps, runs: counters.runs, helper: counters.helper, actions: compactActions(recorded), clientMs: ms, ...(decor ? { decor } : {}) };
+    const req: FinishRequest = { day: challenge.day, build, swaps: swapsSent(), runs: counters.runs, helper: counters.helper, actions: compactActions(recorded), clientMs: ms, ...(decor ? { decor } : {}) };
     try {
       return (await api('POST /api/race/finish', req)).card;
     } catch (e) {
@@ -494,6 +507,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
         }
         loaded = true;
         unsubscribers.push(bus.subscribe(onCommand), bench.onRunStart(onRunStart), bench.onVerdict(onVerdict), bench.onXray((on) => set({ xray: on })));
+        if (bench.onStage) unsubscribers.push(bench.onStage((stage) => set({ stage })));
         set({ phase: 'letter' });
         letterTimer = setTimeout(begin, letterMs); // the safety net: the panels normally begin the race when the player taps
       })();
@@ -594,5 +608,13 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       listeners.clear();
     },
   };
+  // A Grand Build is one machine for everybody: another player's finished build and the top run's replay would show nothing new, and a replay of stage-by-stage taps
+  // cannot be driven through the executor. Taking the methods away hides their buttons (the panels offer what the controller has).
+  if (challenge.grand) {
+    delete controller.replay;
+    delete controller.stopReplay;
+    delete controller.viewBuild;
+    delete controller.endView;
+  }
   return controller;
 }

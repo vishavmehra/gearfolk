@@ -66,6 +66,12 @@ function targetRect(object: Object3D, camera: Camera, width: number, height: num
   return { x0: x0 - growX, y0: y0 - growY, x1: x1 + growX, y1: y1 + growY, depth: _cam.distanceTo(centre) };
 }
 
+/** How big the thing's tap target is on the screen, CSS pixels (its projected box grown to the touch-target floor), or null when none of it is in front of the camera. */
+export function targetSize(object: Object3D, camera: Camera, width: number, height: number): { w: number; h: number } | null {
+  const r = targetRect(object, camera, width, height);
+  return r ? { w: r.x1 - r.x0, h: r.y1 - r.y0 } : null;
+}
+
 /** Where the middle of the thing's tap target is on the screen, CSS pixels, or null when none of it is in front of the camera (what a finger aims at; the QA probe reports it). */
 export function targetCentre(object: Object3D, camera: Camera, width: number, height: number): { x: number; y: number } | null {
   const r = targetRect(object, camera, width, height);
