@@ -202,9 +202,9 @@ export const benchPortrait = (viewW: number, viewH: number): boolean => viewH > 
  * tray, low and wide, and the machine on its own measured footprint (`MACHINE_FOOTPRINT`) with its winding key, its lid or its tower as tall as `machine` says. The blueprint
  * sheet and the run sign beyond them are hidden (the page's own controls carry Run, X-ray, Helper and Finish, and the letter button the blueprint).
  */
-export function portraitBoxes(machine?: string): readonly StageBox[] {
+export function portraitBoxes(machine?: string, grand = false): readonly StageBox[] {
   const f = MACHINE_FOOTPRINT[machine ?? ''] ?? MACHINE_FOOTPRINT[DEFAULT_MACHINE];
-  const reach = TRAY_REACH[machine ?? ''] ?? TRAY_REACH_FULL;
+  const reach = grand ? TRAY_REACH_GRAND : TRAY_REACH[machine ?? ''] ?? TRAY_REACH_FULL;
   const boxes: StageBox[] = [
     { min: [TRAY_X_M[0], 0, reach[0]], max: [TRAY_X_M[1], 0.07, reach[1]] },
     { min: [f.x[0], 0, f.z[0]], max: [f.x[1], MACHINE_TOP_M[machine ?? ''] ?? MACHINE_TOP_M[DEFAULT_MACHINE], f.z[1]] },
@@ -230,6 +230,12 @@ const TRAY_REACH: Readonly<Record<string, readonly [number, number]>> = {
   winch: [0.178, 0.375],
   lighthouse: [0.178, 0.375],
 };
+/**
+ * The Sunday Grand Build lays all twelve of the Music Box's parts in the tray, which a daily never does, and its second bracket lies in the compartment at the far end (z 0.37):
+ * with the daily's frame it stood at 405 px on a 390 px window, out of reach. The window is bound by its height, so the tray reach can be wider at no cost in zoom: shifted 2 cm
+ * along the tray it keeps all twelve parts on the screen at 390x844 (the 16-tooth gear 10 px in from the left edge, the bracket 6 px in from the right).
+ */
+const TRAY_REACH_GRAND: readonly [number, number] = [0.188, 0.37];
 /** How tall each machine stands on the bench with its parts seated (the Music Box's with its lid up), metres, measured in a race; the Well and the Belfry are towers. */
 export const MACHINE_TOP_M: Readonly<Record<string, number>> = { music_box: 0.19, windmill: 0.08, carousel: 0.085, clock_tower: 0.11, well: 0.263, belfry: 0.34, winch: 0.2, lighthouse: 0.34 };
 /**
@@ -342,7 +348,7 @@ const landscapeBox = (machine?: string): StageBox => ({ min: BENCH_BOX.min, max:
  * The race bench's camera framing: the workbench (or `box`) as large as fits, centred in the part of the window `benchInsets` leaves. On a phone held upright that is
  * the band between the hint slip and the thumb zone, with the stage turned and the tray and machine (`portraitBoxes`, for `machine`) filling it; the town is not shown in a race.
  */
-export function benchFrame(viewW: number, viewH: number, box?: StageBox, machine?: string): StageFrame {
+export function benchFrame(viewW: number, viewH: number, box?: StageBox, machine?: string, grand = false): StageFrame {
   const portrait = benchPortrait(viewW, viewH);
-  return frameBoxes(viewW, viewH, box ? [box] : portrait ? portraitBoxes(machine) : [landscapeBox(machine)], benchInsets(viewW, viewH, machine), MAX_ZOOM, portrait ? PORTRAIT_MARGIN : MARGIN, benchView(viewW, viewH, machine));
+  return frameBoxes(viewW, viewH, box ? [box] : portrait ? portraitBoxes(machine, grand) : [landscapeBox(machine)], benchInsets(viewW, viewH, machine), MAX_ZOOM, portrait ? PORTRAIT_MARGIN : MARGIN, benchView(viewW, viewH, machine));
 }

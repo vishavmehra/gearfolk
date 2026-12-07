@@ -4,7 +4,8 @@
 import type { Challenge } from '../../shared/api';
 import { getBlueprint } from '../../shared/content/blueprints';
 import { requirePart } from '../../shared/content/parts';
-import { GRAND_TASK, grandStages, stageTitle } from '../../shared/race';
+import { GRAND_TASK, grandStages, rulesOf, stageTitle } from '../../shared/race';
+import type { ConditionRules } from '../../shared/race/conditions';
 import { sheetSlots } from '../game/race-plan';
 import { WOUND_BY_HAND } from '../world/stage-framing';
 import { MACHINE_TITLES, symptomLine } from './format';
@@ -43,16 +44,28 @@ export interface ChecklistPlan {
   parts: ChecklistPart[];
 }
 
+/** The X-ray step: the lens is optional (a Clean Repair is a run without it, without the Helper and with no wrong Run), and a condition may ration it or take the Helper. */
+function xrayStep(rules: ConditionRules): ChecklistStep {
+  const once = Number.isFinite(rules.xrayUses);
+  const bonus = rules.helper ? 'Skip the lens, the Helper and any wrong Run for the Clean Repair bonus.' : 'The Helper is out today. Skip the lens and any wrong Run for the Clean Repair bonus.';
+  return {
+    id: 'xray',
+    title: 'Optional: look inside with the X-ray lens',
+    short: once ? 'X-ray (once only)' : 'X-ray (optional)',
+    hint: `${once ? 'The lamp is low today, so the lens works once.' : 'Tap the X-ray lens to see what turns inside the case.'} ${bonus}`,
+  };
+}
+
 /** The seven things a repair asks, in order. A machine with a winding key is wound before each Run; the others come wound. */
-function repairSteps(key: boolean): ChecklistStep[] {
+function repairSteps(key: boolean, rules: ConditionRules): ChecklistStep[] {
   const run = key ? 'Wind the key and press Run' : 'Press Run';
   return [
     { id: 'read', title: 'Read the letter and the symptom', short: 'Read the letter', hint: 'Tap Letter at the top to read it again. It says what the machine does wrong.' },
     { id: 'run1', title: `${run}, to watch the fault`, short: 'Run it, watch it', hint: key ? 'Tap the key to wind it, then Run, and see how it goes wrong.' : 'See how it goes wrong.' },
-    { id: 'xray', title: 'Use the X-ray lens to look inside', short: 'Use the X-ray', hint: 'Tap the X-ray lens. It shows what turns inside the case.' },
+    xrayStep(rules),
     { id: 'pull', title: 'Find the faulty part and pull it out', short: 'Pull the bad part', hint: 'Tap the part you think is wrong, and it comes out of its socket.' },
     { id: 'seat', title: 'Seat the right part from the tray', short: 'Seat a tray part', hint: 'Tap a tray part, then tap the empty socket.' },
-    { id: 'run2', title: `${run} again`, short: 'Run it again', hint: 'It should run true. If not, try another part: the Helper can give a hint.' },
+    { id: 'run2', title: `${run} again`, short: 'Run it again', hint: rules.helper ? 'It should run true. If not, try another part: the Helper can give a hint.' : 'It should run true. If not, try another part. The Helper is out today.' },
     { id: 'finish', title: 'Press Finish', short: 'Finish', hint: 'Finish lights once it runs true. Pressing it sends in your time.' },
   ];
 }
@@ -88,7 +101,7 @@ export function checklistFor(challenge: Challenge): ChecklistPlan {
     eyebrow: grand ? `Grand Build Sunday, ${machine}` : `Repair no. ${challenge.seasonDay}, ${machine}`,
     job: grand ? GRAND_TASK : symptomLine(challenge.symptom),
     jobLabel: grand ? 'The build. ' : 'The fault. ',
-    steps: grand ? grandSteps(challenge) : repairSteps(WOUND_BY_HAND.has(challenge.machine)),
+    steps: grand ? grandSteps(challenge) : repairSteps(WOUND_BY_HAND.has(challenge.machine), rulesOf(challenge.condition)),
     partsHeading: 'Parts on the bench',
     partsNote: named ? 'A part you may change is listed by its job, not its name.' : null,
     parts,

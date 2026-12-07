@@ -45,7 +45,7 @@ function watchErrors(page: Page): string[] {
 const notes: string[] = [];
 
 test.describe('Encore: three more faults, one clock', () => {
-  test.afterEach((_fixtures, info) => {
+  test.afterEach(({ browserName: _browserName }, info) => {
     if (info.status !== info.expectedStatus) console.log(notes.join('\n'));
   });
 

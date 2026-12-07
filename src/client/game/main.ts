@@ -76,6 +76,8 @@ let portrait = false;
 let seen: CameraPose | undefined;
 /** Today's machine, for the portrait framing (a tower needs more height than a mill). */
 let machineId: string | undefined;
+/** A Sunday Grand Build: its tray holds all twelve parts, so a phone frames the tray further along (`TRAY_REACH_GRAND`). */
+let grandBuild = false;
 /** The town on show behind the finished card (P1.8): while it is, the page frames the town, not the bench. */
 let townView: TownView | null = null;
 /** The touch layer, once it is installed (after the controller): the replay and the view of a build act through its executor. */
@@ -112,7 +114,7 @@ function fitStand(): void {
       onPortrait?.(portrait);
     }
   }
-  const frame = town ? townFrame(w, h, town.focusX()) : benchFrame(w, h, undefined, machineId);
+  const frame = town ? townFrame(w, h, town.focusX()) : benchFrame(w, h, undefined, machineId, grandBuild);
   world.camera.zoom = frame.zoom;
   world.camera.setViewOffset(w, h, frame.offsetX, frame.offsetY, w, h);
   world.camera.updateProjectionMatrix();
@@ -154,6 +156,7 @@ async function installRace(
   installGameplay(gameWorld, gameplay);
   const bench = { ...benchPortOf(gameplay), keepAwake: () => budget.wake() };
   machineId = init.challenge.machine;
+  grandBuild = init.isGrandBuildDay === true;
   onPortrait = (on) => gameplay.ui.setSignHidden(on); // a turned bench has no room for the 3D run sign, and its blueprint would read sideways: the page's own panels carry Run, the wind count and the letter
   onPortrait(portrait);
   const stage = gameWorld.getSceneObject(STAGE_NODE_ID);

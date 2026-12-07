@@ -9,6 +9,7 @@
 // the race's; the finished card and the race controller itself are untouched underneath, and come back when the Encore is left.
 
 import type { Challenge, InitResponse } from '../../shared/api';
+import type { CabinetBadgeId } from '../../shared/badges';
 import type { EncoreStageResponse } from '../../shared/encore-api';
 import type { RepairSymptom } from '../../shared/game/content';
 import { checkBuild } from '../../shared/race';
@@ -35,6 +36,8 @@ export interface EncoreResult {
   rank?: number;
   /** True when this attempt is the player's new best of the day. */
   improved?: boolean;
+  /** The cabinet badges this Encore earned (a ranked attempt that is the first Encore of the player's cabinet). */
+  newBadges?: CabinetBadgeId[];
 }
 
 /** Where an Encore stands. `mode` is `idle` until one is started, `on` while it is played, `done` while its card is up. */
@@ -266,6 +269,7 @@ export function createEncore(opt: EncoreOptions): EncoreHandle {
       wrongRuns: state.wrongRuns,
       helpers: state.helpers,
       ...(ranked ? { best: answer?.best, rank: answer?.rank, improved: answer?.improved } : {}),
+      ...(ranked && answer?.newBadges?.length ? { newBadges: answer.newBadges } : {}),
     };
     set({ mode: 'done', phase: 'finished', ranked, stage: ENCORE_STAGES, status: 'runs', elapsedMs: ms, result });
   }

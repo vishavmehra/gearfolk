@@ -4,8 +4,10 @@
 import { ENCORE_HELPER_MS, ENCORE_WRONG_RUN_MS } from '../../shared/race/encore';
 import type { InitResponse } from '../../shared/api';
 import type { EncoreHandle, EncoreResult } from '../game/encore';
+import { createNewBadge } from './cabinet';
 import { button, h, PAPER_INSET, type Skins } from './dom';
 import { formatTime, MACHINE_TITLES } from './format';
+import type { Tab } from './pane';
 
 export interface EncoreCard {
   el: HTMLElement;
@@ -34,14 +36,15 @@ export function penaltyRows(r: EncoreResult): HTMLElement[] {
   return rows;
 }
 
-export function createEncoreCard(skins: Skins, init: InitResponse, encore: EncoreHandle, openBoard: () => void): EncoreCard {
+export function createEncoreCard(skins: Skins, init: InitResponse, encore: EncoreHandle, open: (tab: Tab) => void): EncoreCard {
   const time = h('strong', '', '');
   const timeLine = h('p', 'gf-time gf-encore-time', h('span', '', 'Your Encore time'), time);
   const rows = h('ul', 'gf-rows');
   const standing = h('p', 'gf-standing slip', '');
   const notice = h('p', 'gf-note', '');
 
-  const boardBtn = button('gf-primary', 'Encore board', openBoard);
+  const newBadge = createNewBadge({ open }); // the Encore's own cabinet badge, when this attempt earned it
+  const boardBtn = button('gf-primary', 'Encore board', () => open('board'));
   skins.plaque(boardBtn);
   const again = button('gf-ghost', 'Encore again', () => encore.start());
   const back = button('gf-ghost', 'Back to results', () => encore.close());
@@ -54,6 +57,7 @@ export function createEncoreCard(skins: Skins, init: InitResponse, encore: Encor
     timeLine,
     rows,
     standing,
+    newBadge.el,
     notice,
     boardBtn,
     again,
@@ -78,6 +82,7 @@ export function createEncoreCard(skins: Skins, init: InitResponse, encore: Encor
     rows.replaceChildren(...penaltyRows(r));
     standing.textContent = standingWords(r);
     standing.classList.toggle('slip--good', r.ranked);
+    newBadge.show(r.newBadges ?? []);
     notice.textContent = s.notice ?? '';
     notice.hidden = notice.textContent === '';
     again.hidden = encore.offer() === null;

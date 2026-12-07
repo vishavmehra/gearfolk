@@ -83,6 +83,10 @@ test.describe('Sharp Eye on the inline card', () => {
       const tabBox = await box(tab);
       expect(tabBox.height, 'a thumb-sized tab').toBeGreaterThanOrEqual(44);
       expect(inside(tabBox, await box(page.locator('#stage'))), 'the tab is inside the machine window').toBe(true);
+      // Every day carries the workshop plaque (Fair weather on a Monday): it shares the window's corner with the tab and may not cover it.
+      const condBox = await box(page.locator('#cond'));
+      expect(overlaps(condBox, tabBox), 'the workshop plaque and the tab do not overlap').toBe(false);
+      expect(inside(condBox, await box(page.locator('#stage'))), 'the plaque is inside the machine window').toBe(true);
       expect(await page.evaluate(SCROLLERS)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
 
@@ -143,6 +147,8 @@ test.describe('Sharp Eye on the inline card', () => {
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${SHOTS}/${info.project.name}-390x320-sharp-stamp.png` });
     expect(overlaps(await box(page.locator('.stamp')), await box(page.locator('.sharp-tab'))), 'the stamp and the tab do not overlap').toBe(false);
+    expect(overlaps(await box(page.locator('.stamp')), await box(page.locator('#cond'))), 'the stamp and the workshop plaque do not overlap').toBe(false);
+    expect(overlaps(await box(page.locator('#cond')), await box(page.locator('.sharp-tab'))), 'the plaque and the tab do not overlap').toBe(false);
     expect(inside(await box(page.locator('.stamp-credit')), await box(page.locator('.stamp'))), 'the designer name is clipped inside the stamp, not spilled under the tab').toBe(true);
   });
 

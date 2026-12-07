@@ -146,8 +146,8 @@ describe('what a ranked finish earns', () => {
   });
 
   it('gives Swift Hands under thirty seconds and not at thirty', async () => {
-    expect((await playRanked(1, SWIFT_MS - 1_000)).json.newBadges).toEqual(['first-repair', 'swift-hands']);
-    expect((await playRanked(2, SWIFT_MS)).json.newBadges).toEqual(['first-repair']);
+    expect((await playRanked(1, SWIFT_MS - 1_000)).json.newBadges).toEqual(['first-repair', 'swift-hands', 'medal-gold']); // a quick finish is a gold one too
+    expect((await playRanked(2, SWIFT_MS)).json.newBadges).toEqual(['first-repair', 'medal-gold']);
   });
 
   it('gives Seven Bells when the finish makes the streak seven, and not when it makes six', async () => {
@@ -185,6 +185,93 @@ describe('what a ranked finish earns', () => {
   });
 });
 
+describe('the badges of the round-4 features, wired at the finish', () => {
+  const GOLD_MS = 20_000;
+  const SILVER_MS = 60_000;
+  const sharpPick = async (n: number, id: string): Promise<void> => {
+    login(n);
+    expect((await call('POST', '/api/sharp-eye', { pick: id })).status).toBe(200);
+  };
+
+  it('gives the Gold Medal for a finish at or under par, and not for a silver or a bronze one', async () => {
+    const gold = await playRanked(1, GOLD_MS);
+    expect(gold.json.card.medal).toBe('gold');
+    expect(gold.json.newBadges).toContain('medal-gold');
+    const silver = await playRanked(2, SILVER_MS);
+    expect(silver.json.card.medal).toBe('silver');
+    expect(silver.json.newBadges).not.toContain('medal-gold');
+    expect((await playRanked(3, 400_000)).json.newBadges).not.toContain('medal-gold');
+    expect(await held(1)).toContain('medal-gold');
+    expect(await held(2)).not.toContain('medal-gold');
+  });
+
+  it('gives the Spotless Bench for a Clean Repair, and not for an X-ray, a Helper call or a second Run', async () => {
+    const clean = await playRanked(1, SILVER_MS, { xrays: 0 });
+    expect(clean.json.card.clean).toBeGreaterThan(0);
+    expect(clean.json.newBadges).toEqual(['first-repair', 'clean-repair']);
+    expect((await playRanked(2, SILVER_MS, { xrays: 1 })).json.newBadges).not.toContain('clean-repair');
+    expect((await playRanked(3, SILVER_MS, { xrays: 0, helper: true })).json.newBadges).not.toContain('clean-repair');
+    expect((await playRanked(4, SILVER_MS, { xrays: 0, runs: 2 })).json.newBadges).not.toContain('clean-repair');
+    expect((await playRanked(5, SILVER_MS)).json.newBadges).not.toContain('clean-repair'); // no report, no bonus
+    expect(await held(1)).toContain('clean-repair');
+    expect(await held(2)).not.toContain('clean-repair');
+  });
+
+  it('gives Sharp Eye for the right call and not for a wrong one or no guess', async () => {
+    await sharpPick(1, 's1');
+    const right = await playRanked(1, SILVER_MS);
+    expect(right.json.card.sharpEye).toMatchObject({ called: true });
+    expect(right.json.newBadges).toEqual(['first-repair', 'sharp-eye']);
+    const options = ((await call<{ options: Array<{ id: string }> }>('GET', '/api/sharp-eye')).json.options ?? []).map((o) => o.id);
+    await sharpPick(2, options.find((id) => id !== 's1')!);
+    const wrong = await playRanked(2, SILVER_MS);
+    expect(wrong.json.card.sharpEye).toMatchObject({ called: false });
+    expect(wrong.json.newBadges).toEqual(['first-repair']);
+    expect((await playRanked(3, SILVER_MS)).json.newBadges).toEqual(['first-repair']);
+  });
+
+  describe('the Great Clock', () => {
+    const WEEK = '2026-W50';
+    const seed = (turns: number): Promise<number> => fake.redis.hSet(`gc:${WEEK}`, { turns: String(turns), goals: JSON.stringify([25, 75, 150]) });
+
+    it('goes to the finisher whose turn reaches a milestone, and to nobody before or after', async () => {
+      await seed(22);
+      expect((await playRanked(1, SILVER_MS)).json.newBadges).not.toContain('great-clock'); // turn 23
+      expect((await playRanked(2, SILVER_MS)).json.newBadges).not.toContain('great-clock'); // turn 24
+      const reaching = await playRanked(3, SILVER_MS); // turn 25
+      expect(reaching.json.card.greatClock).toMatchObject({ turns: 25, milestone: 1 });
+      expect(reaching.json.newBadges).toEqual(['first-repair', 'great-clock']);
+      expect((await playRanked(4, SILVER_MS)).json.newBadges).not.toContain('great-clock'); // turn 26
+      expect(await held(3)).toContain('great-clock');
+      expect(await held(4)).not.toContain('great-clock');
+    });
+
+    it('is given at the close of the Sunday to everyone who wound the clock in a week that reached a milestone', async () => {
+      await seed(22);
+      for (const n of [1, 2, 3, 4]) await playRanked(n, SILVER_MS);
+      await closeDay(SUN);
+      for (const n of [1, 2, 3, 4]) expect(await held(n), `player ${n}`).toContain('great-clock');
+      await awardAtClose(SUN); // safe to repeat
+      expect((await stats(1)).badges?.['great-clock']).toBe(SUN);
+    });
+
+    it('is given to nobody at the close of a week that reached no milestone', async () => {
+      for (const n of [1, 2]) await playRanked(n, SILVER_MS); // two turns of a week that goes nowhere
+      await closeDay(SUN);
+      expect(await held(1)).not.toContain('great-clock');
+      expect(await held(2)).not.toContain('great-clock');
+    });
+
+    it('does not fan out on a weekday', async () => {
+      await seed(22);
+      for (const n of [1, 2, 3]) await playRanked(n, SILVER_MS);
+      await closeDay(DAY);
+      expect(await held(1)).not.toContain('great-clock');
+      expect(await held(3)).toContain('great-clock'); // the finisher who reached it has it from the finish
+    });
+  });
+});
+
 describe('the Sunday Grand Build', () => {
   it('gives Master Builder for a completed Grand Build, on the real core', async () => {
     const bp = getBlueprint('music_box')!;
@@ -196,7 +283,7 @@ describe('the Sunday Grand Build', () => {
     advance(120_000);
     const r = await call<FinishResponse>('POST', '/api/race/finish', { day: SUN, build: whole, swaps: 0, runs: 1, helper: false });
     expect(r.json.card.ranked).toBe(true);
-    expect(r.json.newBadges).toEqual(['first-repair', 'grand-build']);
+    expect(r.json.newBadges).toEqual(['first-repair', 'medal-gold', 'grand-build']);
     expect(Object.keys(fake.redis.hashes.get(cabinetKey(1)) ?? [])).not.toContain('m:music_box'); // a build is not a repair of the daily machine
   });
 });

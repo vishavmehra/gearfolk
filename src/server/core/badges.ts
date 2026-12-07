@@ -8,13 +8,15 @@
 // still finishes. `awardAtFinish` runs after a ranked finish has been stored, `awardAtClose` from the close of the day.
 
 import { redis } from '@devvit/web/server';
-import type { DayKey } from '../../shared/api';
+import type { DayKey, ScoreCard } from '../../shared/api';
 import { CABINET_BADGES, isCabinetBadgeId } from '../../shared/badges';
 import type { CabinetBadgeId, CabinetEarned } from '../../shared/badges';
 import type { TownId } from '../../shared/content/towns';
+import type { GreatClock } from '../../shared/great-clock';
 import { isDateKey } from '../../shared/game/date';
 import type { MachineId } from '../../shared/game/content';
 import { eligibleMachines, townOfMachine, townPool } from '../../shared/race';
+import { readGreatClock } from './clock';
 import { cupFor } from './guild';
 import { k } from './keys';
 import { seasonStart } from './post';
@@ -74,6 +76,10 @@ export interface FinishFacts {
   machine: MachineId;
   /** True on a Sunday Grand Build. */
   grand: boolean;
+  /** What the card says of the run: its medal, its Clean Repair bonus and the Sharp Eye call (Gold Medal, Spotless Bench and Sharp Eye read these). */
+  card?: Pick<ScoreCard, 'medal' | 'clean' | 'sharpEye'>;
+  /** The Great Clock as this finish wound it: a turn that lands exactly on a goal is the one that reaches the milestone (Winder of the Great Clock). */
+  clock?: GreatClock;
 }
 
 /** Notes `machine` as repaired and says whether the player has now mended every machine of `town`. */
@@ -86,8 +92,8 @@ async function mendedWholeTown(uid: string, machine: MachineId, day: DayKey, tow
 }
 
 /**
- * Awards what a ranked finish earns: the first repair, a 7-day streak, a sub-30-second finish, a Grand Build, a repair in Saltwind, and the last machine of
- * the town. Returns the badges that are new, in cabinet order (the finish response carries them). Never throws.
+ * Awards what a ranked finish earns: the first repair, a 7-day streak, a sub-30-second finish, a Gold medal, a Clean Repair, a called Sharp Eye, the turn that
+ * brings the Great Clock to a milestone, a Grand Build, a repair in Saltwind, and the last machine of the town. Returns the badges that are new, in cabinet order (the finish response carries them). Never throws.
  */
 export async function awardAtFinish(f: FinishFacts): Promise<CabinetBadgeId[]> {
   const won = new Set<CabinetBadgeId>();
@@ -96,6 +102,10 @@ export async function awardAtFinish(f: FinishFacts): Promise<CabinetBadgeId[]> {
     await give('first-repair');
     if (f.streak >= STREAK_DAYS) await give('week-streak');
     if (f.ms < SWIFT_MS) await give('swift-hands');
+    if (f.card?.medal === 'gold') await give('medal-gold');
+    if ((f.card?.clean ?? 0) > 0) await give('clean-repair');
+    if (f.card?.sharpEye?.called) await give('sharp-eye');
+    if (f.clock && (f.clock.goals as readonly number[]).includes(f.clock.turns)) await give('great-clock');
     if (f.grand) await give('grand-build');
     const town = await hostTown(f.day);
     if (town === 'saltwind' || townOfMachine(f.machine) === 'saltwind') await give('saltwind');
@@ -143,12 +153,24 @@ async function awardCrown(day: DayKey): Promise<void> {
   for (const uid of racers) await award(uid, 'guild-crown', day);
 }
 
-/** Awards what the close of `day` settles: the podium, the Saboteur's designer and the cup's crown. Safe to repeat; never throws. */
+/**
+ * On the Sunday that ends a week in which the Great Clock reached a milestone: everyone who wound it, that is every ranked finisher of the week (the finisher whose turn
+ * reached the milestone already has the badge). ponytail: the same walk as the crown, O(the week's ranked finishers); page it over several closes if a town passes ~5k players.
+ */
+async function awardWinders(day: DayKey): Promise<void> {
+  if (weekday(day) !== 0 || (await readGreatClock(day)).milestone < 1) return;
+  const racers = new Set<string>();
+  for (const d of weekDays(day)) for (const uid of await members(k.lb(d))) racers.add(uid);
+  for (const uid of racers) await award(uid, 'great-clock', day);
+}
+
+/** Awards what the close of `day` settles: the podium, the Saboteur's designer, the cup's crown and the Great Clock's winders. Safe to repeat; never throws. */
 export async function awardAtClose(day: DayKey): Promise<void> {
   for (const [what, run] of [
     ['podium', awardPodium],
     ['saboteur', awardSaboteur],
     ['crown', awardCrown],
+    ['winders', awardWinders],
   ] as const) {
     try {
       await run(day);

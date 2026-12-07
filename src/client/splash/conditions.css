@@ -2,10 +2,7 @@
    Contrast: teal on cream 6:1, ink on cream 14:1, walnut on cream 8:1. */
 
 .cond-tag {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  z-index: 2;
+  flex: none;
   display: inline-flex;
   align-items: center;
   justify-content: flex-end;
@@ -46,6 +43,12 @@
 }
 .cond-glyph {
   display: block;
+}
+/* On the short card the plaque is its glyph alone (the slip names it, and so does the label): the tab and the plaque then share one row beside the stamp. */
+@media (max-height: 400px) {
+  .cond-tag-face b {
+    display: none;
+  }
 }
 /* The Saboteur and Grand Build stamp keeps clear of the tag. */
 .stage.has-cond .stamp {

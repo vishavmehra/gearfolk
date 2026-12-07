@@ -249,10 +249,10 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
   await redis.zIncrBy(k.season(SEASON), uid, card.total);
   await touch(k.streaks(post.day), k.season(SEASON));
   await wakeDistrict(challenge.machine, post.day);
-  await windClock(post.day, uid); // the Great Clock: one turn for this player's day
+  const clock = await windClock(post.day, uid); // the Great Clock: one turn for this player's day
   if (rec.flairOn) await refreshFlair(name, rec.streak, await flairExtras(rec, today()));
 
-  const newBadges = await awardAtFinish({ uid, day: post.day, ms, streak: rec.streak, machine: challenge.machine, grand: challenge.grand !== undefined }); // never throws: the cabinet is not part of the run
+  const newBadges = await awardAtFinish({ uid, day: post.day, ms, streak: rec.streak, machine: challenge.machine, grand: challenge.grand !== undefined, card, clock }); // never throws: the cabinet is not part of the run
   const out = await respond(post.day, await withRank(post.day, uid, card));
   await publish(post.day, out.board, out.live);
   return newBadges.length > 0 ? { ...out, newBadges } : out;
