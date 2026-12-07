@@ -1,0 +1,290 @@
+/* The Tinkerer's cabinet (ui/cabinet.ts): a walnut case with a dark glass front, medallions on shelves, and the "New badge" plate on the score card.
+   Flat colour only. Lit medallions are brass, teal enamel or lamp gilt with a cream face; unearned ones are dim outlines on the dark glass. Text on the glass is
+   cream on ink (14:1; the dim names are cream at 72%, 7:1); text on the plaque is ink and teal on cream. Every medallion is a button of at least 44 px. */
+
+.gf-cabinet {
+  margin-top: 4px;
+}
+
+/* ---- The case ---------------------------------------------------------------------------------------------------------------- */
+
+.gf-cab-glass {
+  position: relative;
+  overflow: hidden;
+  border: 6px solid var(--walnut);
+  border-radius: var(--radius);
+  background: var(--ink);
+  box-shadow: inset 0 0 0 2px var(--brass-dark);
+}
+/* The glint of the glass: two hard-edged diagonal bands, no gradient. */
+.gf-cab-glass::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 0 30%, rgb(255 255 255 / 0.06) 30% 37%, transparent 37% 42%, rgb(255 255 255 / 0.035) 42% 45%, transparent 45%);
+}
+/* Rows are a fixed 124 px so the shelves can be drawn as one repeating band under every row, the short last row included. */
+.gf-cab-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  grid-auto-rows: 124px;
+  margin: 0;
+  padding: 6px 6px 0;
+  list-style: none;
+  background: linear-gradient(to bottom, transparent 118px, var(--walnut) 118px) 0 0 / 100% 124px repeat-y content-box;
+}
+.gf-cab-cell {
+  box-sizing: border-box;
+  padding-bottom: 6px; /* the shelf */
+}
+.gf-badge {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  min-height: 96px;
+  margin: 0;
+  padding: 8px 4px 7px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--cream);
+  font: 700 0.71875rem/1.15 var(--font-body);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.gf-badge.is-dim {
+  color: rgb(242 230 207 / 0.72);
+}
+.gf-badge.is-selected {
+  background: rgb(255 198 109 / 0.14);
+  box-shadow: inset 0 0 0 2px var(--lamp);
+}
+.gf-badge:focus-visible {
+  outline-offset: -3px;
+}
+.gf-badge-name {
+  text-align: center;
+  text-wrap: balance;
+}
+
+/* ---- The medallion ----------------------------------------------------------------------------------------------------------- */
+
+.gf-medal {
+  display: block;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  --rim: var(--brass);
+  --glyph: var(--walnut);
+}
+.gf-medal--teal {
+  --rim: var(--teal);
+  --glyph: var(--teal);
+}
+.gf-medal--lamp {
+  --rim: var(--lamp);
+}
+.gf-medal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.gf-medal-glyph {
+  fill: none;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.gf-medal.is-lit .gf-medal-rim {
+  fill: var(--rim);
+  stroke: var(--brass-lit);
+  stroke-width: 1.5;
+}
+.gf-medal.is-lit .gf-medal-rivets {
+  fill: var(--ink);
+  opacity: 0.5;
+}
+.gf-medal.is-lit .gf-medal-face {
+  fill: var(--cream);
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.gf-medal.is-lit .gf-medal-glyph {
+  stroke: var(--glyph);
+}
+/* Not earned: the same medallion as a faint outline on the glass. */
+.gf-medal.is-dim .gf-medal-rim {
+  fill: rgb(242 230 207 / 0.07);
+  stroke: rgb(242 230 207 / 0.34);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.gf-medal.is-dim .gf-medal-rivets {
+  fill: none;
+}
+.gf-medal.is-dim .gf-medal-face {
+  fill: rgb(242 230 207 / 0.04);
+  stroke: rgb(242 230 207 / 0.2);
+  stroke-width: 1.5;
+}
+.gf-medal.is-dim .gf-medal-glyph {
+  stroke: rgb(242 230 207 / 0.5);
+}
+
+/* ---- The plaque under the case ----------------------------------------------------------------------------------------------- */
+
+.gf-cab-plaque {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  box-sizing: border-box;
+  min-height: 7.5rem; /* the plaque keeps its height whichever medallion is read, so the page does not jump under a tap */
+  margin-top: 10px;
+  padding: 10px 12px;
+  border: 3px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--cream);
+  color: var(--ink);
+}
+.gf-cab-name {
+  color: var(--teal);
+  font: 400 1.1875rem/1.2 var(--font-display);
+  font-variant-ligatures: none;
+}
+.gf-cab-hint {
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.gf-cab-state {
+  color: var(--brass-dark);
+  font: 700 0.8125rem/1.3 var(--font-body);
+  font-style: normal;
+}
+.gf-cab-plaque.is-empty .gf-cab-hint {
+  color: var(--walnut);
+}
+
+/* ---- The new-badge moment on the score card ---------------------------------------------------------------------------------- */
+
+.gf-newbadge {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border: 3px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--ink);
+  color: var(--cream);
+}
+.gf-newbadge-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 4px 0;
+}
+.gf-newbadge-row + .gf-newbadge-row {
+  border-top: 1px dotted rgb(242 230 207 / 0.35);
+}
+.gf-newbadge-medal {
+  flex: none;
+  width: 64px;
+  height: 64px;
+}
+.gf-newbadge-medal .gf-medal {
+  width: 64px;
+  height: 64px;
+}
+.gf-newbadge-text {
+  min-width: 0;
+}
+.gf-newbadge-text p {
+  margin: 0;
+}
+.gf-newbadge-eyebrow {
+  color: var(--lamp);
+  font: 700 0.75rem/1.2 var(--font-body);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.gf-newbadge-name {
+  font: 400 1.3125rem/1.15 var(--font-display);
+  font-variant-ligatures: none;
+}
+.gf-newbadge-hint {
+  color: rgb(242 230 207 / 0.88);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+.gf-newbadge .gf-note {
+  color: rgb(242 230 207 / 0.88);
+}
+.gf-newbadge .gf-newbadge-open {
+  margin-top: 8px;
+  border-color: var(--brass);
+  background: transparent;
+  color: var(--cream);
+}
+
+/* The rays round a medallion that has just been won: hidden until the flourish plays, and never played when the player asks for less motion. */
+.gf-medal-rays {
+  opacity: 0;
+  fill: none;
+  stroke: var(--lamp);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  transform-origin: 32px 32px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gf-newbadge-medal {
+    animation: gf-medal-drop 0.8s cubic-bezier(0.2, 1.25, 0.35, 1) both;
+  }
+  .gf-newbadge-row:nth-of-type(2) .gf-newbadge-medal {
+    animation-delay: 0.25s;
+  }
+  .gf-newbadge-row:nth-of-type(3) .gf-newbadge-medal {
+    animation-delay: 0.5s;
+  }
+  .gf-newbadge .gf-medal-rays {
+    animation: gf-medal-rays 1.1s ease-out 0.4s both;
+  }
+}
+@keyframes gf-medal-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-24px) scale(0.45) rotate(-24deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.1) rotate(4deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes gf-medal-rays {
+  0% {
+    opacity: 0;
+    transform: scale(0.6) rotate(-18deg);
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.35) rotate(12deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gf-newbadge-medal,
+  .gf-newbadge .gf-medal-rays {
+    animation: none;
+  }
+}

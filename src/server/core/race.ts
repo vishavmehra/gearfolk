@@ -17,6 +17,7 @@ import {
   scoreRun,
   stylePoints,
 } from '../../shared/race';
+import { awardAtFinish } from './badges';
 import { publish, boardScore, rankOf, readBoard, readLive, TOP_N } from './board';
 import { ApiError } from './errors';
 import { flairExtras, refreshFlair } from './flair';
@@ -227,9 +228,10 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
   await wakeDistrict(challenge.machine, post.day);
   if (rec.flairOn) await refreshFlair(name, rec.streak, await flairExtras(rec, today()));
 
+  const newBadges = await awardAtFinish({ uid, day: post.day, ms, streak: rec.streak, machine: challenge.machine, grand: challenge.grand !== undefined }); // never throws: the cabinet is not part of the run
   const out = await respond(post.day, await withRank(post.day, uid, card));
   await publish(post.day, out.board, out.live);
-  return out;
+  return newBadges.length > 0 ? { ...out, newBadges } : out;
 }
 
 /** Writes a ranked run: the run hash, the board entry, the guild's table, the day's stats. Every key gets the 30-day expiry. */

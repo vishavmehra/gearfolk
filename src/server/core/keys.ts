@@ -31,6 +31,7 @@ export const k = {
   ribv: (d: DayKey, uid: string) => `ribv:${d}:${uid}`, // card uid -> '1' for each ribbon this giver has given (P1.3)
   closed: (d: DayKey) => `closed:${d}`, // set when the day's close began: ribbons stop
   badges: (d: DayKey) => `badges:${d}`, // uid -> badge won at that day's close (P1.6)
+  cabinet: (uid: string) => `cabinet:${uid}`, // the Tinkerer's cabinet: badge id -> day earned, `m:{machine}` -> day repaired; 30-day expiry, renewed by every write (server/core/badges.ts)
   sab: (sat: DayKey) => `sab:${sat}`, // designer uid -> JSON design (P2)
   sabv: (sat: DayKey) => `sabv:${sat}`, // designer uid -> votes (P2)
   sabu: (sat: DayKey, uid: string) => `sabu:${sat}:${uid}`, // designer uid -> '1' for each vote this voter cast (P2)

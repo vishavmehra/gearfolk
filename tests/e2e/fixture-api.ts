@@ -12,6 +12,7 @@ import type {
   ScoreCard,
   TownResponse,
 } from '../../src/shared/api';
+import type { CabinetBadgeId, CabinetEarned } from '../../src/shared/badges';
 import { challengeFor, checkBuild, grandChallenge } from '../../src/shared/race';
 import type { TownId } from '../../src/shared/content/towns';
 
@@ -29,6 +30,8 @@ export interface FixtureOptions {
   tip?: { text: string; author: string } | null;
   /** True: the day is a Sunday Grand Build (default day `GRAND_DAY`): the challenge is the Grand Build's and `isGrandBuildDay` is set, as the server serves it. */
   grand?: boolean;
+  /** The Tinkerer's cabinet: the badges the player holds (`/api/stats`) and the ones the finish earns (`newBadges` of `/api/race/finish`). Absent: an empty cabinet and a finish that earns nothing. */
+  badges?: { held?: CabinetEarned; onFinish?: CabinetBadgeId[] };
 }
 
 /** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
@@ -101,7 +104,7 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
   return {
     'GET /api/init': init,
     'POST /api/race/start': { ranked: opts.loggedIn, startedAt: 1_765_000_000_000 },
-    'POST /api/race/finish': { card, board, live } satisfies FinishResponse,
+    'POST /api/race/finish': { card, board, live, ...(opts.badges?.onFinish?.length ? { newBadges: opts.badges.onFinish } : {}) } satisfies FinishResponse,
     'GET /api/board': { day: DAY, board, live },
     'POST /api/share': { ok: true },
     'POST /api/flair': { on: true, preview: 'Gearfolk 710' },
@@ -120,7 +123,7 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
     'POST /api/guild': { guild: 'brass' },
     'GET /api/tip': { tip: opts.tip ?? null },
     'GET /api/show': { show: null, now: Date.now() }, // no opening night unless a spec stubs one (tests/e2e/show.e2e.ts)
-    'GET /api/stats': { season: 1, daysRaced: 3, seasonTotal: 1_900, best: 740, longestStreak: 3, last14: Array(14).fill(false) },
+    'GET /api/stats': { season: 1, daysRaced: 3, seasonTotal: 1_900, best: 740, longestStreak: 3, last14: Array(14).fill(false), ...(opts.badges?.held ? { badges: opts.badges.held } : {}) },
   };
 }
 

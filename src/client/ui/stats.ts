@@ -2,6 +2,7 @@
 
 import type { BoardRow, StatsResponse } from '../../shared/api';
 import { api } from './api';
+import { createCabinet } from './cabinet';
 import { h } from './dom';
 import { calendarCells, calendarLine, statTiles } from './format';
 import { createStateView, failure, type Pane, type PaneCtx } from './pane';
@@ -27,6 +28,7 @@ export function createStatsPane(ctx: PaneCtx): Pane {
   const board = h('ol', 'gf-board gf-board--season');
   const boardHead = h('h3', 'gf-h3', 'The season table');
   const seasonHead = h('h3', 'gf-h3', 'This season'); // the sheet's own title already says "Your season"
+  const cabinet = createCabinet(); // the Tinkerer's cabinet: the badges the player holds
   const content = h(
     'div',
     'gf-season',
@@ -35,6 +37,7 @@ export function createStatsPane(ctx: PaneCtx): Pane {
     h('h3', 'gf-h3', 'The last 14 days'),
     calendar,
     calendarNote,
+    cabinet.el,
     boardHead,
     board
   );
@@ -66,6 +69,7 @@ export function createStatsPane(ctx: PaneCtx): Pane {
       })
     );
     calendarNote.textContent = calendarLine(cells);
+    cabinet.draw(s.badges ?? {});
 
     const rows = s.seasonBoard ?? [];
     const lower = me?.name.toLowerCase();

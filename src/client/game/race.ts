@@ -1,6 +1,7 @@
 // The race controller's contract (C-CTRL): what the DOM panels read and call. Types only; the race-mode lane implements it.
 
 import type { FinishRequest, InitResponse, ScoreCard, TownResponse } from '../../shared/api';
+import type { CabinetBadgeId } from '../../shared/badges';
 import { plotOfMachine } from '../../shared/content/towns';
 import type { PlotId } from '../../shared/game/content';
 import { isDecorId } from '../../shared/lists';
@@ -56,6 +57,8 @@ export interface RaceState {
   ranked: boolean;
   /** The score card, once the phase is `finished`. */
   card?: ScoreCard;
+  /** The Tinkerer's cabinet badges the finish earned, for the card's "New badge" moment. */
+  newBadges?: CabinetBadgeId[];
   /** The ghost replay, once one has been started (P1.12). */
   replayState?: ReplayState;
   /** The town view, once it has been asked for (P1.8). */
@@ -244,6 +247,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
   let ticker: ReturnType<typeof setInterval> | null = null;
   let letterTimer: ReturnType<typeof setTimeout> | null = null;
   let finishing: Promise<ScoreCard> | null = null;
+  let finishBadges: CabinetBadgeId[] = []; // what the server said the finish earned
   let finishedBuild: Record<string, string> | null = null; // the viewer's own finished build, to put back after a replay or another player's build
   let op = 0; // the latest replay or view: an older one that is still setting the bench out gives up
   const anchors = flourishAnchors(challenge.machine);
@@ -432,7 +436,9 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
     const decor = decorOf();
     const req: FinishRequest = { day: challenge.day, build, swaps: swapsSent(), runs: counters.runs, helper: counters.helper, actions: compactActions(recorded), clientMs: ms, ...(decor ? { decor } : {}) };
     try {
-      return (await api('POST /api/race/finish', req)).card;
+      const res = await api('POST /api/race/finish', req);
+      finishBadges = res.newBadges ?? [];
+      return res.card;
     } catch (e) {
       // A build the server will not accept, or a ranked run it could not take yet, is the player's to see and retry; a practice run is still theirs to keep.
       if (state.ranked || (e instanceof ApiError && e.status === 422)) throw e;
@@ -467,7 +473,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
           stopClock();
           finishedBuild = build;
           opt.decor?.marks(false);
-          set({ phase: 'finished', card, elapsedMs: card.practice ? finishedMs : card.ms, canFinish: false, armedDecor: null });
+          set({ phase: 'finished', card, elapsedMs: card.practice ? finishedMs : card.ms, canFinish: false, armedDecor: null, newBadges: finishBadges.length > 0 ? finishBadges : undefined });
           return card;
         })
         .finally(() => {
@@ -484,7 +490,8 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       recorded = [];
       lastBuild = null;
       stopClock();
-      set({ phase: 'loading', status: null, canFinish: false, ranked: false, card: undefined, elapsedMs: 0 });
+      finishBadges = [];
+      set({ phase: 'loading', status: null, canFinish: false, ranked: false, card: undefined, newBadges: undefined, elapsedMs: 0 });
       bench
         .reset()
         .then(() => {
