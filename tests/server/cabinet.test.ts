@@ -6,7 +6,7 @@ import { TTL_USER } from '../../src/server/core/keys';
 import { CABINET_BADGES, isCabinetBadgeId } from '../../src/shared/badges';
 import type { CabinetBadgeId } from '../../src/shared/badges';
 import { getBlueprint } from '../../src/shared/content/blueprints';
-import { MACHINE_IDS } from '../../src/shared/game/content';
+import { TOCKTON_MACHINE_IDS as MACHINE_IDS } from '../../src/shared/game/content'; // the six of Tockton (a Saltwind machine would earn its own badge)
 import { grandSockets } from '../../src/shared/race';
 import { call, playOn, playRanked } from './call';
 import { advance, at, DAY, fake, fakeChallenge, fakeRace, keysWithoutTtl, login, logout, openPost, resetWorld, uidOf } from './harness';

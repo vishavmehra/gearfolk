@@ -212,7 +212,7 @@ describe('rules for the cabinet', () => {
     expect(css).toMatch(/\.gf-newbadge \.gf-newbadge-open/); // the one button on the plate keeps the small ghost's 44 px (panes.css)
   });
   it('plays the flourish only when the player has not asked for less motion', () => {
-    const css = readFileSync('src/client/styles/cabinet.css', 'utf8');
+    const css = readFileSync('src/client/styles/cabinet.css', 'utf8').replace(/\r\n/g, '\n'); // a Windows checkout may give CRLF
     const outside = css.replace(/@media \(prefers-reduced-motion: no-preference\) \{[\s\S]*?\n\}\n/, '');
     expect(css).toMatch(/@media \(prefers-reduced-motion: no-preference\)/);
     expect(outside.replace(/@keyframes[\s\S]*?\n\}\n/g, '')).not.toMatch(/animation:\s*gf-/); // no animation is started outside the no-preference block
