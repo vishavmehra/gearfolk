@@ -131,6 +131,95 @@ describe('one guess, signed in, before the run', () => {
   });
 });
 
+describe('the workshop page carries the answer, so opening it shuts the guess', () => {
+  const full = () => call<InitResponse>('GET', '/api/init');
+  const inline = () => call<InitResponse>('GET', '/api/init/inline');
+
+  it('takes a guess made before opening, keeps it through the open, and pays the bonus', async () => {
+    login(1);
+    expect((await pick(ANSWER)).status).toBe(200);
+    expect((await full()).json.challenge.faultySocket).toBe(ANSWER); // the workshop page opens: it is told the answer
+    expect((await get()).json).toMatchObject({ status: 'locked', guess: ANSWER });
+    await start();
+    advance(20_000);
+    expect((await finish()).json.card.sharpEye).toEqual({ called: true, bonus: SHARP_EYE_BONUS, answer: ANSWER });
+  });
+
+  it('refuses a guess once the full init has been served, writes nothing, and leaves the finish without a bonus', async () => {
+    login(1);
+    await full();
+    expect((await get()).json).toEqual({ day: DAY, status: 'locked', options: (await get()).json.options }); // the chooser is shut: no guess to show
+    const late = await pick(ANSWER);
+    expect(late.status).toBe(409);
+    expect(await fake.redis.hGet(`sharp:${DAY}`, uidOf(1))).toBeUndefined();
+    expect(await fake.redis.hGet(`sharpn:${DAY}`, 'n')).toBeUndefined();
+    await start();
+    advance(20_000);
+    const done = await finish();
+    expect(done.json.card.sharpEye).toBeUndefined();
+    expect(done.json.card.total).toBe(300 + 230 + 100 + 85);
+    expect(keysWithoutTtl()).toEqual([]);
+    expect(fake.redis.ttl.get(`opened:${DAY}`)).toBeLessThanOrEqual(2_592_000);
+  });
+
+  it('shuts it for that player only, and only for that day', async () => {
+    login(1);
+    await full();
+    login(2);
+    expect((await pick(ANSWER)).status).toBe(200);
+    openPost('t3_old', 'race', addDays(DAY, -1)); // yesterday's post: opening it seals nothing for today
+    login(3);
+    await full();
+    openPost(fake.reddit.posts[0]!.id, 'race', DAY);
+    expect((await pick(ANSWER)).status).toBe(200);
+  });
+
+  it('is not shut by the inline card, a signed-out visit or a Gazette post', async () => {
+    login(1);
+    expect((await inline()).status).toBe(200);
+    expect(await fake.redis.hGet(`opened:${DAY}`, uidOf(1))).toBeUndefined();
+    logout();
+    await full();
+    expect(fake.redis.hashes.has(`opened:${DAY}`)).toBe(false);
+    openPost('t3_gaz', 'gazette', DAY);
+    login(1);
+    await full();
+    expect(fake.redis.hashes.has(`opened:${DAY}`)).toBe(false);
+    openPost(fake.reddit.posts[0]!.id, 'race', DAY);
+    expect((await pick(ANSWER)).status).toBe(200);
+  });
+
+  it('shuts the guess when the open lands between the check and the write', async () => {
+    login(1);
+    const hGet = fake.redis.hGet.bind(fake.redis);
+    let reads = 0;
+    const spy = vi.spyOn(fake.redis, 'hGet').mockImplementation(async (key: string, field: string) => {
+      if (key === `opened:${DAY}` && ++reads === 2) await fake.redis.hSetNX(key, uidOf(1), String(Date.now())); // the full init is served after the first look
+      return hGet(key, field);
+    });
+    const r = await pick(ANSWER);
+    spy.mockRestore();
+    expect(r.status).toBe(409);
+    expect(await fake.redis.hGet(`sharp:${DAY}`, uidOf(1))).toBeUndefined();
+    expect(await fake.redis.hGet(`sharpn:${DAY}`, 'n')).toBeUndefined();
+  });
+
+  it('never puts the faulty part, a repair socket or the tray in the inline payload, whoever asks and whatever they have done', async () => {
+    const clean = (init: InitResponse): void => {
+      expect(init.challenge).toMatchObject({ faultySocket: '', faultyPartId: '', unlocked: [], tray: [] });
+      const text = JSON.stringify(init);
+      for (const secret of [ANSWER, 'p_bad', 'p_good']) expect(text).not.toContain(secret);
+    };
+    logout();
+    clean((await inline()).json);
+    login(1);
+    clean((await inline()).json);
+    await pick(ANSWER);
+    await start();
+    clean((await inline()).json); // even a player with a run under way
+  });
+});
+
 describe('the bonus at a ranked finish', () => {
   it('adds the capped bonus to the total for a correct call, records it on the card, and reveals the answer afterwards', async () => {
     const plain = (await playRanked(9, 20_000)).json.card; // the same run with no guess, for the base total

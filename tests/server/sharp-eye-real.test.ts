@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { FinishResponse, StartResponse } from '../../src/shared/api';
+import type { FinishResponse, InitResponse, StartResponse } from '../../src/shared/api';
 import type { SharpEyeResponse } from '../../src/shared/sharp-eye';
 import { SHARP_EYE_BONUS } from '../../src/shared/sharp-eye';
 import { challengeOf } from '../../src/server/core/challenge';
@@ -53,6 +53,35 @@ describe('the day\'s real machine', () => {
     expect(right.card.sharpEye).toEqual({ called: true, bonus: SHARP_EYE_BONUS, answer: c.faultySocket });
     expect(wrong.card.sharpEye).toEqual({ called: false, bonus: 0, answer: c.faultySocket });
     expect(right.card.total - wrong.card.total).toBe(SHARP_EYE_BONUS); // the same 60 s run, the same fix: only the call differs
+  });
+});
+
+describe('the real answer stays out of the inline card, and opening the workshop shuts the guess', () => {
+  const strings = (v: unknown): string[] => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
+
+  it('has no string anywhere in the inline init equal to the faulty socket or part, on every day of three weeks', async () => {
+    for (let n = 0; n < 21; n++) {
+      const d = new Date(Date.UTC(2026, 11, 14 + n));
+      const day = d.toISOString().slice(0, 10);
+      resetWorld(`${day}T12:00:00.000Z`);
+      openPost(`t3_${day}`, 'race', day);
+      login(1);
+      const c = await challengeOf(day);
+      const inline = (await call<InitResponse>('GET', '/api/init/inline')).json;
+      expect(inline.challenge.faultySocket).toBe('');
+      expect(inline.challenge.faultyPartId).toBe('');
+      const seen = strings(inline);
+      if (!c.grand) for (const secret of [c.faultySocket, c.faultyPartId]) expect(seen, `${day} ${secret}`).not.toContain(secret);
+    }
+  });
+
+  it('refuses the guess after the real full init, and that run earns no bonus', async () => {
+    const c = await challengeOf(MON);
+    login(1);
+    expect((await call<InitResponse>('GET', '/api/init')).json.challenge.faultySocket).toBe(c.faultySocket);
+    expect((await call<SharpEyeResponse>('GET', '/api/sharp-eye')).json.status).toBe('locked');
+    expect((await call('POST', '/api/sharp-eye', { pick: c.faultySocket })).status).toBe(409);
+    expect((await race(1)).card.sharpEye).toBeUndefined();
   });
 });
 

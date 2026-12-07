@@ -1,7 +1,8 @@
 // Workshop conditions: each repair day may carry one modifier from a short fixed list, and the day alone picks it (a pure function of the UTC day, so every
-// player, the server, the client and a test agree). The week ramps up: Monday is Fair weather (none), Tuesday brings a mild one and Saturday the hardest;
-// Sunday is the Grand Build and never carries one. A condition is enforced by the race (the tray the generator serves, the lens, the Helper, the key, the
-// readout) and pays a small fixed bonus on the score card, so a harder day is worth more. Pure: no DOM, no clock, no randomness but the day's seed.
+// player, the server, the client and a test agree). The week ramps up: Monday is Fair weather (a calm day with no rule against you and a token bonus), Tuesday
+// brings a mild one and Saturday the hardest; Sunday is the Grand Build and never carries one, so every repair day shows a chip. A condition is enforced by
+// the race (the tray the generator serves, the lens, the Helper, the key, the readout) and pays a small fixed bonus on the score card, so a harder day is
+// worth more. Pure: no DOM, no clock, no randomness but the day's seed.
 
 import { MAX_WIND_UNITS } from '../sim/constants';
 import type { Challenge, DayKey } from '../api';
@@ -9,7 +10,7 @@ import { dayNumber } from '../game/date';
 import { fnv1a } from './seed';
 
 /** The conditions a day can carry, mildest first. Painted names and copy are in `CONDITIONS`. */
-export const CONDITION_IDS = ['stiff_key', 'fog', 'crowded_tray', 'low_lamp', 'no_helper'] as const;
+export const CONDITION_IDS = ['fair_weather', 'stiff_key', 'fog', 'crowded_tray', 'low_lamp', 'no_helper'] as const;
 export type ConditionId = (typeof CONDITION_IDS)[number];
 
 /** Whether `v` is one of the ids above. */
@@ -17,8 +18,7 @@ export const isConditionId = (v: unknown): v is ConditionId => typeof v === 'str
 
 /** What a condition looks like to a player: its painted name, a postscript in the voice of the day's letter, the rule in plain words, and its bonus. */
 export interface ConditionDef {
-  /** Absent on Fair weather, which is no condition. */
-  readonly id?: ConditionId;
+  readonly id: ConditionId;
   /** The name painted on the plaque. */
   readonly name: string;
   /** One line, a postscript in the letter writer's voice. Authored text, no links. */
@@ -42,6 +42,14 @@ export const LOW_LAMP_USES = 1;
 export const CROWDED_EXTRA = 2;
 
 export const CONDITIONS: Readonly<Record<ConditionId, ConditionDef>> = {
+  fair_weather: {
+    id: 'fair_weather',
+    name: 'Fair weather',
+    flavour: 'P.S. Clear glass, a full lamp and the Helper by the door: a gentle start to the week.',
+    rule: 'Nothing is held against you today: the lens, the Helper and the key all work as usual. A calm day pays everyone a small bonus.',
+    bonus: 5,
+    saboteurSafe: true,
+  },
   stiff_key: {
     id: 'stiff_key',
     name: 'Stiff key',
@@ -84,22 +92,13 @@ export const CONDITIONS: Readonly<Record<ConditionId, ConditionDef>> = {
   },
 };
 
-/** Monday, and any repair day that no condition was picked for (it is shown only on a Monday). Not a condition: no id, no bonus. */
-export const FAIR_WEATHER: ConditionDef = {
-  name: 'Fair weather',
-  flavour: 'P.S. Clear glass, a full lamp and the Helper by the door: a gentle start to the week.',
-  rule: 'No condition today. Everything works as usual.',
-  bonus: 0,
-  saboteurSafe: true,
-};
-
 /**
- * Which conditions each UTC weekday (0 is Sunday) may carry, mildest week-start to hardest week-end. Monday and Sunday carry none: Monday is Fair weather,
- * Sunday the Grand Build. The mean bonus rises every day from Tuesday (12.5) to Saturday (27.5).
+ * Which conditions each UTC weekday (0 is Sunday) may carry, mildest week-start to hardest week-end. Sunday carries none (the Grand Build); Monday carries the
+ * gentle Fair weather. The mean bonus rises every day from Monday (5) through Tuesday (12.5) to Saturday (27.5).
  */
 const RAMP: Readonly<Record<number, readonly ConditionId[]>> = {
   0: [],
-  1: [],
+  1: ['fair_weather'],
   2: ['stiff_key', 'fog'],
   3: ['fog', 'stiff_key', 'crowded_tray'],
   4: ['crowded_tray', 'fog', 'no_helper'],
@@ -121,7 +120,7 @@ export interface ConditionOptions {
 }
 
 /**
- * The condition `day` carries, or undefined for none (Monday, Sunday, or when nothing on the day's list can be honoured). The same day always gives the
+ * The condition `day` carries, or undefined for none (Sunday, or when nothing on the day's list can be honoured). The same day always gives the
  * same answer, and nothing a client sends can change it. `day` must be a real `YYYY-MM-DD` (a `RangeError` otherwise).
  */
 export function conditionFor(day: DayKey, { saboteur = false, exclude = [] }: ConditionOptions = {}): ConditionId | undefined {
@@ -159,12 +158,7 @@ export const windThrough = (raw: number, slack: number): number => Math.max(0, M
 /** The points a condition adds to the card (0 for none). */
 export const conditionBonus = (condition: ConditionId | undefined): number => (condition ? CONDITIONS[condition].bonus : 0);
 
-/**
- * What a day's plaque shows: the challenge's condition, or Fair weather on a Monday that has none. Undefined on a Grand Build and on any other day without
- * a condition (nothing to show).
- */
-export function workshopOf(challenge: Pick<Challenge, 'day' | 'condition' | 'grand'>): ConditionDef | undefined {
-  if (challenge.grand) return undefined;
-  if (challenge.condition) return CONDITIONS[challenge.condition];
-  return weekdayOf(challenge.day) === 1 ? FAIR_WEATHER : undefined;
+/** What a day's plaque shows: the challenge's condition. Undefined on a Grand Build and on any day without one (nothing to show). */
+export function workshopOf(challenge: Pick<Challenge, 'condition' | 'grand'>): ConditionDef | undefined {
+  return challenge.grand || !challenge.condition ? undefined : CONDITIONS[challenge.condition];
 }

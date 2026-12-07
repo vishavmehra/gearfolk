@@ -3,7 +3,8 @@ import { challengeFor, conditionBonus, scoreRun } from '../../../src/shared/race
 import { closeness } from '../../../src/shared/race/score';
 import { blueprintOf, dayAt, pinned, SEASON_START } from './helpers';
 
-const c = pinned('music_box', 'cylinder_wheel');
+// The scorer's own marks: the day's workshop bonus is on top of them (conditions.test.ts), so the pinned day is taken without its condition (it falls on a Monday).
+const { condition: _workshop, ...c } = pinned('music_box', 'cylinder_wheel');
 const good = { cylinder_wheel: blueprintOf(c).intended.cylinder_wheel };
 const run = (over: Partial<Parameters<typeof scoreRun>[0]> = {}) => scoreRun({ challenge: c, build: good, ms: 45_000, swaps: 1, runs: 1, helper: false, ...over });
 

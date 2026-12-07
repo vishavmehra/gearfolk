@@ -28,7 +28,8 @@ export function dayLabel(day: DayKey): string {
 }
 
 /** The live line: "12 tinkerers raced today, best 0:41". `isToday` is false on a post pinned to an earlier day. */
-export function liveLine(live: Live, isToday: boolean): string {
+export function liveLine(live: Live, isToday: boolean, preview = false): string {
+  if (preview) return 'A preview: nobody races this one.';
   const when = isToday ? 'today' : 'that day';
   if (live.racers < 1) return isToday ? 'Nobody has finished yet. Be the first tinkerer.' : 'Nobody raced that day.';
   const who = live.racers === 1 ? '1 tinkerer' : `${live.racers} tinkerers`;
@@ -47,7 +48,8 @@ export function symptomLine(symptom: RepairSymptom): string {
 }
 
 /** One small line under the live line: the player's own state. `null` when there is nothing to add. */
-export function startNote(init: Pick<InitResponse, 'today' | 'postDay' | 'user'>): string | null {
+export function startNote(init: Pick<InitResponse, 'today' | 'postDay' | 'user' | 'preview'>): string | null {
+  if (init.preview) return PREVIEW_NOTE;
   if (init.user === null) return 'Log in to Reddit to rank your time. You can still practice.';
   if (init.postDay !== init.today) return 'This race is closed. Practice runs do not rank.';
   const streak = init.user.streak > 0 ? ` Streak: ${init.user.streak} ${init.user.streak === 1 ? 'day' : 'days'}.` : '';
@@ -65,7 +67,8 @@ export interface DayStamp {
 }
 
 /** The stamp for today's post, or null on an ordinary day. Saboteur Saturday outranks the Grand Build (they never share a day). */
-export function dayStamp(init: Pick<InitResponse, 'isSaboteurDay' | 'isGrandBuildDay' | 'saboteurCredit'>): DayStamp | null {
+export function dayStamp(init: Pick<InitResponse, 'isSaboteurDay' | 'isGrandBuildDay' | 'saboteurCredit' | 'preview'>): DayStamp | null {
+  if (init.preview) return { label: 'Grand Build · Preview' };
   if (init.isSaboteurDay) {
     const name = init.saboteurCredit?.trim();
     return name ? { label: 'Saboteur Saturday', credit: `Fault by u/${name}` } : { label: 'Saboteur Saturday' };
@@ -76,11 +79,16 @@ export function dayStamp(init: Pick<InitResponse, 'isSaboteurDay' | 'isGrandBuil
 /** What the splash says about a Sunday Grand Build in place of a symptom (fixed copy: the letter above it is the day's own). */
 export const GRAND_SYMPTOM = 'Grandmother’s music box lies in pieces. Build it in seven stages.';
 
-/** The splash's day line: "Day 8 · Music Box", and on a Grand Build Sunday "Day 8 · Grand Build Sunday". */
-export const dayHeading = (init: Pick<InitResponse, 'isGrandBuildDay'>, seasonDay: number, machine: string): string => `Day ${seasonDay} · ${init.isGrandBuildDay ? 'Grand Build Sunday' : machine}`;
+/** What a Grand Build preview post says under the live line: it is practice, whatever the player does on it. */
+export const PREVIEW_NOTE = 'Preview: practice only. Nothing here is ranked, and no streak, badge or Great Clock turn is earned.';
+
+/** The splash's day line: "Day 8 · Music Box", and on a Grand Build Sunday "Day 8 · Grand Build Sunday". A moderator's preview has no day number: "Grand Build · Preview". */
+export const dayHeading = (init: Pick<InitResponse, 'isGrandBuildDay' | 'preview'>, seasonDay: number, machine: string): string =>
+  init.preview ? 'Grand Build · Preview' : `Day ${seasonDay} · ${init.isGrandBuildDay ? 'Grand Build Sunday' : machine}`;
 
 /** The Start medallion's spoken name: it starts the build on a Grand Build Sunday and the repair on any other day. */
-export const startLabel = (init: Pick<InitResponse, 'isGrandBuildDay'>, isToday: boolean): string => {
+export const startLabel = (init: Pick<InitResponse, 'isGrandBuildDay' | 'preview'>, isToday: boolean): string => {
+  if (init.preview) return 'Try the Grand Build (preview, not ranked)';
   const what = init.isGrandBuildDay ? 'build' : 'repair';
   return isToday ? `Start today's ${what}` : `Practice this ${what}`;
 };

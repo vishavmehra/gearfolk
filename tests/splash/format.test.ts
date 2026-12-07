@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayHeading, dayLabel, dayStamp, formatMs, GRAND_SYMPTOM, guildChips, guildSummary, liveLine, startLabel, startNote, symptomLine } from '../../src/client/splash/format';
+import { dayHeading, dayLabel, dayStamp, formatMs, GRAND_SYMPTOM, guildChips, guildSummary, liveLine, PREVIEW_NOTE, startLabel, startNote, symptomLine } from '../../src/client/splash/format';
 import { loopUrls, symptomPlayback } from '../../src/client/splash/video';
 import { asLive, liveFromMessage } from '../../src/client/splash/live';
 import { raceChannel } from '../../src/shared/channel';
@@ -98,6 +98,18 @@ describe('the day stamp', () => {
     expect(startLabel({ isGrandBuildDay: true }, false)).toBe('Practice this build');
     expect(startLabel({}, true)).toBe("Start today's repair");
     expect(GRAND_SYMPTOM).toMatch(/seven stages/);
+  });
+
+  it('says Preview, plainly and everywhere, on a moderator\'s Grand Build preview post', () => {
+    const init = { isGrandBuildDay: true, preview: true } as const;
+    expect(dayStamp(init)).toEqual({ label: 'Grand Build · Preview' });
+    expect(dayStamp({ ...init, isSaboteurDay: true })?.label).toBe('Grand Build · Preview');
+    expect(dayHeading(init, 1, 'Music Box')).toBe('Grand Build · Preview'); // no day number: it is not a day of the season
+    expect(startLabel(init, false)).toBe('Try the Grand Build (preview, not ranked)');
+    expect(startNote({ ...init, today: '2026-12-08', postDay: '2026-01-04', user: null })).toMatch(/^Preview: practice only\. Nothing here is ranked/);
+    expect(startNote({ ...init, today: '2026-12-08', postDay: '2026-01-04', user: { name: 'a', rankedDone: false, streak: 3, best: 0, flairOn: false } })).toBe(PREVIEW_NOTE);
+    expect(liveLine({ racers: 0, bestMs: null }, false, true)).toBe('A preview: nobody races this one.');
+    expect(liveLine({ racers: 0, bestMs: null }, false)).toBe('Nobody raced that day.'); // unchanged without the flag
   });
 
   it('leaves an ordinary day bare, and a Saboteur day outranks a Grand Build flag', () => {

@@ -70,6 +70,7 @@ export async function init(): Promise<InitResponse> {
     greatClock: clock,
     ...(pick ? { isSaboteurDay: true, saboteurCredit: pick.name } : {}),
     ...(challenge.grand ? { isGrandBuildDay: true } : {}),
+    ...(post.preview ? { preview: true } : {}),
   };
 }
 

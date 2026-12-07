@@ -56,6 +56,32 @@ export async function ensureRacePost(day: DayKey): Promise<Ensured> {
   return { postId: post.id, created: true };
 }
 
+/** The day a Grand Build preview post is pinned to: a Sunday long before the season, so it is the Grand Build, it is never today (every run is practice) and no board, run or league data ever sits under it. */
+export const GRAND_PREVIEW_DAY: DayKey = '2026-01-04';
+
+/**
+ * Mod menu "Grand Build preview": a practice-only post of the Sunday Grand Build, for any day of the week. It is the race post of `GRAND_PREVIEW_DAY`, so it is
+ * created once (`daypost:` is the guard; deleting the post clears it), has no sticky score thread, sends no push reminder and never touches the ranked board,
+ * streaks, league, badges or the Great Clock: a preview run is never ranked (`startRace` and `finishRace` refuse it by the `preview` flag).
+ */
+export async function ensurePreviewPost(): Promise<Ensured> {
+  const day = GRAND_PREVIEW_DAY;
+  const have = await redis.get(k.dayPost(day));
+  if (have) return { postId: have, created: false };
+  await ensureSeasonStart();
+  const postData: PostData = { kind: 'race', day, preview: true };
+  const post = await reddit.submitCustomPost({
+    title: 'Gearfolk: Grand Build preview (practice only)',
+    entry: 'default',
+    postData,
+    textFallback: { text: 'Gearfolk Grand Build preview.\n\nA practice build of the Sunday Grand Build. Nothing here is ranked.\n\nOpen this post in the Reddit app or on the new site to play.' },
+  });
+  await redis.set(k.dayPost(day), post.id);
+  await touch(k.dayPost(day));
+  await rememberPost(post.id, 'race', day, true);
+  return { postId: post.id, created: true };
+}
+
 /** The Gazette of a day, posted once: `gazpost:{day}` is the guard. */
 export async function ensureGazettePost(day: DayKey): Promise<Ensured> {
   const have = await redis.get(k.gazPost(day));

@@ -8,7 +8,7 @@ import { NOTE_MS } from '../../src/client/ui/conditions';
 import { controlStates, pointsRows } from '../../src/client/ui/format';
 import { mountRaceUi, type RaceUiHandle } from '../../src/client/ui/race-ui';
 import { store } from '../../src/client/ui/storage';
-import { CONDITIONS, FAIR_WEATHER, FOG_LINE } from '../../src/shared/race/conditions';
+import { CONDITIONS, FOG_LINE } from '../../src/shared/race/conditions';
 import type { ConditionId } from '../../src/shared/race/conditions';
 import { CARD, fakeController, makeInit, state, type FakeController } from './fixtures';
 
@@ -69,11 +69,11 @@ describe('the plaque on the letter', () => {
     }
   });
 
-  it('shows Fair weather on a Monday that has no condition, with no bonus, and nothing on a Friday that has none', () => {
-    mount(fakeController({ phase: 'letter', elapsedMs: 0 }), undefined, MONDAY, true);
+  it('shows Fair weather on a Monday, with its small bonus, and nothing on a Friday that has none', () => {
+    mount(fakeController({ phase: 'letter', elapsedMs: 0 }), 'fair_weather', MONDAY, true);
     const plaque = q('.gf-letter .cond-plaque');
-    expect(plaque.textContent).toContain(FAIR_WEATHER.name);
-    expect(plaque.textContent).toContain('No bonus today');
+    expect(plaque.textContent).toContain(CONDITIONS.fair_weather.name);
+    expect(plaque.textContent).toContain(`+${CONDITIONS.fair_weather.bonus} points`);
     ui?.dispose();
     document.body.replaceChildren();
     root = document.body.appendChild(document.createElement('div'));
@@ -139,7 +139,12 @@ describe('the chip in the HUD', () => {
     expect(chip.getAttribute('aria-controls')).toBe(q('.cond-note').id);
   });
 
-  it('is not there on a Monday (Fair weather is no condition) or a day with none', () => {
+  it('is there on a Monday too (Fair weather, with no rule against the player), and not on a day with none', () => {
+    mount(fakeController({ phase: 'diagnose' }), 'fair_weather', MONDAY);
+    expect(q('.cond-chip').getAttribute('aria-label')).toContain(CONDITIONS.fair_weather.name);
+    ui?.dispose();
+    document.body.replaceChildren();
+    root = document.body.appendChild(document.createElement('div'));
     mount(fakeController({ phase: 'diagnose' }), undefined, MONDAY);
     expect(maybe('.cond-chip')).toBeNull();
   });

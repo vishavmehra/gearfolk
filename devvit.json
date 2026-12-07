@@ -71,6 +71,13 @@
         "endpoint": "/internal/menu/close-day"
       },
       {
+        "label": "Gearfolk: post a Grand Build preview",
+        "description": "Post a practice-only Sunday Grand Build you can play any day. It is never ranked",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/grand-preview"
+      },
+      {
         "label": "Gearfolk: start opening night now (test)",
         "description": "Play the season-finale show on every open Gearfolk post in 15 seconds, for testing",
         "location": "subreddit",

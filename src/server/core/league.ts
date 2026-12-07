@@ -85,6 +85,19 @@ const rowOf = (rank: number, subreddit: string, score: number, meta: Record<stri
   finishers: meta.finWeek === week ? Number(meta.fin) || 0 : 0,
 });
 
+/**
+ * One line a moderator reads in the toast of the close-day menu item: whether this subreddit is on the league table, and when it is not, why (so a private playtest
+ * subreddit, which never writes, does not look like a bug). Never throws.
+ */
+export async function leagueNote(day: DayKey): Promise<string> {
+  const join = await joinSetting();
+  if (join === undefined) return 'League: the setting could not be read';
+  if (join === false) return 'League: off in the app settings';
+  if (!(await takesPart(join))) return 'League: not shown, this subreddit is not public';
+  const league = await readLeague(day);
+  return league ? `League: on, ${league.towns === 1 ? '1 town' : `${league.towns} towns`}` : 'League: public, but nobody has finished yet';
+}
+
 /** The league of the week `day` falls in: the top ten, and this subreddit's rank. Undefined when this subreddit takes no part (see `takesPart`), nobody has scored that week or global Redis could not be read. Never throws. */
 export async function readLeague(day: DayKey): Promise<LeagueData | undefined> {
   try {

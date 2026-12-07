@@ -35,7 +35,7 @@ function slipOf(def: ConditionDef): HTMLElement {
   return slip;
 }
 
-/** Pins the plaque for today's condition (or Fair weather on a Monday) to `stage`. Nothing on a day with neither. */
+/** Pins the plaque for today's condition to `stage`. Nothing on a day with none (a Sunday Grand Build). */
 export function drawCondition(challenge: Challenge, stage: HTMLElement): void {
   const def = workshopOf(challenge);
   if (!def) return;

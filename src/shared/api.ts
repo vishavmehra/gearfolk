@@ -71,7 +71,7 @@ export interface Challenge {
   symptom: RepairSymptom;
   /** Set on a Sunday Grand Build (P2): the whole machine is built from the tray in this many stages; `faultySocket` and `faultyPartId` are then not read. */
   grand?: { stages: number };
-  /** The day's workshop condition (`shared/race/conditions.ts`), or none: Monday is Fair weather and a Grand Build never has one. Derived by the day, so a client cannot pick it. */
+  /** The day's workshop condition (`shared/race/conditions.ts`), or none: a Grand Build never has one, every repair day does (Monday's is the gentle Fair weather). Derived by the day, so a client cannot pick it. */
   condition?: ConditionId;
 }
 
@@ -197,6 +197,8 @@ export interface InitResponse {
   saboteurCredit?: string;
   /** True when `postDay` is a Sunday Grand Build (P2); the challenge then carries `grand`. */
   isGrandBuildDay?: boolean;
+  /** True on a moderator's Grand Build preview post: practice only, no board, streak, badge, league or Great Clock write. The splash and the HUD say "Preview". */
+  preview?: boolean;
   /** The town at a glance, for the "See Tockton" button and the wake ripple (P1.8). */
   town?: TownResponse;
   /** This week's Great Clock: the turns every ranked finish has wound, its goals and the milestone reached (lane GC). */
@@ -674,9 +676,8 @@ export interface FinishMessage {
   top: BoardRow[];
 }
 
-/** The `postData` of every post the app creates (2 KB limit). */
-export type PostData =
-  { kind: 'race'; day: DayKey } | { kind: 'gazette'; day: DayKey };
+/** The `postData` of every post the app creates (2 KB limit). `preview` marks a moderator's Grand Build preview post: practice only, pinned to a past Sunday that never has real data. */
+export type PostData = { kind: 'race'; day: DayKey; preview?: boolean } | { kind: 'gazette'; day: DayKey };
 
 // ---- The endpoint table, for typed fetch wrappers -----------------------------------------------------------------------
 

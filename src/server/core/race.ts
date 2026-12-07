@@ -132,7 +132,7 @@ export async function startRace(): Promise<StartResponse> {
   const uid = context.userId;
   if (!uid) return { ranked: false };
   const post = await resolvePost();
-  if (post.kind !== 'race' || !isToday(post.day, now())) return { ranked: false };
+  if (post.kind !== 'race' || post.preview || !isToday(post.day, now())) return { ranked: false }; // a Grand Build preview is never ranked
   const key = k.run(post.day, uid);
   if (await redis.hGet(key, 'finish')) return { ranked: false };
   await redis.hSetNX(key, 'start', String(now()));
@@ -194,7 +194,7 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
   const post = await resolvePost();
   const t = now();
   const uid = context.userId;
-  const rankable = !!uid && post.kind === 'race' && req.day === post.day && isToday(post.day, t);
+  const rankable = !!uid && post.kind === 'race' && !post.preview && req.day === post.day && isToday(post.day, t);
   const challenge = await challengeOf(post.day);
   const runKey = uid ? k.run(post.day, uid) : '';
   if (req.helper && !rulesOf(challenge.condition).helper) throw new ApiError(422, 'the Helper is out today'); // a workshop condition: the client never offers it

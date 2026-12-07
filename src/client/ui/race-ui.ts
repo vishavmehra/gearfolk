@@ -120,7 +120,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     results: () => sheet.open('score'),
     flourish: () => modebar.openDecor(),
     finishBlocked: () => flashHint('It has to run true first. Press Run to test it.'),
-  }, parFor(init.challenge), workshopOf(init.challenge));
+  }, parFor(init.challenge), workshopOf(init.challenge), init.preview === true);
   const letter = createLetter(
     skins,
     init.challenge,

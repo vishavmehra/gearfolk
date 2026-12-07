@@ -1,8 +1,9 @@
 import { Hono } from 'hono';
 import type { OnCommentDeleteRequest, OnPostDeleteRequest, SettingsValidationRequest, SettingsValidationResponse, TriggerResponse, UiResponse } from '@devvit/web/shared';
 import { isDateKey } from '../../shared/game/date';
+import { leagueNote } from '../core/league';
 import { dropPost } from '../core/post';
-import { closeDayNow, ensureRacePost, rollover, setUp } from '../core/rollover';
+import { closeDayNow, ensurePreviewPost, ensureRacePost, rollover, setUp } from '../core/rollover';
 import { validPostHour } from '../core/settings';
 import { dropComment } from '../core/share';
 import { startShow } from '../core/show';
@@ -54,10 +55,22 @@ internal.post('/menu/post-race', async (c) => {
 internal.post('/menu/close-day', async (c) => {
   try {
     const r = await closeDayNow();
-    return c.json<UiResponse>({ showToast: r.created ? "Today's Gazette is up" : "Today's Gazette already exists" });
+    const league = await leagueNote(today()); // so a moderator can see whether the Town League took this subreddit's score
+    return c.json<UiResponse>({ showToast: `${r.created ? "Today's Gazette is up" : "Today's Gazette already exists"}. ${league}` });
   } catch (e) {
     console.error('close-day failed', e);
     return c.json<UiResponse>({ showToast: 'Could not post the Gazette' });
+  }
+});
+
+// A practice-only post of the Sunday Grand Build, so a moderator or a judge can see it on any day of the week.
+internal.post('/menu/grand-preview', async (c) => {
+  try {
+    const r = await ensurePreviewPost();
+    return c.json<UiResponse>({ showToast: r.created ? 'The Grand Build preview is up (practice only)' : 'A Grand Build preview post already exists' });
+  } catch (e) {
+    console.error('grand-preview failed', e);
+    return c.json<UiResponse>({ showToast: 'Could not post the Grand Build preview' });
   }
 });
 

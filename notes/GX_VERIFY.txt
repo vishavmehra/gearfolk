@@ -1,0 +1,53 @@
+# How to verify on Reddit (moderator, after `devvit upload`)
+
+Everything below is covered by server tests with a fake Redis and a fake Reddit client. None of it has been seen on real Reddit, so each step says what you should see and what a different result means. Do these in r/gearfolk_race_dev unless a step says otherwise. Use a normal player account for the player steps (a moderator account works too).
+
+## 0. Before you start
+
+- The playtest subreddit that Reddit creates is **private**. The Town League only ever names a **public** subreddit, so for step A either set r/gearfolk_race_dev to Public (Mod Tools, Settings, Community type) or run step A in the public demo subreddit.
+- Run the menu items from the subreddit's mod menu: "Gearfolk: ..." (three dots, or Mod Tools, on the subreddit page).
+- Server logs: `devvit logs r/gearfolk_race_dev` (owner terminal). Quote any red line.
+
+## A. Town League (one subreddit alone)
+
+1. Open today's race post as a player and finish one ranked run (log in; the first run of the day is the ranked one).
+2. Mod menu: "Gearfolk: close a day now (test)".
+3. Read the toast. Expected: `Today's Gazette is up. League: on, 1 town`.
+   - `League: not shown, this subreddit is not public`: the subreddit is private. Make it Public, then repeat on the next day. The league is written when a day is closed, and closing the same day a second time does nothing (the toast then says "already exists" and only re-reads the table).
+   - `League: off in the app settings`: the mod setting "Join the cross-subreddit Town League" is off. Turn it on (App settings) and repeat on the next day.
+   - `League: public, but nobody has finished yet`: nobody had a ranked run when you closed. Repeat on the next day with one finished run first.
+   - `League: the setting could not be read`: Reddit refused the settings read; try again in a minute (on the next day).
+4. Open the new Gazette post, tap "Read the full Gazette", find "The Town League". Expected: one ledger row, `r/gearfolk_race_dev`, the Tockton plaque, "1 finisher this week", your score, and the line "More towns join as other subreddits install Gearfolk." There is no "ranks N of N" line and no empty frame.
+5. Not verifiable alone: a table with more than one town. That needs a second subreddit with the app installed.
+
+## B. Push reminders (Reddit's notifications are a gated beta: a refusal is the likely result)
+
+1. As a player, finish today's ranked run and look at the score card for "Remind me when tomorrow's race is up".
+2. Tap it. One of two things happens:
+   - **Refused** (the likely case): the toggle disappears. No error text, no red toast, and the rest of the card is unchanged. Reload the post: for the next hour nobody sees the toggle. The log has one line, `push reminders are not available here`. This is the pass for "hides quietly".
+   - **Accepted**: the button reads "Reminders on (tap to stop)". Tap again to turn it off (it flips back).
+3. If it was accepted, to see the reminder itself: delete today's race post (the app forgets it when the post is deleted), then run "Gearfolk: post today's race now". Everyone who opted in should get one push, "Today's race is up.", that opens the new post. Unverified: whether a moderator removal (as against a delete) also clears the app's record.
+
+## C. Opening night (the synced show)
+
+1. Open the race post in two places at once, for example the phone app and a desktop tab. Stay on the inline card.
+2. Mod menu: "Gearfolk: start opening night now (test)". Expected toast: `Opening night begins in 15 seconds`. (If it says the message could not be sent, the show is stored anyway: reload a post and it plays.)
+3. Within 15 seconds both places start the show at the same moment, play it for about 40 seconds over the card, and return to the Start button. The inline card makes no sound; the fanfare is in the expanded game only.
+4. Open a third copy 20 seconds after the click. Expected: it joins the show part-way, in step with the others. A copy opened after the show has ended plays nothing.
+5. The item can be run again and again. It does not stop the real show at 20:00 UTC on the season's last day.
+
+## D. Grand Build preview (new)
+
+1. Mod menu: "Gearfolk: post a Grand Build preview". Expected toast: `The Grand Build preview is up (practice only)`; again: `A Grand Build preview post already exists`.
+2. Open the new post. The card shows "Grand Build · Preview" on the stamp and as the day line, "Preview: practice only. Nothing here is ranked...", and the Start button reads "Try the Grand Build (preview, not ranked)". There is no Sharp Eye tab.
+3. Play it to the end. The HUD tag reads "Preview" (not "Ranked"), the score card says practice, and no board row, streak, badge or Great Clock turn appears. Check the board after: it is still empty of this run.
+4. Deleting the preview post lets you make a fresh one.
+
+## E. Workshop conditions (Monday)
+
+- Every repair day has a chip on the HUD beside "Ranked/Practice", including Monday ("Fair weather", +5 points, no rule against you). On a day that is not Monday, Fair weather will not appear. The next Monday is Dec 14.
+
+## F. Sharp Eye is shut once the workshop is opened
+
+1. On the inline card, do not guess yet. Tap Start (this opens the workshop page), then go back to the feed card and open the guess tab. Expected: no chooser; the tab hides because the guess is shut for the day.
+2. With a different account: guess first, then Start. Expected: the guess stays, and after the ranked finish it is revealed with its bonus.
