@@ -255,6 +255,6 @@ describe('the practice card of a day with a condition', () => {
     r.verdict({ status: 'runs', build: { [base.faultySocket]: fix } });
     const card = await r.controller.finish();
     expect(card.workshop).toBe(25);
-    expect(card.total).toBe(card.fix + card.speed + card.precision + card.thrift + 25);
+    expect(card.total).toBe(card.fix + card.speed + card.precision + card.thrift + 25 + (card.clean ?? 0)); // a clean practice also carries the Clean Repair bonus (medals.ts)
   });
 });
