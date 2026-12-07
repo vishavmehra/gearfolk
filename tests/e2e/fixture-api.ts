@@ -13,6 +13,7 @@ import type {
   TownResponse,
 } from '../../src/shared/api';
 import { challengeFor, checkBuild, grandChallenge } from '../../src/shared/race';
+import type { ConditionId } from '../../src/shared/race';
 import { SALTWIND_LETTERS } from '../../src/shared/content/saltwind-letters';
 import type { TownId } from '../../src/shared/content/towns';
 
@@ -30,6 +31,8 @@ export interface FixtureOptions {
   tip?: { text: string; author: string } | null;
   /** True: the day is a Sunday Grand Build (default day `GRAND_DAY`): the challenge is the Grand Build's and `isGrandBuildDay` is set, as the server serves it. */
   grand?: boolean;
+  /** Forces the day's workshop condition: an id to carry that one (only the label and the rules change, the tray stays the day's own), `null` to carry none. Absent: the generator's own. */
+  condition?: ConditionId | null;
 }
 
 /** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
@@ -94,7 +97,9 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
   const saltwind = opts.town === 'saltwind';
   const base = opts.grand ? grandChallengeOf(DAY) : challengeOf(DAY);
   const slow = SALTWIND_LETTERS.find((l) => l.machine === 'winch' && l.tone === 'slow');
-  const challenge: Challenge = saltwind && slow ? { ...base, letter: { sender: slow.sender, message: slow.message } } : base;
+  const worded: Challenge = saltwind && slow ? { ...base, letter: { sender: slow.sender, message: slow.message } } : base;
+  const { condition: _own, ...bare } = worded;
+  const challenge: Challenge = opts.condition === undefined ? worded : opts.condition === null ? bare : { ...bare, condition: opts.condition };
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
   const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand ? { isGrandBuildDay: true } : {}), ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };
   return {

@@ -6,6 +6,7 @@ import type { MachineId, RepairSymptom } from './game/content';
 import type { BadgeId } from './lists';
 import type { TownId } from './content/towns';
 import type { ShowResponse } from './show';
+import type { ConditionId } from './race/conditions';
 
 /** A UTC calendar day, `YYYY-MM-DD`. */
 export type DayKey = string;
@@ -63,6 +64,8 @@ export interface Challenge {
   symptom: RepairSymptom;
   /** Set on a Sunday Grand Build (P2): the whole machine is built from the tray in this many stages; `faultySocket` and `faultyPartId` are then not read. */
   grand?: { stages: number };
+  /** The day's workshop condition (`shared/race/conditions.ts`), or none: Monday is Fair weather and a Grand Build never has one. Derived by the day, so a client cannot pick it. */
+  condition?: ConditionId;
 }
 
 // ---- Score and board -----------------------------------------------------------------------------------------------------
@@ -117,6 +120,8 @@ export interface ScoreCard {
   flourish?: number;
   /** Bonus points from the crowd's ribbons (P1.3), 0-50. Added to `total` at the day's close. */
   ribbons?: number;
+  /** Points from the day's workshop condition, counted in `total` from the finish (`conditionBonus`); absent when the day had none. */
+  workshop?: number;
   /** Whether the part on the repaired socket is the intended fix or an in-band alternative; absent when the build does not run (P1.1). */
   fixClass?: Exclude<PartClass, 'wrong'>;
   /** True when the build is among the day's rarest (P1.1). Provisional at finish (from the fingerprints counted so far), final after close. */

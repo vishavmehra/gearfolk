@@ -14,6 +14,7 @@ import {
   isToday,
   isValidDecor,
   originalityPoints,
+  rulesOf,
   scoreRun,
   stylePoints,
 } from '../../shared/race';
@@ -179,6 +180,7 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
   const rankable = !!uid && post.kind === 'race' && req.day === post.day && isToday(post.day, t);
   const challenge = await challengeOf(post.day);
   const runKey = uid ? k.run(post.day, uid) : '';
+  if (req.helper && !rulesOf(challenge.condition).helper) throw new ApiError(422, 'the Helper is out today'); // a workshop condition: the client never offers it
 
   if (rankable) {
     const stored = await redis.hGet(runKey, 'card');

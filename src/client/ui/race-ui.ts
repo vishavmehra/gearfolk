@@ -6,9 +6,11 @@ import '../styles/race-ui.css';
 import '../styles/panes.css';
 
 import type { BoardRow, InitResponse, Live } from '../../shared/api';
+import { workshopOf } from '../../shared/race';
 import type { RaceController, RaceState } from '../game/race';
 import { api } from './api';
 import { createCoach } from './coach';
+import { onConditionNote } from '../game/conditions';
 import { h, Skins } from './dom';
 import { displayMs } from './format';
 import { createHud, type ControlId } from './hud';
@@ -91,7 +93,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     results: () => sheet.open('score'),
     flourish: () => modebar.openDecor(),
     finishBlocked: () => flashHint('It has to run true first. Press Run to test it.'),
-  });
+  }, workshopOf(init.challenge));
   const letter = createLetter(
     skins,
     init.challenge,
@@ -128,6 +130,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
   function apply(): void {
     const shown: RaceState = state.phase === 'letter' && letterSeen ? { ...state, phase: 'diagnose' } : state;
     hud.render(shown, { sending, hintOverride });
+    letter.setRan(state.ran === true);
     hud.setClock(displayMs(state, receivedAt, performance.now()));
     sheet.setState(state);
     modebar.setState(state);
@@ -150,6 +153,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     wasFinished = finished;
   }
 
+  const offNote = onConditionNote(flashHint); // a workshop condition said no (the lamp is spent, the Helper is out, the key is stiff)
   const off = ctrl.onState(onState);
   apply();
   const tick = window.setInterval(() => {
@@ -163,6 +167,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     setWind: (units, max, byHand) => hud.setWind(units, max, byHand),
     dispose() {
       off();
+      offNote();
       window.clearInterval(tick);
       window.clearTimeout(hintTimer);
       sheet.dispose();

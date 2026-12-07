@@ -1,8 +1,9 @@
-// The score of a run (P0): fix 300, speed 250, precision 150, thrift 100, at most 800. All whole numbers, so the rows add up to the total.
+// The score of a run (P0): fix 300, speed 250, precision 150, thrift 100, at most 800, plus the day's workshop bonus (conditions.ts). All whole numbers, so the rows add up to the total.
 
 import { getBlueprint } from '../content/blueprints';
 import type { ScoreCard } from '../api';
 import { checkBuild } from './check';
+import { conditionBonus } from './conditions';
 import { trial } from './faults';
 import type { ScoreInput } from './types';
 
@@ -51,5 +52,6 @@ export function scoreRun(i: ScoreInput): ScoreCard {
     0,
     THRIFT_POINTS - SWAP_COST * Math.max(0, count(i.swaps) - FREE_SWAPS) - RUN_COST * Math.max(0, count(i.runs) - FREE_RUNS) - (i.helper ? HELPER_COST : 0)
   );
-  return { fix, speed, precision, thrift, total: fix + speed + precision + thrift, ms, ranked: false, practice: true };
+  const workshop = conditionBonus(i.challenge.condition); // the day's workshop condition pays a small fixed bonus, on a practice of that day too
+  return { fix, speed, precision, thrift, total: fix + speed + precision + thrift + workshop, ms, ranked: false, practice: true, ...(workshop > 0 ? { workshop } : {}) };
 }

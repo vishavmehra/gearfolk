@@ -5,6 +5,7 @@
 import type { BoardRow, InitResponse, Live, ScoreCard } from '../../shared/api';
 import { flairText as flairLine } from '../../shared/flair';
 import { GUILD_LABELS } from '../../shared/lists';
+import { workshopOf } from '../../shared/race';
 import type { RaceController, RaceState } from '../game/race';
 import { api, ApiError } from './api';
 import { button, h, PAPER_INSET, setEnabled, type Skins } from './dom';
@@ -222,9 +223,11 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     timeLine.textContent = '';
     timeLine.append(h('span', '', 'Your time'), h('strong', '', formatTime(card.ms)));
     const fixNote = fixClassLine(card);
+    const day = workshopOf(init.challenge); // the day's condition names the Workshop row: its bonus is in the total
     rowsList.replaceChildren(
       ...rows.flatMap((r) => {
         const li = pointsRow(r.label, r.points, r.max, r.id);
+        if (r.id === 'workshop' && day?.id) return [li, h('li', 'gf-row-sub', `${day.name}: ${day.rule}`)];
         return r.id === 'fix' && fixNote ? [li, h('li', 'gf-row-sub', fixNote)] : [li];
       })
     );

@@ -1,8 +1,10 @@
 // The letter card: today's symptom letter on cream paper, over a scrim. Shown when the race opens and again from the HUD's Letter plaque.
 
 import type { Challenge } from '../../shared/api';
-import { GRAND_TASK } from '../../shared/race';
+import { GRAND_TASK, workshopOf } from '../../shared/race';
+import { FOG_LINE } from '../../shared/race/conditions';
 import { DEFAULT_TOWN, townName, townOf } from '../../shared/content/towns';
+import { conditionPlaque } from './conditions';
 import { MACHINE_TITLES, symptomLine } from './format';
 import { button, h, PAPER_INSET, type Skins } from './dom';
 
@@ -10,6 +12,8 @@ export interface LetterCard {
   el: HTMLElement;
   /** `first` is the opening read (the button begins the repair, or the build on a Sunday); otherwise it is a re-read (the button returns to the bench). */
   open(first: boolean): void;
+  /** Fog on the glass: the symptom stays under the fog until a Run has been pressed on this go; any other day it changes nothing. */
+  setRan(ran: boolean): void;
   close(): void;
   isOpen(): boolean;
 }
@@ -26,13 +30,20 @@ export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => 
   });
   skins.plaque(begin);
 
+  const workshop = workshopOf(challenge);
+  const fog = challenge.condition === 'fog' && !grand;
+  const noticed = h('p', 'gf-symptom');
+  const paintNoticed = (ran: boolean): void => noticed.replaceChildren(h('strong', '', 'What you will notice. '), fog && !ran ? FOG_LINE : symptomLine(challenge.symptom));
+  paintNoticed(false);
+
   const body = h(
     'div',
     'gf-content',
     h('p', 'gf-eyebrow', grand ? `Grand Build Sunday, ${MACHINE_TITLES[challenge.machine]}` : `Repair no. ${challenge.seasonDay}, ${MACHINE_TITLES[challenge.machine] ?? 'the machine'}${townOf(town) === DEFAULT_TOWN ? '' : ` of ${townName(town)}`}`),
     h('h2', 'gf-title', `A letter from ${sender}`),
     h('p', 'gf-letter-body', message),
-    grand ? h('p', 'gf-symptom', h('strong', '', 'The build. '), GRAND_TASK) : h('p', 'gf-symptom', h('strong', '', 'What you will notice. '), symptomLine(challenge.symptom)),
+    ...(workshop ? [conditionPlaque(workshop)] : []),
+    grand ? h('p', 'gf-symptom', h('strong', '', 'The build. '), GRAND_TASK) : noticed,
     ...(credit ? [h('p', 'gf-credit', `Saboteur Saturday: this fault was designed by u/${credit}.`)] : []),
     begin
   );
@@ -60,6 +71,7 @@ export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => 
       onClosed();
     },
     isOpen: () => !el.hidden,
+    setRan: paintNoticed,
   };
   return card;
 }

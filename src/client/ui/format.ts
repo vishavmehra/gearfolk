@@ -64,7 +64,7 @@ export function formatTime(ms: number): string {
 
 /** One line of the points table. */
 export interface PointsRow {
-  id: 'fix' | 'speed' | 'precision' | 'thrift' | 'flourish' | 'originality' | 'ribbons' | 'other';
+  id: 'fix' | 'speed' | 'precision' | 'thrift' | 'flourish' | 'workshop' | 'originality' | 'ribbons' | 'other';
   label: string;
   points: number;
   /** The most this line can give, when it has a fixed ceiling (P0: 300 + 250 + 150 + 100; style 50, originality 100, ribbons 50). */
@@ -88,6 +88,7 @@ export function pointsRows(card: ScoreCard): { rows: PointsRow[]; total: number;
     { id: 'thrift', label: 'Thrift', points: whole(card.thrift), max: 100 },
   ];
   if (whole(card.flourish) > 0) rows.push({ id: 'flourish', label: 'Style', points: whole(card.flourish), max: STYLE_MAX });
+  if (whole(card.workshop) > 0) rows.push({ id: 'workshop', label: 'Workshop', points: whole(card.workshop) }); // the day's condition: counted in the total from the finish
   const total = whole(card.total);
   const base = rows.reduce((sum, r) => sum + r.points, 0);
   const originality: PointsRow | null =
@@ -232,8 +233,14 @@ export interface ControlStates {
   finish: boolean;
 }
 
-/** The medallions' enabled state for a phase. `sending` is true between the Finish tap and the card. */
+/** The medallions' enabled state: the phase's, less what the day's workshop condition takes away (the Helper when it is out, the lens once Low lamp's use is spent). */
 export function controlStates(s: RaceState, sending: boolean): ControlStates {
+  const on = phaseControls(s, sending);
+  return { ...on, helper: on.helper && s.condition !== 'no_helper', xray: on.xray && !(s.lampSpent && !s.xray) };
+}
+
+/** The medallions' enabled state for a phase. `sending` is true between the Finish tap and the card. */
+function phaseControls(s: RaceState, sending: boolean): ControlStates {
   const off = { run: false, xray: false, helper: false, finish: false };
   switch (s.phase) {
     case 'loading':

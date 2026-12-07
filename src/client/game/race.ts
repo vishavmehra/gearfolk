@@ -4,12 +4,15 @@ import type { FinishRequest, InitResponse, ScoreCard, TownResponse } from '../..
 import { plotOfMachine } from '../../shared/content/towns';
 import type { PlotId } from '../../shared/game/content';
 import { isDecorId } from '../../shared/lists';
-import { flourishAnchors, grandBuildScore, grandStagesDone, isValidDecor, scoreRun, stylePoints } from '../../shared/race';
+import { flourishAnchors, grandBuildScore, grandStagesDone, isValidDecor, rulesOf, scoreRun, stylePoints } from '../../shared/race';
+import type { ConditionId } from '../../shared/race';
 import type { SolveStatus } from '../../shared/sim';
+import { setXRayLensGate } from '../world/interaction/xray-state';
 import { commands } from '../touch/commands';
 import type { Command, Executor } from '../touch/commands';
 import { ApiError, callApi } from './api';
 import type { RaceApi } from './api';
+import { HELPER_OUT_NOTE, Lamp, noteCondition } from './conditions';
 import { compactActions, noCounts, reduceCounters } from './counters';
 import type { GrandStageView } from './grand-plan';
 import type { CounterRules, Counters } from './counters';
@@ -54,6 +57,12 @@ export interface RaceState {
   xray: boolean;
   /** True when this run can be ranked. */
   ranked: boolean;
+  /** The day's workshop condition, when it has one (the HUD chip names it, and the Helper and lens controls follow it). */
+  condition?: ConditionId;
+  /** Low lamp: every use of the X-ray lens has been made, so its control is off while the lens is off. */
+  lampSpent?: boolean;
+  /** True once a Run has been pressed on this go: Fog on the glass lifts. */
+  ran?: boolean;
   /** The score card, once the phase is `finished`. */
   card?: ScoreCard;
   /** The ghost replay, once one has been started (P1.12). */
@@ -218,8 +227,19 @@ const racing = (phase: RacePhase): boolean => phase !== 'loading' && phase !== '
 
 /** Creates the controller. It listens to the bus once `load` has made the bench, and ignores it until then. */
 export function createRaceController(opt: RaceControllerOptions): RaceControllerHandle {
-  const { init, bench } = opt;
+  const { init } = opt;
   const challenge = init.challenge;
+  const workshop = rulesOf(challenge.condition);
+  const lamp = new Lamp(challenge.condition);
+  /** The bench, with the lamp filled again whenever it is set out afresh (another go, a replay). */
+  const bench: RaceBenchPort = {
+    ...opt.bench,
+    reset: () => {
+      lamp.reset();
+      if (lamp.limited) set({ lampSpent: false });
+      return opt.bench.reset();
+    },
+  };
   const bus = opt.bus ?? commands;
   const api: RaceApi = opt.api ?? callApi;
   const now = opt.now ?? ((): number => performance.now());
@@ -229,7 +249,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
   const practiceOnly = init.user === null || init.postDay !== init.today || init.user.rankedDone;
   const rules: CounterRules = { unlocked: new Set(challenge.unlocked), trayParts: new Set(challenge.tray.map((t) => t.partId)) };
 
-  let state: RaceState = { phase: 'loading', elapsedMs: 0, status: null, canFinish: false, xray: false, ranked: false };
+  let state: RaceState = { phase: 'loading', elapsedMs: 0, status: null, canFinish: false, xray: false, ranked: false, ...(challenge.condition ? { condition: challenge.condition } : {}), ...(lamp.limited ? { lampSpent: false } : {}) };
   let counters: Counters = noCounts();
   let recorded: Command[] = [];
   let lastBuild: Record<string, string> | null = null;
@@ -297,6 +317,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
   /** A command from the bus, on the race clock. The phase follows what the machine does (`onRunStart`, `onVerdict`); a command only moves it out of the letter and into fixing. */
   function onCommand(raw: Command): void {
     if (!loaded || !racing(state.phase)) return;
+    if (raw.kind === 'helper' && !workshop.helper) return; // the Helper is out: a press that reached the bus is neither a start, nor a count, nor in the record
     if (state.phase === 'letter') begin(); // the first touch is the start: the letter was not needed
     const cmd = { ...raw, t: elapsed() } as Command;
     recorded.push(cmd);
@@ -326,7 +347,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
 
   function onRunStart(): void {
     if (!loaded || !racing(state.phase)) return;
-    set({ phase: 'running', canFinish: false, elapsedMs: elapsed() });
+    set({ phase: 'running', canFinish: false, elapsedMs: elapsed(), ran: true });
   }
 
   function onVerdict(verdict: RaceVerdict): void {
@@ -451,10 +472,12 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       bench.pressRun();
     },
     toggleXray() {
-      bench.setXray(!bench.xrayOn());
+      const was = bench.xrayOn();
+      if (lamp.permits(!was, was)) bench.setXray(!was); // Low lamp: the lens comes on once
     },
     helper() {
-      bench.pressHelper();
+      if (workshop.helper) bench.pressHelper();
+      else noteCondition(HELPER_OUT_NOTE);
     },
     finish() {
       if (state.phase === 'finished' && state.card) return Promise.resolve(state.card);
@@ -484,7 +507,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       recorded = [];
       lastBuild = null;
       stopClock();
-      set({ phase: 'loading', status: null, canFinish: false, ranked: false, card: undefined, elapsedMs: 0 });
+      set({ phase: 'loading', status: null, canFinish: false, ranked: false, card: undefined, elapsedMs: 0, ran: false });
       bench
         .reset()
         .then(() => {
@@ -506,7 +529,16 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
           throw e;
         }
         loaded = true;
-        unsubscribers.push(bus.subscribe(onCommand), bench.onRunStart(onRunStart), bench.onVerdict(onVerdict), bench.onXray((on) => set({ xray: on })));
+        unsubscribers.push(
+          bus.subscribe(onCommand),
+          bench.onRunStart(onRunStart),
+          bench.onVerdict(onVerdict),
+          bench.onXray((on) => {
+            if (on) lamp.lit();
+            set({ xray: on, ...(lamp.limited ? { lampSpent: lamp.spent } : {}) });
+          })
+        );
+        if (lamp.limited) setXRayLensGate((on, wasOn) => lamp.permits(on, wasOn)); // the lens button, a tap on the lens and a replay do not pass `toggleXray`
         if (bench.onStage) unsubscribers.push(bench.onStage((stage) => set({ stage })));
         set({ phase: 'letter' });
         letterTimer = setTimeout(begin, letterMs); // the safety net: the panels normally begin the race when the player taps
@@ -605,6 +637,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       stopClock();
       replayer.reset();
       for (const off of unsubscribers.splice(0)) off();
+      if (lamp.limited) setXRayLensGate(null);
       listeners.clear();
     },
   };

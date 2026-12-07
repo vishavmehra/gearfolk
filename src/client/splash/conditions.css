@@ -1,0 +1,99 @@
+/* The workshop condition on the splash: a small tag on the machine's window and the slip it opens. Taps only; nothing scrolls.
+   Contrast: teal on cream 6:1, ink on cream 14:1, walnut on cream 8:1. */
+
+.cond-tag {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 6px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.cond-tag:focus-visible {
+  outline: 3px solid var(--lamp);
+  outline-offset: -3px;
+}
+.cond-tag-face {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px 4px 6px;
+  border: 2px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--cream);
+  box-shadow: 0 2px 0 var(--shadow);
+  color: var(--teal);
+  font: 400 0.9375rem/1.1 var(--font-display);
+  font-variant-ligatures: none;
+  letter-spacing: 0.01em;
+}
+.cond-tag[aria-expanded='true'] .cond-tag-face {
+  background: var(--lamp);
+  color: var(--ink);
+}
+.cond-tag-glyph {
+  display: inline-flex;
+  line-height: 0;
+}
+.cond-glyph {
+  display: block;
+}
+/* The Saboteur and Grand Build stamp keeps clear of the tag. */
+.stage.has-cond .stamp {
+  max-width: calc(100% - 176px);
+}
+
+.cond-slip {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  top: 50%;
+  z-index: 10;
+  max-width: 420px;
+  max-height: calc(100% - 20px);
+  margin: 0 auto;
+  padding: 10px 14px 8px;
+  overflow: hidden;
+  transform: translateY(-50%);
+  border: 2px solid var(--brass);
+  border-radius: var(--radius);
+  background: var(--cream);
+  box-shadow: 0 4px 0 var(--shadow), inset 0 0 0 3px var(--cream), inset 0 0 0 4px var(--brass-dark);
+  color: var(--ink);
+  cursor: pointer;
+}
+.cond-slip p {
+  margin: 0;
+  text-wrap: balance;
+}
+.cond-slip-name {
+  display: block;
+  margin-bottom: 2px;
+  color: var(--teal);
+  font: 400 1.25rem/1.15 var(--font-display);
+  font-variant-ligatures: none;
+}
+.cond-slip-flavour {
+  font: italic 400 0.875rem/1.3 var(--font-body);
+}
+.cond-slip-rule {
+  margin-top: 3px;
+  color: var(--walnut);
+  font: 400 0.8125rem/1.3 var(--font-body);
+}
+.cond-slip-bonus {
+  margin-top: 3px;
+  color: var(--brass-dark);
+  font: 700 0.75rem/1.2 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
