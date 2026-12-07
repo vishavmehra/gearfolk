@@ -11,12 +11,14 @@ import { button, h, PAPER_INSET, setEnabled, type Skins } from './dom';
 import { boardView, fixClassLine, formatTime, liveLine, MACHINE_TITLES, originalityNote, pointsRows, standingLine, styleHint } from './format';
 import { createGuildKit } from './guild';
 import { createTip, type Pane, type PaneCtx, type Session, type Tab } from './pane';
+import { createRemind } from './remind';
 import { createRibbonsPane } from './ribbons';
 import { createSaboteurPane } from './saboteur';
 import { shareView } from './share';
 import { createStatsPane } from './stats';
 import { store } from './storage';
 import { createTiles } from './tiles';
+import { neighbourLine } from './townsfolk';
 
 export type { Tab };
 
@@ -120,6 +122,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     ctrl.practiceAgain();
     sheet.close();
   });
+  const neighbour = neighbourLine(); // P1.9: the hint line a finisher may answer in a comment; no input, never required
   const scorePane = h(
     'div',
     'gf-pane',
@@ -132,7 +135,9 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     h('div', 'gf-share-block', shareBtn, shareNote),
     scoreTiles.el,
     guilds.nudge,
-    again
+    createRemind(me),
+    again,
+    neighbour
   );
 
   // ---- board pane
@@ -207,6 +212,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     const { rows, total: sum, pending } = pointsRows(card);
     standing.textContent = standingLine(card);
     standing.classList.toggle('slip--good', card.ranked);
+    neighbour.hidden = !card.ranked; // only a ranked finish counts as a finisher's tip
     timeLine.textContent = '';
     timeLine.append(h('span', '', 'Your time'), h('strong', '', formatTime(card.ms)));
     const fixNote = fixClassLine(card);
@@ -303,8 +309,9 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     for (const [name, pane] of Object.entries(panes)) if (pane) pane.el.hidden = name !== tab;
     pageHost.hidden = tab === 'score' || tab === 'board';
     backBtn.hidden = !page;
-    eyebrow.textContent = `Repair no. ${init.challenge.seasonDay}, ${MACHINE_TITLES[init.challenge.machine]}`;
-    title.textContent = TITLES[tab];
+    const grand = init.challenge.grand !== undefined;
+    eyebrow.textContent = grand ? `Grand Build Sunday, ${MACHINE_TITLES[init.challenge.machine]}` : `Repair no. ${init.challenge.seasonDay}, ${MACHINE_TITLES[init.challenge.machine]}`;
+    title.textContent = grand && tab === 'score' ? 'Built' : TITLES[tab];
     credit.hidden = credit.textContent === '' || page;
     const sealed = tab === 'score' && !!card?.ranked && card.rank !== undefined;
     seal.hidden = !sealed;

@@ -35,8 +35,7 @@ export const NIGHT_GLOW = 1.2;
  * The dressing's wake groups as a 120 x 60 texture of two bytes a cell (red the low byte of the group bits, green the high byte:
  * sixteen groups), nearest, no mips, built once from the table in dressing-table.ts.
  */
-export function createDressTexture(): DataTexture {
-  const bits = dressingGrid();
+export function createDressTexture(bits: Uint16Array = dressingGrid()): DataTexture {
   const bytes = new Uint8Array(bits.length * 2);
   for (let i = 0; i < bits.length; i++) {
     bytes[i * 2] = bits[i] & 0xff;
@@ -51,11 +50,12 @@ export function createDressTexture(): DataTexture {
   return texture;
 }
 
-export function createWakeUniforms(): WakeUniforms {
+/** `grid` is the dressing's wake grid: Tockton's table unless the town is another one (Saltwind's, saltwind.ts). */
+export function createWakeUniforms(grid?: Uint16Array): WakeUniforms {
   return {
     uGfToTown: { value: new Matrix4() },
     uGfWake: { value: Array.from({ length: MAX_WAKE_SOURCES }, () => new Vector2(-1, 0)) },
-    uGfDress: { value: createDressTexture() },
+    uGfDress: { value: createDressTexture(grid) },
     uGfNight: { value: 0 },
   };
 }

@@ -6,8 +6,9 @@ import './splash.css';
 import type { BoardResponse, GuildStanding, GuildStateResponse, InitResponse, Live } from '../../shared/api';
 import { MACHINE_NAMES } from '../world/ui/copy';
 import { paintMedallion, paintPaper, paintPlaque } from '../ui/paint-dom';
-import { dayLabel, dayStamp, guildChips, guildSummary, liveLine, startNote, symptomLine } from './format';
+import { dayHeading, dayLabel, dayLine, dayStamp, GRAND_SYMPTOM, guildChips, guildSummary, liveLine, startLabel, startNote, symptomLine } from './format';
 import { asLive, watchLive } from './live';
+import { watchShow } from '../show';
 import { handleStart } from './start';
 import { mountLoop } from './video';
 
@@ -110,7 +111,7 @@ function render(init: InitResponse): void {
   const { challenge, today, postDay } = init;
   const isToday = postDay === today;
   const machine = MACHINE_NAMES[challenge.machine] ?? 'Machine';
-  setText('day', `Day ${challenge.seasonDay} · ${machine}`);
+  setText('day', init.isGrandBuildDay ? dayHeading(init, challenge.seasonDay, machine) : dayLine(challenge.seasonDay, machine, init.settings?.town));
   setText('letter-text', challenge.letter.message);
   setText('letter-from', `— ${challenge.letter.sender}`);
   setText('live-text', liveLine(init.live, isToday));
@@ -118,7 +119,7 @@ function render(init: InitResponse): void {
   let standings = init.guilds;
   let lead = init.live.leadingGuild;
   drawGuilds(standings, lead);
-  start.setAttribute('aria-label', isToday ? "Start today's repair" : 'Practice this repair');
+  start.setAttribute('aria-label', startLabel(init, isToday));
 
   const note = startNote(init);
   byId('note').hidden = note === null;
@@ -126,7 +127,8 @@ function render(init: InitResponse): void {
 
   const symptom = byId('symptom');
   symptom.hidden = false;
-  symptom.textContent = isToday ? symptomLine(challenge.symptom) : `${dayLabel(postDay)}: ${symptomLine(challenge.symptom)}`;
+  const line = init.isGrandBuildDay ? GRAND_SYMPTOM : symptomLine(challenge.symptom);
+  symptom.textContent = isToday ? line : `${dayLabel(postDay)}: ${line}`;
 
   signLabel = machine;
   sign.hidden = false;
@@ -158,3 +160,6 @@ void loadInit().then((init) => {
   if (init) render(init);
   else setText('live-text', 'The workshop is still waking. You can start anyway.');
 });
+
+// Opening night (a season's last day): the show plays over the card, lit on the machine's window; the Start tap works again as soon as it ends or is skipped. No sound inline.
+watchShow({ spot: () => stage.getBoundingClientRect() });

@@ -1,13 +1,18 @@
 import { scheduler, settings } from '@devvit/web/server';
 import type { DayKey, ModSettings } from '../../shared/api';
-import { now } from './time';
+import { DEFAULT_TOWN, parseTownSetting, resolveTown } from '../../shared/content/towns';
+import type { TownId } from '../../shared/content/towns';
+import { seasonDay } from '../../shared/season';
+import { seasonStart } from './post';
+import { now, today } from './time';
 
 /** The mod setting key in `devvit.json` (subreddit scope). */
 const POST_HOUR_KEY = 'postHourUtc';
+const TOWN_KEY = 'town';
 const HOUR_MS = 3_600_000;
 
-/** The Sunday Grand Build is behind this flag (P2): its scoring path and touch targets are not in the contract yet, so it stays off and only the init field exists. */
-export const GRAND_BUILD_ON = false;
+/** The Sunday Grand Build (P2): on a UTC Sunday the daily is the whole Music Box, built in stages (`shared/race/grand.ts`). Switch it off here and every day is a repair again. */
+export const GRAND_BUILD_ON = true;
 
 /** The UTC hour the mod chose for the daily race post: a whole number 0-23, and 0 (midnight, the Gazette's time) when unset, out of range or unreadable. */
 export async function postHourUtc(): Promise<number> {
@@ -20,9 +25,28 @@ export async function postHourUtc(): Promise<number> {
   }
 }
 
+/**
+ * The town this subreddit hosts on `day` (default today; P2): the `town` setting, with `rotate` read by the season `day` falls in (odd seasons Tockton, even Saltwind),
+ * so a post of last season keeps its town. Tockton when unset or unreadable.
+ */
+export async function hostTown(day: DayKey = today()): Promise<TownId> {
+  try {
+    return resolveTown(parseTownSetting(await settings.get(TOWN_KEY)), seasonDay(day, await seasonStart()).season);
+  } catch (e) {
+    console.error('town setting read failed', e);
+    return DEFAULT_TOWN;
+  }
+}
+
+/** The `town` field of a payload: absent for Tockton (what an old payload means), so a Tockton subreddit's responses stay as they were. */
+export async function townField(day?: DayKey): Promise<{ town?: TownId }> {
+  const town = await hostTown(day);
+  return town === DEFAULT_TOWN ? {} : { town };
+}
+
 /** The mod-set values the client may show. */
-export async function modSettings(): Promise<ModSettings> {
-  return { postHourUtc: await postHourUtc() };
+export async function modSettings(day?: DayKey): Promise<ModSettings> {
+  return { postHourUtc: await postHourUtc(), ...(await townField(day)) };
 }
 
 /** The validation endpoint of the setting: a whole number of hours from 0 to 23. */

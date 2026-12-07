@@ -36,7 +36,14 @@ const SPLASH_INITS = {
     isSaboteurDay: true,
     saboteurCredit: 'brass_owl',
   },
-  grand: { ...INIT, challenge: { ...INIT.challenge, machine: 'clock_tower' }, live: { racers: 3, bestMs: 90_000 }, isGrandBuildDay: true, guilds: [] },
+  grand: { ...INIT, challenge: {
+      ...INIT.challenge,
+      day: '2026-12-13',
+      machine: 'music_box',
+      letter: { sender: 'Mira', message: "It is Grand Build Sunday, and half of Tockton has come to watch. Grandmother's music box lies in pieces on the bench, every part cleaned and laid out in its place. Build it from the frame to the winding key, one stage at a time, and let us hear it sing." },
+      symptom: { kind: 'speed_ratio', ratio: 1 },
+      grand: { stages: 7 },
+    }, live: { racers: 3, bestMs: 90_000 }, isGrandBuildDay: true, guilds: [] },
 } as const;
 
 const browser = await chromium.launch();

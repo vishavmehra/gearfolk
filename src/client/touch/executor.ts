@@ -107,8 +107,9 @@ export class BenchExecutor implements Executor {
     const loose = entitiesWith(this.world, SnapPart).filter((e) => partIdOf(e) === partId && !e.hasComponent(SnappedTo) && !e.hasComponent(Grabbed));
     const part = prefer && loose.includes(prefer) ? prefer : loose[0];
     if (!part) return false;
-    if (seatNow(this.world, part, socket)) return true;
+    // `seatNow` is the game's own put-in and takes no notice of the stage a Grand Build has open: a hand does, so a socket that is not armed yet refuses the part here.
     const reason = socketStatus(socket, part);
+    if (reason !== 'order' && seatNow(this.world, part, socket)) return true;
     // seatNow says no and nothing more: a wrong socket is the player's mistake, so the game hears it as a release there (the bonk, the Helper's count).
     if (reason !== 'valid') {
       interactionIntents.emit({ type: 'rejected', part, socket, socketName: socket.getValue(Socket, 'name') as string, partId, reason });

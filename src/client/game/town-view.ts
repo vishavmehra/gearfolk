@@ -3,6 +3,7 @@
 // Leaving puts the bench back. Phone-safe by being on demand: nothing here runs, or is downloaded, unless the player asks to see the town.
 
 import type { Object3D, World } from '@iwsdk/core';
+import type { TownId } from '../../shared/content/towns';
 import type { PlotId } from '../../shared/game/content';
 import type { TownAudio } from '../world/audio';
 import type { MaterialRegistry } from '../world/materials';
@@ -22,6 +23,8 @@ export interface TownViewOptions {
   audio?: TownAudio | null;
   /** The page re-frames itself (`fitStand`): the town is wider than the bench, so the zoom changes while it shows. */
   refit(): void;
+  /** The town this subreddit hosts (`init.settings?.town`): Saltwind is built in code instead of Tockton's models. Absent means Tockton. */
+  town?: TownId;
 }
 
 export interface TownView extends TownPort {
@@ -41,7 +44,7 @@ export function createTownView(opt: TownViewOptions): TownView {
   const hidden = new Map<Object3D, boolean>();
 
   const load = (): Promise<TownRuntime> => {
-    loading ??= installTown(world, { registry: opt.materials, audio: opt.audio ?? null, keepAwake: () => budget.wake() }).catch((e: unknown) => {
+    loading ??= installTown(world, { registry: opt.materials, audio: opt.audio ?? null, keepAwake: () => budget.wake(), town: opt.town }).catch((e: unknown) => {
       loading = null; // the next ask tries again
       throw e;
     });

@@ -71,6 +71,8 @@ Gearfolk keeps only what it needs to run the daily board, your streak, the Gazet
 | Your score-card comment, if you used "Reply as u/you" | So you can share at most one card per day | Removed when you delete the comment |
 | Your flair choice, if you opted in | Showing your streak as flair | 30 days after your last play |
 | Ribbon counts for each day's builds, including the ribbons you gave | Ribbon points at the close | 30 days |
+| Your reminder choice, if you opted in (Reddit keeps the opt-in itself) | One notification when each day's race is up | 30 days after your last play |
+| This community's name, its daily score and how many people finished, shared with the other communities that run Gearfolk (no usernames) | The Town League in the Gazette | 30 days |
 | The Gazette for each day, including usernames | The daily newspaper | 30 days |
 | The race post for each day | So the app finds today's post | Removed when the post is deleted |
 
@@ -83,6 +85,8 @@ Nothing is written for logged-out practice.
 Install Gearfolk on your subreddit and it sets itself up. On install it records the season's start day, posts today's race, and posts a sticky comment where score cards go.
 
 The race post goes up at the hour set in the app settings, **Race post hour (UTC, 0-23)**. The default is 0, which is midnight UTC. A later hour is scheduled by the app. If scheduling fails, the post goes up at midnight.
+
+The town is the **Town** setting: Tockton (the default), Saltwind, or Rotate by season (odd seasons Tockton, even seasons Saltwind). The day's machine, the letters, the Gazette masthead and the "See ..." town view all follow it.
 
 Each day at 00:00 UTC, the app closes the previous day. It posts the Gazette, sets category flair, and posts the new race if it is not up yet. The daily close runs once per day, so running it again does nothing.
 

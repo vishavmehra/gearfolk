@@ -122,6 +122,7 @@ export function installTouch(world: World, view: BenchView, options: TouchOption
     const nodes: PickItems['sockets'][number][] = [];
     for (const [id, entity] of map) {
       if (entity.getValue(Socket, 'occupant')) continue; // a socket with a part in it takes nothing: a tap there is a tap on the part
+      if (entity.getValue(Socket, 'armed') === false) continue; // not open yet (a Grand Build's later stages): nothing to tap, and one target fewer on a crowded phone screen
       const node = entity.getValue(Socket, 'node') as Object3D | undefined;
       if (node) nodes.push({ id, object: node });
     }

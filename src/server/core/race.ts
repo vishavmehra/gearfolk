@@ -4,9 +4,12 @@ import { isDateKey } from '../../shared/game/date';
 import { REPLAY_MAX_BYTES } from '../../shared/lists';
 import {
   checkBuild,
+  checkGrandBuild,
   classifyTray,
   fingerprint,
   flourishAnchors,
+  grandBuildScore,
+  grandStagesDone,
   isRareBuild,
   isToday,
   isValidDecor,
@@ -147,10 +150,14 @@ function practiceMs(req: ParsedFinish): number {
   return last > 0 ? Math.min(last, PRACTICE_MAX_MS) : PRACTICE_DEFAULT_MS;
 }
 
-/** The card of a run: the scorer's marks, the style points of the flourishes (counted in the total from the finish) and whether the fix is the intended part or a near one. */
+/** The card of a run: the scorer's marks, the style points of the flourishes (counted in the total from the finish) and whether the fix is the intended part or a near one. A Sunday Grand Build is scored by `grandBuildScore` and has no fix to classify. */
 function cardOf(challenge: Challenge, req: ParsedFinish, ms: number): ScoreCard {
-  const base = scoreRun({ challenge, build: req.build, ms, swaps: req.swaps, runs: req.runs, helper: req.helper });
   const flourish = req.decor && Object.keys(req.decor).length > 0 ? stylePoints(req.decor, flourishAnchors(challenge.machine)) : 0;
+  if (challenge.grand) {
+    const grand = grandBuildScore({ machine: challenge.machine, stages: challenge.grand.stages, stagesDone: grandStagesDone(req.build, challenge.machine), ms, swaps: req.swaps, helper: req.helper });
+    return { ...grand, total: grand.total + flourish, ...(flourish > 0 ? { flourish } : {}) };
+  }
+  const base = scoreRun({ challenge, build: req.build, ms, swaps: req.swaps, runs: req.runs, helper: req.helper });
   const fixed = classifyTray(challenge)[req.build[challenge.faultySocket] ?? ''];
   return {
     ...base,
@@ -180,7 +187,7 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
   }
 
   if (!isValidDecor(challenge.machine, req.decor)) throw new ApiError(400, 'decor is not allowed on this machine');
-  const checked = checkBuild(challenge, req.build);
+  const checked = challenge.grand ? checkGrandBuild(challenge, req.build) : checkBuild(challenge, req.build);
   if (!checked.ok) throw new ApiError(422, 'that build does not run', checked.reason);
 
   if (!rankable) return respond(post.day, { ...cardOf(challenge, req, practiceMs(req)), ranked: false, practice: true });
@@ -202,8 +209,13 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
     ...cardOf(challenge, req, ms),
     ranked: true,
     practice: false,
-    originality: originalityPoints(count, racers), // provisional, and not in `total`: the close adds the final figure (and the ribbons)
-    ...(isRareBuild(count, racers) ? { rareBuild: true } : {}),
+    // A Grand Build is one machine for everybody: no originality to score, and no rare build.
+    ...(challenge.grand
+      ? {}
+      : {
+          originality: originalityPoints(count, racers), // provisional, and not in `total`: the close adds the final figure (and the ribbons)
+          ...(isRareBuild(count, racers) ? { rareBuild: true } : {}),
+        }),
   };
   await recordRank(post.day, uid, name, card, req, fp, ms, prev.guild);
 

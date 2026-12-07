@@ -25,10 +25,12 @@
 import type { World } from '@iwsdk/core';
 import type { TownAudio } from '../audio/engine';
 import type { MaterialRegistry } from '../materials';
+import type { TownId } from '../../../shared/content/towns';
 import { STAGE_NODE_ID, StageSystem } from '../stage';
 import { bakeTown } from './bake';
 import { TownRuntime } from './runtime';
 import type { TownEvents } from './runtime';
+import { saltwindGrid, loadSaltwind } from './saltwind';
 import { loadModel, loadTown } from './scene';
 import type { ModelSource } from './scene';
 import { TownSystem } from './system';
@@ -49,6 +51,7 @@ export { createRig, createRotor } from './motion';
 export type { MachineRig, Rotor } from './motion';
 export { TownRuntime } from './runtime';
 export type { TownEvents } from './runtime';
+export { buildSaltwind, buildHarbour, buildLighthouse, loadSaltwind, saltwindGrid, SALTWIND_DRESSING } from './saltwind';
 export { buildTown, loadModel, loadTown, plotSocket } from './scene';
 export type { ModelSource, Town } from './scene';
 export { emptyTownSource } from './stand-in';
@@ -72,6 +75,8 @@ export interface InstallTownOptions {
   dressing?: boolean;
   /** The uniforms `prepareTownShading` made, when the shared materials were patched ahead of the town. Omitted: this call patches them. */
   uniforms?: WakeUniforms;
+  /** The town to build (P2): Tockton unless the subreddit hosts Saltwind, a harbour built in code (saltwind.ts). */
+  town?: TownId;
 }
 
 /** A translation that puts every fragment far outside the town's volume, so no fragment counts as scenery while there is no town to ask (`prepareTownShading`). */
@@ -83,15 +88,15 @@ const NO_TOWN_M = 1000;
  * material drawn first would compile twice. Pass the result as `InstallTownOptions.uniforms`. Until a town exists the matrix that maps the
  * world into the town's frame puts everything outside it, so the trunk and the bench are never taken for scenery; `TownRuntime` writes it every frame afterwards.
  */
-export function prepareTownShading(registry: MaterialRegistry): WakeUniforms {
-  const uniforms = createWakeUniforms();
+export function prepareTownShading(registry: MaterialRegistry, town?: TownId): WakeUniforms {
+  const uniforms = createWakeUniforms(town === 'saltwind' ? saltwindGrid() : undefined);
   installWakeShading(registry, uniforms);
   uniforms.uGfToTown.value.makeTranslation(NO_TOWN_M, NO_TOWN_M, NO_TOWN_M);
   return uniforms;
 }
 
 /**
- * Loads Tockton, puts its `town` group under the stage root (StageSystem scales it with the table placement), registers
+ * Loads Tockton (or Saltwind, `options.town`), puts its `town` group under the stage root (StageSystem scales it with the table placement), registers
  * `TownSystem` and returns the runtime the game layer drives. Throws when the stage root is missing from the scene.
  */
 export async function installTown(world: World, options: InstallTownOptions): Promise<TownRuntime> {
@@ -99,10 +104,11 @@ export async function installTown(world: World, options: InstallTownOptions): Pr
   if (!stage) throw new Error(`Scene node "${STAGE_NODE_ID}" is missing; the town has nothing to stand on.`);
   let uniforms = options.uniforms;
   if (!uniforms) {
-    uniforms = createWakeUniforms();
+    uniforms = createWakeUniforms(options.town === 'saltwind' ? saltwindGrid() : undefined);
     installWakeShading(options.registry, uniforms);
   }
-  const town = await loadTown(options.source ?? loadModel, options.registry, options.dressing ?? true);
+  const load = options.town === 'saltwind' ? loadSaltwind : loadTown;
+  const town = await load(options.source ?? loadModel, options.registry, options.dressing ?? true);
   performance.mark('gf:town-built'); // User Timing: where the time of a town that loads behind the page goes (docs/evidence/WEBPERF_2026-11-15.md)
   bakeTown(town); // the town's static meshes, one per library material (bake.ts); the town is never taken down
   performance.mark('gf:town-baked');

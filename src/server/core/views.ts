@@ -8,9 +8,10 @@ import { readGazette } from './gazette';
 import { crownedGuild, standings } from './guild';
 import { k } from './keys';
 import { resolvePost, seasonStart, viewerName } from './post';
+import { remindState } from './remind';
 import { saboteurPick } from './saboteur';
-import { GRAND_BUILD_ON, modSettings } from './settings';
-import { addDays, today, weekday } from './time';
+import { modSettings, townField } from './settings';
+import { addDays, today } from './time';
 import { town } from './town';
 import { activeBadge, loadUser, shownStreak } from './user';
 
@@ -33,7 +34,7 @@ export async function init(): Promise<InitResponse> {
     readBoard(post.day, TOP_N),
     standings(post.day),
     town(post.day),
-    modSettings(),
+    modSettings(post.day),
     saboteurPick(post.day, start <= post.day ? start : post.day),
   ]);
   let user: UserState | null = null;
@@ -50,6 +51,7 @@ export async function init(): Promise<InitResponse> {
       guild: rec?.guild,
       ...(badge ? { badge } : {}),
       ...(crowned ? { crowned } : {}),
+      ...(await remindState(uid)),
     };
   }
   return {
@@ -64,7 +66,7 @@ export async function init(): Promise<InitResponse> {
     settings: mod,
     town: townNow,
     ...(pick ? { isSaboteurDay: true, saboteurCredit: pick.name } : {}),
-    ...(GRAND_BUILD_ON && weekday(post.day) === 0 ? { isGrandBuildDay: true } : {}),
+    ...(challenge.grand ? { isGrandBuildDay: true } : {}),
   };
 }
 
@@ -79,5 +81,5 @@ export async function board(day: DayKey): Promise<BoardResponse> {
 export async function gazette(rawDay: string | undefined): Promise<GazetteResponse> {
   const post = await resolvePost();
   const day = dayParam(rawDay, post.kind === 'gazette' ? post.day : addDays(today(), -1));
-  return { gazette: await readGazette(day) };
+  return { gazette: await readGazette(day), ...(await townField(day)) };
 }

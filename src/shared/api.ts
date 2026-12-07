@@ -4,6 +4,8 @@
 
 import type { MachineId, RepairSymptom } from './game/content';
 import type { BadgeId } from './lists';
+import type { TownId } from './content/towns';
+import type { ShowResponse } from './show';
 
 /** A UTC calendar day, `YYYY-MM-DD`. */
 export type DayKey = string;
@@ -59,6 +61,8 @@ export interface Challenge {
   tray: TrayEntry[];
   /** What the player sees while the fault is present. */
   symptom: RepairSymptom;
+  /** Set on a Sunday Grand Build (P2): the whole machine is built from the tray in this many stages; `faultySocket` and `faultyPartId` are then not read. */
+  grand?: { stages: number };
 }
 
 // ---- Score and board -----------------------------------------------------------------------------------------------------
@@ -139,6 +143,10 @@ export interface UserState {
   badge?: BadgeId;
   /** True when the player's guild won last week's cup and the crown shows in the flair (P1.5). */
   crowned?: boolean;
+  /** True when the player asked for a push reminder when the next race is up (P2). */
+  remind?: boolean;
+  /** True when Reddit refused push reminders for this app: the toggle stays hidden (P2). */
+  remindUnavailable?: boolean;
 }
 
 /** GET /api/init: everything the first paint needs. */
@@ -165,7 +173,7 @@ export interface InitResponse {
   isSaboteurDay?: boolean;
   /** The designer's name on a Saboteur Saturday, for the credit line (P2). */
   saboteurCredit?: string;
-  /** True when `postDay` is a Sunday Grand Build; only set while the server's flag is on (P2). */
+  /** True when `postDay` is a Sunday Grand Build (P2); the challenge then carries `grand`. */
   isGrandBuildDay?: boolean;
   /** The town at a glance, for the "See Tockton" button and the wake ripple (P1.8). */
   town?: TownResponse;
@@ -292,6 +300,8 @@ export interface GuildDuel {
 export interface ModSettings {
   /** The UTC hour (0-23) the daily race post goes up. */
   postHourUtc: number;
+  /** The town this subreddit hosts (P2 "more towns"): absent means Tockton. Copy that names the town reads it (`townName` in content/towns.ts). */
+  town?: TownId;
 }
 
 /** The Gazette: the day's results, written at rollover. Plain data; the post's markdown fallback is built from it. */
@@ -332,12 +342,60 @@ export interface GazetteData {
   snoovatars?: Record<string, string | null>;
   /** The Saboteur Saturday credit: who designed the fault and how many votes picked it (P2). */
   saboteur?: { credit: string; machine: MachineId; votes: number };
+  /** The cross-subreddit Town League for the week of `day`, read from global Redis at the close (P2). Absent when nobody has scored or global Redis was unreachable. */
+  league?: LeagueData;
+}
+
+/** The town a subreddit's installation hosts (P2). */
+export type LeagueTown = 'tockton' | 'saltwind';
+
+/** One subreddit's line in the Town League (P2). */
+export interface LeagueRow {
+  /** 1 for the leading subreddit. */
+  rank: number;
+  /** The subreddit's name, without the `r/`. */
+  subreddit: string;
+  town: LeagueTown;
+  /** The week's total of the daily scores (the guild day-score formula: average of the top 10 plus a participation bonus). */
+  score: number;
+  /** Finishers this week. */
+  finishers: number;
+}
+
+/** The Town League table (P2): the top ten subreddits of the week, and where this one stands. */
+export interface LeagueData {
+  /** The ISO week, `YYYY-Www` (the week the Guild Cup uses). */
+  week: string;
+  /** The subreddit this Gazette was written in. */
+  subreddit: string;
+  /** How many subreddits have scored this week. */
+  towns: number;
+  /** The top ten, best first. */
+  rows: LeagueRow[];
+  /** This subreddit's rank this week, when it has scored. */
+  rank?: number;
+  /** This subreddit's own row when it is below the top ten. */
+  you?: LeagueRow;
+}
+
+/** POST /api/remind (P2): asks for a push reminder when the next race is up, or stops it. */
+export interface RemindRequest {
+  on: boolean;
+}
+
+/** POST /api/remind. `available: false` means Reddit refused push reminders for this app (the client hides the toggle). */
+export interface RemindResponse {
+  available: boolean;
+  /** The stored state after the call, when available. */
+  on?: boolean;
 }
 
 /** GET /api/gazette?day=YYYY-MM-DD. */
 export interface GazetteResponse {
   /** The Gazette for that day, or null when it has not been written yet. */
   gazette: GazetteData | null;
+  /** The town this subreddit hosts, for the masthead: absent means Tockton. */
+  town?: TownId;
 }
 
 /** GET /api/replay?day=YYYY-MM-DD (P1.12): the actions of a finisher, for the gallery. */
@@ -454,6 +512,11 @@ export interface RibbonResponse {
   ribbons: number;
   /** Ribbons the viewer still has to give. */
   left: number;
+}
+
+/** GET /api/tip (P1.9): the townsfolk's tip for a day, or null. `text` and `author` are plain text: the client sets them with `textContent`, never as HTML. */
+export interface TipResponse {
+  tip: { text: string; author: string } | null;
 }
 
 /** GET /api/town (P1.8): which districts of Tockton are awake. */
@@ -599,4 +662,7 @@ export interface ApiEndpoints {
   'GET /api/saboteur': { req: { day?: DayKey }; res: SaboteurStateResponse };
   'POST /api/saboteur': { req: SaboteurSubmitRequest; res: SaboteurSubmitResponse };
   'POST /api/saboteur/vote': { req: SaboteurVoteRequest; res: SaboteurVoteResponse };
+  'GET /api/tip': { req: { day?: DayKey }; res: TipResponse };
+  'GET /api/show': { req: void; res: ShowResponse };
+  'POST /api/remind': { req: RemindRequest; res: RemindResponse };
 }

@@ -2,7 +2,7 @@
 // (Run, X-ray, Helper, Finish) in the thumb zone. It owns no state: `render` paints a `RaceState` and the callbacks do the rest.
 
 import type { RaceState } from '../game/race';
-import { controlStates, formatTime, phaseHint, type ControlStates } from './format';
+import { controlStates, formatTime, phaseHint, stagePlaque, type ControlStates } from './format';
 import { button, h, setEnabled, type Skins } from './dom';
 import type { MedallionGlyph } from './paint-dom';
 import { createWindDial } from './wind';
@@ -55,7 +55,13 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
 
   // ---- hint and banner
   const hintText = h('span', '', '');
-  const hint = h('p', 'gf-hint slip', hintText);
+  // A Sunday Grand Build's stage plaque ("Stage 3 of 7: the comb" and a pip for each stage) heads the hint slip, so the two never need more room than the slip had.
+  const stageName = h('b', 'gf-stage-name', '');
+  const stagePips = h('span', 'gf-pips', '');
+  stagePips.setAttribute('aria-hidden', 'true');
+  const stageRow = h('span', 'gf-stage', stageName, stagePips);
+  stageRow.hidden = true;
+  const hint = h('p', 'gf-hint slip', stageRow, hintText);
   hint.setAttribute('role', 'status');
   const flourishBtn = button('gf-small', 'Add a flourish', act.flourish);
   skins.plaque(flourishBtn);
@@ -84,8 +90,10 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
   // The dial says what to do with the key, so it waits until the diagnosis is over (or the key has been turned already).
   let phase: RaceState['phase'] = 'loading';
   let wound = 0;
+  /** A Grand Build still has parts to place: the key is not in the machine yet, so there is nothing to wind. */
+  let building = false;
   const syncDial = (): void => {
-    dial.el.classList.toggle('is-off', phase === 'finished' || phase === 'loading' || phase === 'letter' || (phase === 'diagnose' && wound === 0));
+    dial.el.classList.toggle('is-off', building || phase === 'finished' || phase === 'loading' || phase === 'letter' || (phase === 'diagnose' && wound === 0));
   };
 
   const el = h('div', 'gf-hud', top, banner, hint, extras, dial.el, dock);
@@ -111,6 +119,14 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
       chip.classList.toggle('gf-chip--ranked', s.ranked);
       const hnt = phaseHint(s);
       hintText.textContent = o.hintOverride ?? hnt.text;
+      stageRow.hidden = !s.stage;
+      building = !!s.stage && !s.stage.complete;
+      hint.classList.toggle('has-stage', !!s.stage);
+      if (s.stage) {
+        stageName.textContent = stagePlaque(s.stage);
+        while (stagePips.children.length < s.stage.pips.length) stagePips.append(h('i', 'gf-pip'));
+        s.stage.pips.forEach((pip, i) => ((stagePips.children[i] as HTMLElement).className = `gf-pip is-${pip}`));
+      }
       hint.classList.toggle('slip--good', !o.hintOverride && hnt.tone === 'good');
       hint.classList.toggle('slip--warn', !!o.hintOverride || hnt.tone === 'warn');
       letterBtn.hidden = finished;

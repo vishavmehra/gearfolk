@@ -22,7 +22,8 @@
   "scheduler": {
     "tasks": {
       "rollover": { "endpoint": "/internal/cron/rollover", "cron": "0 0 * * *" },
-      "race-post": { "endpoint": "/internal/cron/race-post" }
+      "race-post": { "endpoint": "/internal/cron/race-post" },
+      "opening-night": { "endpoint": "/internal/cron/opening-night", "cron": "0 20 * * *" }
     }
   },
   "settings": {
@@ -33,6 +34,23 @@
         "helpText": "The hour the daily race post goes up. 0 posts it at midnight UTC with the Gazette. A later hour is scheduled by the app; if scheduling fails the post goes up at midnight.",
         "defaultValue": 0,
         "validationEndpoint": "/internal/settings/validate-post-hour"
+      },
+      "joinLeague": {
+        "type": "boolean",
+        "label": "Join the cross-subreddit Town League",
+        "helpText": "Show this subreddit's name and daily score in the weekly Town League table that every public Gearfolk community shares. Only public subreddits ever take part. Turn it off to stay out: nothing is shared and the table is hidden here.",
+        "defaultValue": true
+      },
+      "town": {
+        "type": "select",
+        "label": "Town",
+        "helpText": "Which town the daily repairs, letters and town view belong to. Tockton is the music-box town. Saltwind is a harbour town whose lighthouse and winches stopped the night the tide clock stopped. Rotate by season: odd seasons Tockton, even seasons Saltwind.",
+        "options": [
+          { "label": "Tockton", "value": "tockton" },
+          { "label": "Saltwind", "value": "saltwind" },
+          { "label": "Rotate by season", "value": "rotate" }
+        ],
+        "defaultValue": "tockton"
       }
     }
   },
@@ -51,6 +69,13 @@
         "location": "subreddit",
         "forUserType": "moderator",
         "endpoint": "/internal/menu/close-day"
+      },
+      {
+        "label": "Gearfolk: start opening night now (test)",
+        "description": "Play the season-finale show on every open Gearfolk post in 15 seconds, for testing",
+        "location": "subreddit",
+        "forUserType": "moderator",
+        "endpoint": "/internal/menu/opening-night"
       }
     ]
   },

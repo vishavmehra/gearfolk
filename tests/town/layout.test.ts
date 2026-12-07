@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MACHINE_IDS, MACHINE_PLOT, PLOT_IDS } from '../../src/shared/game/content';
+import { MACHINE_IDS, MACHINE_PLOT, PLOT_IDS, TOCKTON_MACHINE_IDS } from '../../src/shared/game/content';
 import {
   BAKERY_AT,
   machineOfPlot,
@@ -87,7 +87,7 @@ describe('plots (TOCKTON_DIMENSIONS §3.3)', () => {
   });
 
   it('pairs every machine with its own plot and its own base part id', () => {
-    for (const m of MACHINE_IDS) expect(machineOfPlot(MACHINE_PLOT[m])).toBe(m);
+    for (const m of TOCKTON_MACHINE_IDS) expect(machineOfPlot(MACHINE_PLOT[m])).toBe(m);
     expect(new Set(MACHINE_IDS.map((m) => MACHINE_SNAP_PART[m])).size).toBe(MACHINE_IDS.length);
     expect(MACHINE_SNAP_PART.music_box).toBe('music_box_case');
   });

@@ -1,0 +1,543 @@
+/* Opening night: a small theatre laid over the post. Teal velvet curtains hang from a brass rail under a scalloped pelmet; a painted plaque names the
+   night; footlights warm; the top players take their seats in the stalls; the curtain rises on the town and falls on a closing card.
+   One `data-phase` on the root drives everything (shared/show.ts SHOW_TIMELINE): curtain, house, rise, bows, fall, card. Only transform and opacity move.
+   Flat colours only: the velvet folds are strips of three teals, the lamplight is a box-shadow, the tint is a flat wash. Nothing here scrolls.
+   Contrast: ink on brass 7:1, cream on ink 14:1, brass-lit on ink 9:1. */
+
+.show {
+  --teal-lit: #2b7373;
+  --teal-deep: #174747;
+  --stalls: var(--ink, #2a1a0f);
+  --foot-h: 18px;
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  color: var(--cream, #f2e6cf);
+  font: 400 1rem/1.3 var(--font-body, Cabin, system-ui, sans-serif);
+  transition: opacity 0.3s ease-out;
+}
+.show.is-closing {
+  opacity: 0;
+  pointer-events: none;
+}
+.show[hidden] {
+  display: none;
+}
+.show *,
+.show *::before,
+.show *::after {
+  box-sizing: border-box;
+}
+
+/* ---- The house lights go down: where the host names a lit window (the splash's machine), the rest of the page is dimmed by a flat wash ---- */
+.show-spot {
+  position: absolute;
+  z-index: 1;
+  border-radius: var(--radius-lg, 14px);
+  box-shadow: 0 0 0 200vmax rgb(42 26 15 / 0.66);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 1.6s ease-in-out;
+}
+.show[data-phase='rise'] .show-spot,
+.show[data-phase='bows'] .show-spot {
+  opacity: 1;
+}
+
+/* ---- The stage: curtains, pelmet and plaque. Transparent, so the page shows through once the curtain is up ---- */
+.show-stage {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.show-cloth {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 50.4%; /* the halves overlap a little at the middle seam */
+  display: flex;
+  transition: transform 5s cubic-bezier(0.55, 0.05, 0.25, 1);
+}
+.show-cloth.is-l {
+  left: 0;
+}
+.show-cloth.is-r {
+  right: 0;
+}
+.show-cloth > i {
+  flex: 1 1 0;
+  background: var(--teal, #1f5c5c);
+  box-shadow: inset -2px 0 0 rgb(0 0 0 / 0.2);
+}
+.show-cloth > i:nth-child(4n + 2) {
+  background: var(--teal-lit);
+}
+.show-cloth > i:nth-child(4n + 4) {
+  background: var(--teal-deep);
+}
+/* The firelight of the footlights: one flat warm wash over the cloth, fading in as they warm. */
+.show-cloth::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--lamp, #ffc66d);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 3.6s ease-in;
+}
+.show:not([data-phase='waiting']) .show-cloth::after {
+  opacity: 0.13;
+}
+.show-hem {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 16px;
+  width: 100%;
+  display: block;
+}
+.show[data-phase='rise'] .show-cloth,
+.show[data-phase='bows'] .show-cloth {
+  transform: translateY(-101%);
+}
+.show[data-phase='fall'] .show-cloth {
+  transition-duration: 3s;
+}
+
+/* The pelmet: a scalloped valance over the top of the curtain, a brass trim under it, and the rail it all hangs from. */
+.show-pelmet {
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  top: 0;
+  width: 100%; /* a replaced element does not stretch between left and right by itself */
+  height: 40px;
+  display: block;
+  pointer-events: none;
+}
+.show-rail {
+  position: absolute;
+  z-index: 4;
+  left: 6px;
+  right: 6px;
+  top: 5px;
+  height: 7px;
+  background: var(--brass, #c9a227);
+  box-shadow: inset 0 2px 0 var(--brass-lit, #f2da86), inset 0 -2px 0 var(--brass-dark, #7a5f12), 0 2px 0 rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+.show-rail::before,
+.show-rail::after {
+  content: '';
+  position: absolute;
+  top: -3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: var(--brass, #c9a227);
+  box-shadow: inset 0 2px 0 var(--brass-lit, #f2da86), inset 0 -2px 0 var(--brass-dark, #7a5f12);
+}
+.show-rail::before {
+  left: -6px;
+}
+.show-rail::after {
+  right: -6px;
+}
+
+/* The plaque: a painted brass plate hung from the pelmet. Its brass is painted behind it (ui/paint-dom.ts); the words are real text. */
+.show-plaque {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 30px;
+  width: min(80%, 320px);
+  min-height: 68px;
+  padding: 9px 16px 8px;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 3px solid var(--ink, #2a1a0f);
+  border-radius: var(--radius, 10px);
+  background: var(--brass, #c9a227);
+  color: var(--ink, #2a1a0f);
+  text-align: center;
+  transform: translateX(-50%);
+  transform-origin: 50% 0;
+  transition: transform 1s ease-in-out;
+}
+.show-plaque::before,
+.show-plaque::after {
+  /* the two little chains it hangs by */
+  content: '';
+  position: absolute;
+  top: -22px;
+  width: 3px;
+  height: 22px;
+  background: var(--brass-dark, #7a5f12);
+}
+.show-plaque::before {
+  left: 22%;
+}
+.show-plaque::after {
+  right: 22%;
+}
+.show-kicker {
+  font: 400 1.5rem/1.05 var(--font-display, Georgia, serif);
+  font-variant-ligatures: none;
+  letter-spacing: 0.01em;
+}
+.show-sub {
+  font: 700 0.72rem/1.25 var(--font-body, Cabin, system-ui, sans-serif);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+.show[data-phase='rise'] .show-plaque,
+.show[data-phase='bows'] .show-plaque {
+  transform: translateX(-50%) translateY(-8px) scale(0.8);
+}
+.show[data-phase='fall'] .show-plaque,
+.show[data-phase='card'] .show-plaque {
+  transform: translateX(-50%) translateY(-100px) scale(0.9);
+  opacity: 0;
+  transition: transform 1s ease-in, opacity 1s ease-in;
+}
+
+/* The closing card: paper on the closed curtain. */
+.show-card {
+  position: absolute;
+  z-index: 5;
+  left: 50%;
+  top: 50%;
+  width: min(84%, 340px);
+  padding: 16px 18px 14px;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border-radius: var(--radius, 10px);
+  background: var(--cream, #f2e6cf);
+  color: var(--ink, #2a1a0f);
+  text-align: center;
+  box-shadow: inset 0 0 0 4px var(--cream, #f2e6cf), inset 0 0 0 5px var(--brass, #c9a227), 0 3px 0 rgb(0 0 0 / 0.3);
+  opacity: 0;
+  transform: translate(-50%, -46%);
+  transition: opacity 0.9s ease-out, transform 0.9s ease-out;
+  pointer-events: none;
+}
+.show-card b {
+  font: 400 1.75rem/1.1 var(--font-display, Georgia, serif);
+  font-variant-ligatures: none;
+  color: var(--teal, #1f5c5c);
+}
+.show-card small {
+  font: 700 0.72rem/1.3 var(--font-body, Cabin, system-ui, sans-serif);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--walnut, #5b3a24);
+}
+.show-card em {
+  font: 400 0.9rem/1.3 var(--font-body, Cabin, system-ui, sans-serif);
+  font-style: normal;
+  color: var(--walnut, #5b3a24);
+}
+.show[data-phase='card'] .show-card {
+  opacity: 1;
+  transform: translate(-50%, -50%);
+}
+
+/* ---- Footlights: a brass trough of bulbs that warm one after another ---- */
+.show-foot {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  height: var(--foot-h);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 6px;
+  background: var(--brass, #c9a227);
+  box-shadow: inset 0 2px 0 var(--brass-lit, #f2da86), inset 0 -3px 0 var(--brass-dark, #7a5f12);
+}
+.show-foot i {
+  width: 9px;
+  height: 9px;
+  margin-top: -1px;
+  border-radius: 50%;
+  background: var(--walnut, #5b3a24);
+  transition: background-color 1.2s ease-in, box-shadow 1.2s ease-in;
+  transition-delay: calc(var(--i) * 0.3s);
+}
+.show:not([data-phase='waiting']) .show-foot i {
+  background: var(--lamp, #ffc66d);
+  box-shadow: 0 0 8px 3px rgb(255 198 109 / 0.75), 0 -6px 14px 2px rgb(255 198 109 / 0.35);
+}
+.show[data-phase='bows'] .show-foot i {
+  animation: show-flare 0.7s ease-in-out infinite alternate;
+  animation-delay: calc(var(--i) * 0.07s);
+}
+@keyframes show-flare {
+  from {
+    box-shadow: 0 0 8px 3px rgb(255 198 109 / 0.75), 0 -6px 14px 2px rgb(255 198 109 / 0.35);
+  }
+  to {
+    box-shadow: 0 0 14px 6px rgb(255 198 109 / 0.95), 0 -10px 20px 4px rgb(255 198 109 / 0.5);
+  }
+}
+
+/* ---- The stalls: the season's top players. Two rows of four on a phone, one row of eight on a wide frame ---- */
+.show-house {
+  position: relative;
+  z-index: 3;
+  flex: none;
+  margin: 0;
+  padding: 8px 6px calc(8px + env(safe-area-inset-bottom, 0px));
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 2px;
+  background: var(--stalls);
+  overflow: hidden;
+}
+.show-seat {
+  position: relative;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  /* Before the house lights come up the seats are only a ghost of themselves; then each lights in turn. */
+  opacity: 0.14;
+  transform: translateY(12px) scale(0.92);
+  transition: transform 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15), opacity 0.6s ease-out;
+  transition-delay: calc(var(--i) * 0.9s);
+}
+.show:not([data-phase='curtain']):not([data-phase='waiting']) .show-seat {
+  opacity: 1;
+  transform: none;
+}
+.show-seat .gz-medal {
+  --d: 46px;
+  position: relative;
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--d);
+  height: var(--d);
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--brass-lit, #f2da86);
+  box-shadow: inset 0 0 0 3px var(--brass, #c9a227), 0 2px 0 rgb(0 0 0 / 0.4);
+  transform-origin: 50% 100%;
+}
+.show-seat.is-first .gz-medal {
+  box-shadow: inset 0 0 0 3px var(--lamp, #ffc66d), 0 0 0 2px var(--brass, #c9a227), 0 0 10px 2px rgb(255 198 109 / 0.6);
+}
+.show-seat .gz-medal::after {
+  content: '';
+  position: absolute;
+  inset: 4px;
+  border: 1px solid var(--ink, #2a1a0f);
+  border-radius: 50%;
+  opacity: 0.6;
+  pointer-events: none;
+}
+.show-seat .gz-mono {
+  color: var(--ink, #2a1a0f);
+  font: 400 calc(var(--d) * 0.52) / 1 var(--font-display, Georgia, serif);
+  font-variant-ligatures: none;
+  transform: translateY(-1px);
+}
+.show-seat .gz-snoo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.25s ease-out;
+}
+.show-seat .gz-snoo.is-loaded {
+  opacity: 1;
+}
+.show-rank {
+  position: absolute;
+  z-index: 1;
+  top: -3px;
+  left: max(0px, calc(50% - var(--d, 46px) / 2 - 5px));
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--ink, #2a1a0f);
+  box-shadow: 0 0 0 2px var(--brass, #c9a227);
+  color: var(--brass-lit, #f2da86);
+  font: 700 0.7rem/18px var(--font-body, Cabin, system-ui, sans-serif);
+  text-align: center;
+}
+.show-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--cream, #f2e6cf);
+  font: 700 0.75rem/1.2 var(--font-body, Cabin, system-ui, sans-serif);
+}
+.show-empty {
+  grid-column: 1 / -1;
+  margin: 4px 8px;
+  text-align: center;
+  color: var(--cream, #f2e6cf);
+  font: 400 0.9rem/1.3 var(--font-body, Cabin, system-ui, sans-serif);
+}
+/* The bows: each in turn dips from the waist and rises again, twice over. */
+.show[data-phase='bows'] .show-seat .gz-medal {
+  animation: show-bow 1.5s ease-in-out 2;
+  animation-delay: calc(var(--i) * 0.14s);
+}
+@keyframes show-bow {
+  0%,
+  100% {
+    transform: none;
+  }
+  35%,
+  60% {
+    transform: translateY(5px) rotate(14deg) scale(0.94);
+  }
+}
+
+@media (min-width: 560px) {
+  .show-house {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    padding-inline: 14px;
+  }
+  .show-seat .gz-medal {
+    --d: 56px;
+  }
+  .show-name {
+    font-size: 0.8125rem;
+  }
+}
+/* A short frame (the inline card): one row, medallions and ranks only; the names stay in the list for a screen reader. */
+@media (max-height: 430px) {
+  .show-house {
+    grid-template-columns: repeat(8, minmax(0, 1fr));
+    padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 0;
+  }
+  .show-seat .gz-medal {
+    --d: clamp(30px, 8.6vw, 40px);
+  }
+  .show-name {
+    /* hidden to the eye, still read aloud */
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .show-plaque {
+    top: 28px;
+    min-height: 62px;
+    padding-block: 4px;
+  }
+  .show-kicker {
+    font-size: 1.2rem;
+  }
+  /* There is no room to keep the plaque over a small window: once the curtain is up it lifts away. */
+  .show[data-phase='rise'] .show-plaque,
+  .show[data-phase='bows'] .show-plaque {
+    transform: translateX(-50%) translateY(-100px);
+    opacity: 0;
+  }
+}
+
+/* ---- The skip button: a cream tab on the pelmet, at least 44 px tall. It starts focused, so its 3 px lamp ring (plus a 2 px gap) is drawn on first sight:
+   the 5 px of room above and beside it keeps the ring inside the show, which clips everything at its edge. ---- */
+.show-skip {
+  position: absolute;
+  z-index: 6;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
+  right: 8px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 16px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--brass, #c9a227);
+  border-radius: 22px;
+  background: var(--cream, #f2e6cf);
+  color: var(--ink, #2a1a0f);
+  box-shadow: 0 2px 0 rgb(0 0 0 / 0.35);
+  font: 700 0.875rem/1 var(--font-body, Cabin, system-ui, sans-serif);
+  cursor: pointer;
+}
+.show-skip:focus-visible {
+  outline: 3px solid var(--lamp, #ffc66d);
+  outline-offset: 2px;
+}
+
+/* A player who joins mid-show finds the scene already on stage: no sliding in from the start. */
+.show.is-snap,
+.show.is-snap *,
+.show.is-snap *::before,
+.show.is-snap *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+/* ---- Reduced motion: no curtain motion, no popping in, no bows. The curtains stand parted at the sides for the whole show, the plaque and the audience are
+   there from the first frame, and the closing card simply appears in its turn. ---- */
+@media (prefers-reduced-motion: reduce) {
+  .show,
+  .show *,
+  .show *::before,
+  .show *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+  .show .show-cloth {
+    transform: none !important;
+  }
+  .show .show-cloth.is-l {
+    transform: translateX(-80%) !important;
+  }
+  .show .show-cloth.is-r {
+    transform: translateX(80%) !important;
+  }
+  .show .show-seat {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .show .show-plaque {
+    opacity: 1 !important;
+    transform: translateX(-50%) !important;
+  }
+  .show .show-spot {
+    opacity: 1 !important;
+  }
+  .show[data-phase='card'] .show-plaque {
+    opacity: 0 !important;
+  }
+  .show .show-card {
+    transform: translate(-50%, -50%) !important;
+  }
+  .show .show-cloth::after {
+    opacity: 0.13 !important;
+  }
+}

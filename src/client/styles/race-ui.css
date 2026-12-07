@@ -111,6 +111,64 @@
     font-size: 0.8125rem;
   }
 }
+/* A Sunday Grand Build: the stage plaque heads the hint slip ("Stage 3 of 7: the comb", a pip for each stage), so the pair never needs more room than the slip had. */
+.gf-hint.has-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.gf-stage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.gf-stage-name {
+  font: 400 1rem/1.15 var(--font-display);
+  letter-spacing: 0.01em;
+  color: var(--walnut);
+}
+.gf-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.gf-pip {
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--walnut);
+  border-radius: 50%;
+  background: var(--paper-shade);
+}
+.gf-pip.is-done {
+  border-color: var(--teal);
+  background: var(--teal);
+}
+.gf-pip.is-open {
+  border-color: var(--walnut);
+  background: var(--lamp);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .gf-pip.is-open {
+    animation: gf-pip-open 1.6s ease-in-out infinite;
+  }
+}
+@keyframes gf-pip-open {
+  50% {
+    transform: scale(1.35);
+  }
+}
+@media (orientation: portrait) and (max-width: 699px) {
+  .gf-hint.has-stage {
+    gap: 1px;
+  }
+  .gf-stage-name {
+    font-size: 0.9375rem;
+  }
+}
 /* While a coach mark is up it says what the hint would say, so the hint steps aside (it stays for screen readers, and a warning always shows). */
 .gf-root.is-coaching .gf-hint:not(.slip--warn) {
   position: absolute;

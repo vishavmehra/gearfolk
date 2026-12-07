@@ -2,12 +2,18 @@
 
 import type { DayKey, Guild, GuildStanding, InitResponse, Live } from '../../shared/api';
 import { GUILD_LABELS } from '../../shared/lists';
+import { DEFAULT_TOWN, townName, townOf } from '../../shared/content/towns';
 import type { RepairSymptom } from '../../shared/game/content';
 
 /** Elapsed time as `m:ss`: 41234 becomes `0:41`, 125000 becomes `2:05`. Anything that is not a finite number of milliseconds reads `0:00`. */
 export function formatMs(ms: number): string {
   const total = Number.isFinite(ms) && ms > 0 ? Math.round(ms / 1000) : 0;
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+
+/** The splash's day line: "Day 4 · Winch". A town other than the default is named after it: "Day 4 · Winch · Saltwind". */
+export function dayLine(seasonDay: number, machine: string, town?: unknown): string {
+  return `Day ${seasonDay} · ${machine}${townOf(town) === DEFAULT_TOWN ? '' : ` · ${townName(town)}`}`;
 }
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
@@ -64,8 +70,20 @@ export function dayStamp(init: Pick<InitResponse, 'isSaboteurDay' | 'isGrandBuil
     const name = init.saboteurCredit?.trim();
     return name ? { label: 'Saboteur Saturday', credit: `Fault by u/${name}` } : { label: 'Saboteur Saturday' };
   }
-  return init.isGrandBuildDay ? { label: 'Grand Build' } : null;
+  return init.isGrandBuildDay ? { label: 'Grand Build Sunday' } : null;
 }
+
+/** What the splash says about a Sunday Grand Build in place of a symptom (fixed copy: the letter above it is the day's own). */
+export const GRAND_SYMPTOM = 'Grandmother’s music box lies in pieces. Build it in seven stages.';
+
+/** The splash's day line: "Day 8 · Music Box", and on a Grand Build Sunday "Day 8 · Grand Build Sunday". */
+export const dayHeading = (init: Pick<InitResponse, 'isGrandBuildDay'>, seasonDay: number, machine: string): string => `Day ${seasonDay} · ${init.isGrandBuildDay ? 'Grand Build Sunday' : machine}`;
+
+/** The Start medallion's spoken name: it starts the build on a Grand Build Sunday and the repair on any other day. */
+export const startLabel = (init: Pick<InitResponse, 'isGrandBuildDay'>, isToday: boolean): string => {
+  const what = init.isGrandBuildDay ? 'build' : 'repair';
+  return isToday ? `Start today's ${what}` : `Practice this ${what}`;
+};
 
 /** One guild's chip on the live strip. `score` is null when only the leader is known. */
 export interface GuildChip {

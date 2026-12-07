@@ -54,7 +54,7 @@ export function buildAndPlace(save: SaveV1, letterId: LetterId, machine: Machine
   for (const next of [
     (x: SaveV1) => acceptLetter(x, letterId),
     (x: SaveV1) => machineBuilt(x, machine),
-    (x: SaveV1) => machinePlaced(x, machine, MACHINE_PLOT[machine], options),
+    (x: SaveV1) => machinePlaced(x, machine, MACHINE_PLOT[machine as keyof typeof MACHINE_PLOT], options),
   ]) {
     s = advance(s, next(s));
     onStep?.(s);

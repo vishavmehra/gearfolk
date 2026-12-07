@@ -10,8 +10,11 @@ import type {
   InitResponse,
   Live,
   ScoreCard,
+  TownResponse,
 } from '../../src/shared/api';
-import { challengeFor, checkBuild } from '../../src/shared/race';
+import { challengeFor, checkBuild, grandChallenge } from '../../src/shared/race';
+import { SALTWIND_LETTERS } from '../../src/shared/content/saltwind-letters';
+import type { TownId } from '../../src/shared/content/towns';
 
 // A stub for the whole `/api` surface, so the e2e tests run against `vite preview` with no server. Every key of `ApiEndpoints`
 // has a typed answer below; a request for an unknown endpoint gets a 404 so a missing stub fails loudly.
@@ -21,14 +24,25 @@ export interface FixtureOptions {
   loggedIn: boolean;
   /** The race day (UTC). The challenge is the real generator's for that day, so the machine, the faulty part and the tray are ones the game can build. Default `2026-12-14`: the Music Box. */
   day?: DayKey;
+  /** The town the subreddit hosts (`init.settings.town`). Saltwind has no machine of its own yet, so the day's machine is Tockton's and only the copy, the letter's words and the town view are Saltwind's. */
+  town?: TownId;
+  /** What `/api/tip` answers: the townsfolk's tip for the day, or none (the default). */
+  tip?: { text: string; author: string } | null;
+  /** True: the day is a Sunday Grand Build (default day `GRAND_DAY`): the challenge is the Grand Build's and `isGrandBuildDay` is set, as the server serves it. */
+  grand?: boolean;
 }
 
 /** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
 export const SEASON_START: DayKey = '2026-12-06';
 export const DEFAULT_DAY: DayKey = '2026-12-14';
+/** A Sunday (UTC): the day the daily is the Grand Build. */
+export const GRAND_DAY: DayKey = '2026-12-13';
 
 /** The challenge `/api/init` serves for `day`: the same pure function the server and the client use. */
 export const challengeOf = (day: DayKey = DEFAULT_DAY): Challenge => challengeFor(day, SEASON_START);
+
+/** The challenge `/api/init` serves on a Grand Build Sunday. */
+export const grandChallengeOf = (day: DayKey = GRAND_DAY): Challenge => grandChallenge(day, SEASON_START);
 
 /** The tray part that mends `challenge`: what the top run seated. */
 export const fixPartOf = (challenge: Challenge): string => challenge.tray.find((t) => checkBuild(challenge, { [challenge.faultySocket]: t.partId }).ok)?.partId ?? challenge.faultyPartId;
@@ -76,10 +90,13 @@ const gazette: GazetteData = {
 
 /** The answer for each endpoint, keyed exactly like `ApiEndpoints`. A P1/P2 endpoint with no answer here is a 404 until its lane adds one. */
 function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoints[K]['res'] } {
-  const DAY = opts.day ?? DEFAULT_DAY;
-  const challenge = challengeOf(DAY);
+  const DAY = opts.day ?? (opts.grand ? GRAND_DAY : DEFAULT_DAY);
+  const saltwind = opts.town === 'saltwind';
+  const base = opts.grand ? grandChallengeOf(DAY) : challengeOf(DAY);
+  const slow = SALTWIND_LETTERS.find((l) => l.machine === 'winch' && l.tone === 'slow');
+  const challenge: Challenge = saltwind && slow ? { ...base, letter: { sender: slow.sender, message: slow.message } } : base;
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
-  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board };
+  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand ? { isGrandBuildDay: true } : {}), ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };
   return {
     'GET /api/init': init,
     'POST /api/race/start': { ranked: opts.loggedIn, startedAt: 1_765_000_000_000 },
@@ -87,9 +104,11 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
     'GET /api/board': { day: DAY, board, live },
     'POST /api/share': { ok: true },
     'POST /api/flair': { on: true, preview: 'Gearfolk 710' },
-    'GET /api/gazette': { gazette },
+    'GET /api/gazette': { gazette, ...(opts.town ? { town: opts.town } : {}) },
     'GET /api/replay': { day: DAY, name: 'brassfox', actions: topRunOf(challenge), ms: 41_200, total: 740, yourMs: 47_300 },
-    'GET /api/town': { day: DAY, awake: { music_box: '2026-12-06', carousel: '2026-12-08' }, todayMachine: challenge.machine },
+    'GET /api/town': saltwind
+      ? ({ day: DAY, awake: { winch: '2026-12-06' }, todayMachine: 'lighthouse' } as unknown as TownResponse) // the Winch Quay awake, the Lantern Pier waking today
+      : { day: DAY, awake: { music_box: '2026-12-06', carousel: '2026-12-08' }, todayMachine: challenge.machine },
     'GET /api/ribbons': {
       day: DAY,
       cards: [{ id: 'c1', name: 'brassfox', total: 740, ms: 41_200, build: { [challenge.faultySocket]: fixPartOf(challenge) }, ribbons: 2, given: false, mine: false }],
@@ -98,6 +117,8 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
     },
     'POST /api/ribbon': { ribbons: 3, left: 2 },
     'POST /api/guild': { guild: 'brass' },
+    'GET /api/tip': { tip: opts.tip ?? null },
+    'GET /api/show': { show: null, now: Date.now() }, // no opening night unless a spec stubs one (tests/e2e/show.e2e.ts)
     'GET /api/stats': { season: 1, daysRaced: 3, seasonTotal: 1_900, best: 740, longestStreak: 3, last14: Array(14).fill(false) },
   };
 }

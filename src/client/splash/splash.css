@@ -146,7 +146,7 @@ body {
   left: 8px;
   max-width: calc(100% - 16px);
   margin: 0;
-  padding: 4px 10px 5px;
+  padding: 4px 14px 5px 10px; /* the display face's last letter (a "y") overhangs its advance */
   border: 2px solid var(--brass);
   border-radius: var(--radius);
   background: var(--cream);

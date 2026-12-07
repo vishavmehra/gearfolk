@@ -1,0 +1,108 @@
+/* The Town League: an antique ledger. A double rule over the head, one hairline per row, brass roundels for the numbers, and the town as a small enamel plaque.
+   Flat colours only. Contrast: cream on teal 6:1, cream on walnut 8:1, ink on lamp 11:1. */
+
+.gz-ledger {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 4px double var(--walnut);
+  border-bottom: 1px solid var(--walnut);
+  font-variant-numeric: tabular-nums;
+}
+.gz-ledger thead th {
+  padding: 6px 6px 4px;
+  border-bottom: 1px solid var(--ink);
+  color: var(--walnut);
+  font: 700 0.6875rem/1.2 var(--font-body);
+  letter-spacing: 0.1em;
+  text-align: left;
+  text-transform: uppercase;
+}
+.gz-ledger thead th:last-child,
+.gz-lg-pts {
+  text-align: right;
+}
+.gz-ledger tbody th,
+.gz-ledger td {
+  padding: 6px;
+  border-bottom: 1px solid var(--paper-shade);
+  text-align: left;
+  vertical-align: middle;
+}
+.gz-ledger tbody tr {
+  height: 64px;
+}
+.gz-ledger tbody th {
+  width: 40px;
+  padding-right: 0;
+}
+.gz-lg-name {
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.gz-lg-sub .gz-tag {
+  margin-left: 6px;
+}
+.gz-lg-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 5px;
+}
+.gz-lg-meta .gz-members {
+  flex-basis: auto;
+}
+.gz-lg-pts {
+  color: var(--ink);
+  font-weight: 700;
+}
+.gz-lg-you {
+  background: var(--lamp);
+}
+.gz-lg-you .gz-members {
+  color: var(--ink);
+}
+.gz-lg-gap td {
+  padding-block: 0;
+  color: var(--walnut);
+  text-align: center;
+}
+.gz-ledger tbody .gz-lg-gap {
+  height: 24px;
+}
+
+/* The town plaque: a brass rim, an enamel face and a rivet at each end. */
+.gz-tplaque {
+  position: relative;
+  display: inline-block;
+  padding: 2px 13px 3px;
+  border: 2px solid var(--brass);
+  border-radius: 4px;
+  color: var(--cream);
+  font: 400 0.8125rem/1.2 var(--font-display);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+}
+.gz-tplaque::before,
+.gz-tplaque::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 3px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 50%;
+  background: var(--brass);
+}
+.gz-tplaque::before {
+  left: 3px;
+}
+.gz-tplaque::after {
+  right: 3px;
+}
+.gz-tplaque-tockton {
+  background: var(--teal);
+}
+.gz-tplaque-saltwind {
+  background: var(--walnut);
+}

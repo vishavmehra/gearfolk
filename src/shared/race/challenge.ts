@@ -4,11 +4,14 @@
 
 import { getBlueprint } from '../content/blueprints';
 import { getPart } from '../content/parts';
+import { DEFAULT_TOWN } from '../content/towns';
+import type { TownId } from '../content/towns';
 import type { Challenge, DayKey } from '../api';
 import { MACHINE_IDS } from '../game/content';
+import type { MachineId } from '../game/content';
 import { dayNumber } from '../game/date';
-import { allFaults, partPools, socketsOf, townOf } from './faults';
-import type { Fault, Town } from './faults';
+import { allFaults, partPools, socketsOf } from './faults';
+import type { Fault } from './faults';
 import { toneOf } from './faults';
 import { letterFor } from './letters';
 import { fnv1a, mulberry32, shuffled } from './seed';
@@ -23,22 +26,44 @@ const mod = (n: number, m: number): number => ((n % m) + m) % m;
 const orderOf = (cycle: number, n: number): number[] =>
   shuffled(Array.from({ length: n }, (_, i) => i), mulberry32(fnv1a(`gearfolk-order|${n}|${cycle}`)));
 
-/** `orderOf`, with the first slot moved off the machine that closed the cycle before (so no machine runs on two days running). */
+/**
+ * `orderOf`, with the first slot moved off the machine that closed the cycle before (so no machine runs on two days running). Two machines (a town with a pair)
+ * simply take turns: swapping the first two slots would move the last one too, so the guard below only holds from three machines up.
+ */
 function cycleOrder(cycle: number, n: number): number[] {
+  if (n === 2) return [0, 1];
   const order = orderOf(cycle, n);
   if (n > 2 && order[0] === orderOf(cycle - 1, n)[n - 1]) [order[0], order[1]] = [order[1], order[0]];
   return order;
 }
 
+/** Which town a machine belongs to: its blueprint's `town`, Tockton when it says nothing. */
+export const townOfMachine = (m: MachineId): TownId => getBlueprint(m)?.town ?? DEFAULT_TOWN;
+
+/** How a day picks its town: the hosting town (default Tockton), and where a machine's town is read (default: its blueprint; a test passes its own). */
+export interface PoolOptions {
+  readonly town?: TownId;
+  readonly townOf?: (machine: MachineId) => TownId;
+}
+
+/**
+ * The machines a hosting town's days are drawn from: those of that town. A town with no machine yet (Saltwind before its machines ship) falls back to
+ * Tockton's, so a day always has a machine. Tockton's own pool never holds another town's machine, so adding a town does not move a Tockton day.
+ */
+export function townPool(machines: readonly MachineId[], { town = DEFAULT_TOWN, townOf = townOfMachine }: PoolOptions = {}): MachineId[] {
+  const own = machines.filter((m) => townOf(m) === town);
+  return own.length > 0 ? own : machines.filter((m) => townOf(m) === DEFAULT_TOWN);
+}
+
 /**
  * The challenge for `day`, drawn from `faults`. `challengeFor` passes the whole game; a test can pass a fixed list to pin a season.
- * Throws a `RangeError` for a day or a season start that is not a real `YYYY-MM-DD`, and an `Error` when `faults` is empty.
- * The machines that take turns are those of `town` (Tockton's unless asked for another town's: Saltwind's two never enter Tockton's rotation).
+ * `pool` says which town hosts the day (default Tockton). Throws a `RangeError` for a day or a season start that is not a real `YYYY-MM-DD`,
+ * and an `Error` when `faults` is empty.
  */
-export function challengeFrom(day: DayKey, seasonStart: DayKey, faults: readonly Fault[], town: Town = 'tockton'): Challenge {
+export function challengeFrom(day: DayKey, seasonStart: DayKey, faults: readonly Fault[], pool: PoolOptions = {}): Challenge {
   const dn = dayNumber(day);
   dayNumber(seasonStart); // a season start that is not a real date throws here, as before
-  const machines = MACHINE_IDS.filter((m) => townOf(m) === town && faults.some((f) => f.machine === m));
+  const machines = townPool(MACHINE_IDS.filter((m) => faults.some((f) => f.machine === m)), pool);
   if (machines.length === 0) throw new Error('race core: no machine has a fault to repair');
   const cycle = Math.floor(dn / machines.length);
   const machine = machines[cycleOrder(cycle, machines.length)[dn - cycle * machines.length]];
@@ -81,8 +106,8 @@ export function challengeOnFault(day: DayKey, seasonStart: DayKey, fault: Fault,
   };
 }
 
-/** The challenge for a UTC day. `seasonStart` is the day the season began (it sets `seasonDay`). Same inputs, same challenge, always. */
-export const challengeFor = (day: DayKey, seasonStart: DayKey, town: Town = 'tockton'): Challenge => challengeFrom(day, seasonStart, allFaults(), town);
+/** The challenge for a UTC day. `seasonStart` is the day the season began (it sets `seasonDay`); `town` is the hosting town (default Tockton). Same inputs, same challenge, always. */
+export const challengeFor = (day: DayKey, seasonStart: DayKey, town: TownId = DEFAULT_TOWN): Challenge => challengeFrom(day, seasonStart, allFaults(), { town });
 
 /** The machine as the player first sees it: the correct build with the faulty part in its socket. Every socket, hardware included. */
 export function startAssembly(c: Challenge): Record<string, string> {

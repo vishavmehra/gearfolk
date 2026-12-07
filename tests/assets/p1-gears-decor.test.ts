@@ -1,11 +1,10 @@
 // P1.1 open builds: the 18- and 22-tooth spur gears carry the same node names, extras and material slot as their siblings;
-// P1.2 flourishes: every decor.json path is a shipped GLB file. The two decor items with no fitting prop are listed in NO_PROP.
+// P1.2 flourishes: every decor.json path is a shipped GLB file, and every decor item has a prop.
 import { describe, expect, it } from 'vitest';
+import { DECOR_ITEMS } from '../../src/shared/lists';
 import { PUBLIC_DIR, fs, glbJson, socketCount } from './glb';
 
 const NEW_GEARS = [18, 22] as const;
-// Decor ids of DECOR_ITEMS (src/shared/lists.ts) with no fitting small prop in the repo yet.
-const NO_PROP = ['oil_can', 'flower_pot'];
 
 interface GltfNode { name?: string; extras?: { gf?: Record<string, unknown> } }
 const nodesOf = (path: string): GltfNode[] => (JSON.parse(glbJson(path)) as { nodes?: GltfNode[] }).nodes ?? [];
@@ -38,7 +37,7 @@ describe('decor.json', () => {
 
   it('maps the decor ids that have a prop, and only those, to existing GLB files', () => {
     const ids = Object.keys(decor).sort();
-    expect(ids).toEqual(['bell', 'bow', 'brass_key', 'lamp', 'pocket_watch', 'spare_cog']);
+    expect(ids).toEqual(['bell', 'bow', 'brass_key', 'flower_pot', 'lamp', 'oil_can', 'pocket_watch', 'spare_cog']);
     for (const [id, path] of Object.entries(decor)) {
       expect(path.endsWith('.glb'), id).toBe(true);
       expect(() => fs.readFileSync(`${PUBLIC_DIR}/${path}`), `${id} -> ${path}`).not.toThrow();
@@ -46,7 +45,7 @@ describe('decor.json', () => {
     }
   });
 
-  it('lists the gaps explicitly', () => {
-    for (const id of NO_PROP) expect(decor[id]).toBeUndefined();
+  it('covers every decor item of DECOR_ITEMS', () => {
+    expect(Object.keys(decor).sort()).toEqual(DECOR_ITEMS.map((d) => d.id).sort());
   });
 });
