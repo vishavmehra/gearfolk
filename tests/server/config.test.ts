@@ -5,7 +5,7 @@ const cfg = JSON.parse(readFileSync(new URL('../../devvit.json', import.meta.url
   name: string;
   post: { entrypoints: Record<string, { entry: string; inline?: boolean }> };
   scheduler: { tasks: Record<string, { endpoint: string; cron?: string }> };
-  settings: { subreddit: Record<string, { type: string; defaultValue: number; validationEndpoint: string }> };
+  settings: { subreddit: Record<string, { type: string; label?: string; defaultValue: unknown; validationEndpoint?: string }> };
 };
 
 describe('devvit.json (P1.11, P2)', () => {
@@ -21,8 +21,12 @@ describe('devvit.json (P1.11, P2)', () => {
     for (const t of Object.values(cfg.scheduler.tasks)) expect(t.endpoint.startsWith('/internal/')).toBe(true);
   });
 
-  it('has one numeric mod setting for the race post hour, validated by the server', () => {
+  it('has a numeric mod setting for the race post hour, validated by the server', () => {
     expect(cfg.settings.subreddit.postHourUtc).toMatchObject({ type: 'number', defaultValue: 0, validationEndpoint: '/internal/settings/validate-post-hour' });
-    expect(Object.keys(cfg.settings.subreddit)).toEqual(['postHourUtc']); // no free-text setting
+    expect(Object.values(cfg.settings.subreddit).every((s) => s.type !== 'string' && s.type !== 'paragraph')).toBe(true); // no free-text setting
+  });
+
+  it('has a checkbox that lets the mods keep the subreddit out of the Town League, on by default', () => {
+    expect(cfg.settings.subreddit.joinLeague).toMatchObject({ type: 'boolean', label: 'Join the cross-subreddit Town League', defaultValue: true });
   });
 });

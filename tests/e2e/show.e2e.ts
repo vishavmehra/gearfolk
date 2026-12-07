@@ -60,6 +60,9 @@ test.describe('on the splash', () => {
     const skip = await page.locator('.show-skip').boundingBox();
     expect(skip?.width ?? 0).toBeGreaterThanOrEqual(44);
     expect(skip?.height ?? 0).toBeGreaterThanOrEqual(44);
+    // The button starts focused: its focus ring (3 px, 2 px off) must not be cut by the edge of the show.
+    expect(skip?.y ?? 0, 'the ring fits above the button').toBeGreaterThanOrEqual(5);
+    expect((skip?.x ?? 0) + (skip?.width ?? 0), 'the ring fits beside the button').toBeLessThanOrEqual((page.viewportSize()?.width ?? 0) - 5);
     expect(await page.evaluate(SCROLLERS), 'no scroll trap while the show is up').toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight + 1)).toBe(true);
     // No sound inline: the splash never creates an audio context for the show.

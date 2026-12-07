@@ -1,13 +1,16 @@
 // The Town League (P2): every installation of the app writes the day's score to global Redis at its close, and the Gazette reads the weekly table back.
 // Global Redis is shared by every subreddit that has the app, so this needs no HTTP fetch. It is best effort: any failure is logged and the close and the
 // Gazette carry on without the league. Nothing here is a user id: the keys hold subreddit names, scores and counts, and expire after 30 days like the rest.
+// A subreddit's name is only ever written when the subreddit is public AND its mods have not turned the league off (`joinLeague`); a subreddit that is
+// private or restricted, or whose type cannot be read, takes no part: it writes nothing and its Gazette shows no league.
 
-import { context, redis, settings } from '@devvit/web/server';
+import { context, reddit, redis, settings } from '@devvit/web/server';
 import type { DayKey, LeagueData, LeagueRow, LeagueTown } from '../../shared/api';
+import { seasonDay } from '../../shared/season';
 import { guildScore } from './guild';
 import { TTL_USER } from './keys';
-import { SEASON } from './season';
-import { addDays, isoWeek, weekDays } from './time';
+import { seasonStart } from './post';
+import { addDays, isoWeek, today, weekDays } from './time';
 
 /** The rows the Gazette shows. */
 const TOP = 10;
@@ -17,13 +20,37 @@ const boardKey = (week: string): string => `league:${week}`;
 /** One subreddit's facts: `town`, `fin` and `finWeek` (finishers of that week), `lastDay`, and the per-day `d:{day}` score and `f:{day}` finishers that keep a repeated close from counting twice. */
 const metaKey = (subreddit: string): string => `leaguemeta:${subreddit}`;
 
-/** The town this installation hosts: the `town` mod setting when there is one (it is a select, so a list of one), else Tockton. `rotate` turns each season: odd Tockton, even Saltwind. */
-export async function hostedTown(): Promise<LeagueTown> {
+/** The mod setting that lets a subreddit take part (`devvit.json`, a checkbox, on by default). */
+const JOIN_KEY = 'joinLeague';
+
+/** What the mods chose: true (also when unset, the default) or false; undefined when the setting cannot be read, which counts as "no" without being taken as the mods' own choice. */
+async function joinSetting(): Promise<boolean | undefined> {
+  try {
+    return (await settings.get<boolean>(JOIN_KEY)) !== false;
+  } catch (e) {
+    console.error('league setting read failed', e);
+    return undefined;
+  }
+}
+
+/** True when this subreddit may be named in the league: the mods have it on and the subreddit is public. A type that cannot be read counts as not public. */
+async function takesPart(join: boolean | undefined): Promise<boolean> {
+  if (join !== true) return false;
+  try {
+    return (await reddit.getCurrentSubreddit()).type === 'public';
+  } catch (e) {
+    console.error('league: could not read the subreddit type', e);
+    return false;
+  }
+}
+
+/** The town this installation hosts on `day`: the `town` mod setting when there is one (it is a select, so a list of one), else Tockton. `rotate` turns each season (the calendar in `shared/season`): odd Tockton, even Saltwind. */
+export async function hostedTown(day: DayKey = today()): Promise<LeagueTown> {
   try {
     const raw = await settings.get<unknown>('town');
     const v = Array.isArray(raw) ? raw[0] : raw;
     if (v === 'saltwind') return 'saltwind';
-    if (v === 'rotate') return SEASON % 2 === 1 ? 'tockton' : 'saltwind';
+    if (v === 'rotate') return seasonDay(day, await seasonStart()).season % 2 === 1 ? 'tockton' : 'saltwind';
   } catch {
     /* the setting may not exist yet, or may be unreadable: Tockton */
   }
@@ -33,13 +60,19 @@ export async function hostedTown(): Promise<LeagueTown> {
 /**
  * Adds `day`'s score to this subreddit's weekly total in the league. `totals` is every finisher's total for the day; the day's score is the guild formula
  * (the average of the top 10 plus the participation bonus). Repeating the close for the same day changes nothing: the day's score is remembered and only
- * the difference is added. Never throws.
+ * the difference is added. Writes nothing for a subreddit that is not public or whose mods turned the league off (and takes this week's row back down in the
+ * second case, so a mod who switches it off disappears from the table). Never throws.
  */
 export async function recordLeague(day: DayKey, totals: number[]): Promise<void> {
   if (totals.length === 0) return;
   try {
     const g = redis.global;
     const sub = context.subredditName;
+    const join = await joinSetting();
+    if (!(await takesPart(join))) {
+      if (join === false) await Promise.all([g.zRem(boardKey(isoWeek(day)), [sub]), g.del(metaKey(sub))]);
+      return;
+    }
     const week = isoWeek(day);
     const meta = metaKey(sub);
     const score = guildScore([...totals].sort((a, b) => b - a), totals.length);
@@ -47,7 +80,7 @@ export async function recordLeague(day: DayKey, totals: number[]): Promise<void>
     await g.zIncrBy(boardKey(week), sub, score - before);
     await g.hSet(meta, { [`d:${day}`]: String(score), [`f:${day}`]: String(totals.length) });
     const fin = (await g.hMGet(meta, weekDays(day).map((d) => `f:${d}`))).reduce<number>((a, v) => a + (Number(v) || 0), 0);
-    await g.hSet(meta, { town: await hostedTown(), fin: String(fin), finWeek: week, lastDay: day });
+    await g.hSet(meta, { town: await hostedTown(day), fin: String(fin), finWeek: week, lastDay: day });
     await g.hDel(meta, [`d:${addDays(day, -8)}`, `f:${addDays(day, -8)}`]); // a week is never closed again after this
     await Promise.all([g.expire(boardKey(week), TTL_USER), g.expire(meta, TTL_USER)]);
   } catch (e) {
@@ -63,9 +96,10 @@ const rowOf = (rank: number, subreddit: string, score: number, meta: Record<stri
   finishers: meta.finWeek === week ? Number(meta.fin) || 0 : 0,
 });
 
-/** The league of the week `day` falls in: the top ten, and this subreddit's rank. Undefined when nobody has scored that week or global Redis could not be read. Never throws. */
+/** The league of the week `day` falls in: the top ten, and this subreddit's rank. Undefined when this subreddit takes no part (see `takesPart`), nobody has scored that week or global Redis could not be read. Never throws. */
 export async function readLeague(day: DayKey): Promise<LeagueData | undefined> {
   try {
+    if (!(await takesPart(await joinSetting()))) return undefined;
     const g = redis.global;
     const sub = context.subredditName;
     const week = isoWeek(day);

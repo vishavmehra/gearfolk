@@ -466,11 +466,12 @@
   }
 }
 
-/* ---- The skip button: a cream tab on the pelmet, at least 44 px tall ---- */
+/* ---- The skip button: a cream tab on the pelmet, at least 44 px tall. It starts focused, so its 3 px lamp ring (plus a 2 px gap) is drawn on first sight:
+   the 5 px of room above and beside it keeps the ring inside the show, which clips everything at its edge. ---- */
 .show-skip {
   position: absolute;
   z-index: 6;
-  top: 4px;
+  top: calc(env(safe-area-inset-top, 0px) + 8px);
   right: 8px;
   min-width: 44px;
   min-height: 44px;

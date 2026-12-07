@@ -13,6 +13,12 @@ const silent = (): ReturnType<typeof vi.spyOn> => vi.spyOn(console, 'error').moc
 const remind = (on: unknown) => call<RemindResponse>('POST', '/api/remind', { on });
 const initOf = async () => (await call<InitResponse>('GET', '/api/init')).json;
 
+/** These players opted in through this installation: Reddit knows them (`isOptedIn`) and so does this install's own reminder list. */
+const optIn = (...ids: string[]): Promise<number> => {
+  note.optedIn = [...new Set([...note.optedIn, ...ids])];
+  return fake.redis.zAdd('remind:users', ...ids.map((member, i) => ({ member, score: i })));
+};
+
 /** A player's record as the close writes it: `streak` ending on `last`. */
 const player = (id: string, streak: number, last: string) =>
   fake.redis.hSet(`user:${id}`, { name: id, streak: String(streak), best: '500', last, days: '0'.repeat(14), flairOn: '0', seasonTotal: '0', daysRaced: '1', longest: String(streak) });
@@ -41,10 +47,13 @@ describe('POST /api/remind', () => {
     expect((await remind(true)).json).toEqual({ available: true, on: true });
     expect(note.optInCurrentUser).toHaveBeenCalledTimes(1);
     expect(await fake.redis.hGet(`user:${uidOf(1)}`, 'remind')).toBe('1');
+    expect(await fake.redis.zScore('remind:users', uidOf(1))).toBe(Date.now()); // this installation's own list
+    expect(fake.redis.ttl.get('remind:users')).toBe(2_592_000);
     expect((await initOf()).user?.remind).toBe(true);
     expect((await remind(false)).json).toEqual({ available: true, on: false });
     expect(note.optOutCurrentUser).toHaveBeenCalledTimes(1);
     expect(await fake.redis.hGet(`user:${uidOf(1)}`, 'remind')).toBe('0');
+    expect(await fake.redis.zScore('remind:users', uidOf(1))).toBeUndefined(); // turned off: gone from the list
     expect((await initOf()).user?.remind).toBeUndefined();
     expect(await fake.redis.hGet(`user:${uidOf(1)}`, 'name')).toBe('player1'); // a blank record was made for a player with none, and it expires like any
     expect(fake.redis.ttl.get(`user:${uidOf(1)}`)).toBe(2_592_000);
@@ -58,6 +67,7 @@ describe('POST /api/remind', () => {
     expect((await remind(true)).json).toEqual({ available: false });
     expect(err).toHaveBeenCalledTimes(1);
     expect(await fake.redis.hGet(`user:${uidOf(1)}`, 'remind')).toBeUndefined();
+    expect(await fake.redis.zScore('remind:users', uidOf(1))).toBeUndefined(); // a refused opt-in is not on the list
     expect((await initOf()).user?.remindUnavailable).toBe(true);
     login(2);
     expect((await initOf()).user?.remindUnavailable).toBe(true); // everyone, not only the one who asked
@@ -65,6 +75,20 @@ describe('POST /api/remind', () => {
     await fake.redis.del('remind:off');
     note.mode = 'ok';
     expect((await initOf()).user?.remindUnavailable).toBeUndefined();
+  });
+
+  it('takes a player off the list of this installation when they turn reminders off, even when Reddit refuses the opt-out', async () => {
+    silent();
+    login(1);
+    await remind(true);
+    note.mode = 'refuse';
+    expect((await remind(false)).json).toEqual({ available: false });
+    expect(await fake.redis.zScore('remind:users', uidOf(1))).toBeUndefined();
+    note.mode = 'ok';
+    note.optedIn = [uidOf(1)]; // Reddit still has them, but this install does not
+    at(`${NEXT}T00:00:00.000Z`);
+    await call('POST', '/internal/cron/rollover');
+    expect(note.enqueue).not.toHaveBeenCalled();
   });
 
   it('shows no reminder fields to a logged-out viewer', async () => {
@@ -83,8 +107,7 @@ describe('the reminders when the race post goes up', () => {
       if (i % 5 === 0) await player(id, 4, DAY);
       else if (i % 7 === 0) await player(id, 9, addDays(DAY, -5));
     }
-    note.optedIn = [...ids];
-    note.listOptedInUsers.mockClear(); // the install in `beforeEach` listed nobody
+    await optIn(...ids);
   }
 
   it('queues one reminder for each opted-in player, in batches of at most 1000, with the streak in the wording when it is alive', async () => {
@@ -103,12 +126,12 @@ describe('the reminders when the race post goes up', () => {
     expect(kept).toHaveLength(people / 5);
     expect(kept.every((r) => r.data.streak === '4')).toBe(true);
     expect(plain.every((r) => Object.keys(r.data).length === 0)).toBe(true);
-    expect(note.listOptedInUsers).toHaveBeenCalledTimes(3); // 1000, 1000, 500
-    expect(note.listOptedInUsers.mock.calls.every((c) => c[0].limit === 1000)).toBe(true);
+    expect(note.isOptedIn).toHaveBeenCalledTimes(people); // each one on this install's list is checked, nobody else
+    expect(note.listOptedInUsers).not.toHaveBeenCalled(); // the app-wide list is never read
   });
 
   it('is sent once for a post: the same day again, or the install trigger repeated, queues nothing more', async () => {
-    note.optedIn = ['t2_a'];
+    await optIn('t2_a');
     at(`${NEXT}T00:00:00.000Z`);
     await call('POST', '/internal/cron/rollover');
     await call('POST', '/internal/cron/rollover');
@@ -117,7 +140,7 @@ describe('the reminders when the race post goes up', () => {
   });
 
   it('tells a player who has no streak just that the race is up', async () => {
-    note.optedIn = ['t2_new'];
+    await optIn('t2_new');
     at(`${NEXT}T00:00:00.000Z`);
     await call('POST', '/internal/cron/rollover');
     expect(note.enqueued).toHaveLength(1);
@@ -132,7 +155,7 @@ describe('the reminders when the race post goes up', () => {
 
   it('a player who raced before opting in gets their own streak from the real finish', async () => {
     await playRanked(1, 20_000, { swaps: 0 });
-    note.optedIn = [uidOf(1)];
+    await optIn(uidOf(1));
     at(`${NEXT}T00:00:00.000Z`);
     await call('POST', '/internal/cron/rollover');
     expect(note.enqueued.at(-1)).toMatchObject({ body: "Today's race is up. Keep your {{streak}}-day streak.", recipients: [{ userId: uidOf(1), data: { streak: '1' } }] });
@@ -140,18 +163,32 @@ describe('the reminders when the race post goes up', () => {
 
   it('logs and carries on when Reddit will not list the opted-in players: the post is still made and the job answers', async () => {
     const err = silent();
+    await optIn('t2_a');
     note.mode = 'throw';
     at(`${NEXT}T00:00:00.000Z`);
     expect((await call<{ status: string }>('POST', '/internal/cron/rollover')).json.status).toBe('done');
     expect(fake.reddit.posts.filter((p) => p.postData?.kind === 'race')).toHaveLength(2);
     expect(note.enqueue).not.toHaveBeenCalled();
-    expect(err).toHaveBeenCalled();
+    expect(err).toHaveBeenCalledWith(expect.stringContaining('could not check 1'));
+    expect(await fake.redis.zScore('remind:users', 't2_a')).toBeDefined(); // not knowing is not a reason to forget them
+  });
+
+  it('logs and carries on when the reminder list itself cannot be read', async () => {
+    const err = silent();
+    const real = fake.redis.zRange.bind(fake.redis);
+    vi.spyOn(fake.redis, 'zRange').mockImplementation(async (...a: Parameters<typeof real>) => {
+      if (a[0] === 'remind:users') throw new Error('redis down');
+      return real(...a);
+    });
+    at(`${NEXT}T00:00:00.000Z`);
+    expect((await call<{ status: string }>('POST', '/internal/cron/rollover')).json.status).toBe('done');
+    expect(err).toHaveBeenCalledWith('reminders: could not read the reminder list', expect.anything());
   });
 
   it('a refused batch is logged and the other batch still goes out', async () => {
     const err = silent();
     await player('t2_streaky', 3, DAY);
-    note.optedIn = ['t2_streaky', 't2_plain'];
+    await optIn('t2_streaky', 't2_plain');
     note.enqueue.mockRejectedValueOnce(new Error('rate limited'));
     at(`${NEXT}T00:00:00.000Z`);
     await call('POST', '/internal/cron/rollover');
@@ -162,10 +199,46 @@ describe('the reminders when the race post goes up', () => {
 
   it('counts failures Reddit reports without throwing', async () => {
     const err = silent();
-    note.optedIn = ['t2_a', 't2_b'];
+    await optIn('t2_a', 't2_b');
     note.enqueue.mockResolvedValueOnce({ successCount: 1, failureCount: 1, errors: [{ userId: 't2_b', message: 'opted out' }] });
     at(`${NEXT}T00:00:00.000Z`);
     await call('POST', '/internal/cron/rollover');
     expect(err).toHaveBeenCalledWith(expect.stringContaining('1 of 2'), expect.anything());
+  });
+});
+
+describe('reminders belong to the installation (the SDK does not say its opted-in list is per install)', () => {
+  const told = (): string[] => note.enqueued.flatMap((e) => e.recipients.map((r) => r.userId));
+  const rollover = async (): Promise<void> => {
+    at(`${NEXT}T00:00:00.000Z`);
+    await call('POST', '/internal/cron/rollover');
+  };
+
+  it('never notifies a player who opted in through another installation, though Reddit lists them as opted in', async () => {
+    await optIn('t2_here');
+    note.optedIn.push('t2_elsewhere', 't2_far_away'); // on the app-wide list, not on this install's
+    await rollover();
+    expect(told()).toEqual(['t2_here']);
+    expect(note.isOptedIn.mock.calls.map((c) => c[0])).toEqual(['t2_here']); // the others were not even looked at
+  });
+
+  it('drops a player who has since opted out on Reddit: not told, and gone from the list for the next day', async () => {
+    await optIn('t2_here', 't2_left');
+    note.optedIn = ['t2_here'];
+    await rollover();
+    expect(told()).toEqual(['t2_here']);
+    expect(await fake.redis.zScore('remind:users', 't2_left')).toBeUndefined();
+    expect(await fake.redis.zScore('remind:users', 't2_here')).toBeDefined();
+  });
+
+  it('does what the player did in the app: turn on, get told; turn off, not told', async () => {
+    login(1);
+    await remind(true);
+    login(2);
+    await remind(true);
+    await remind(false);
+    note.optedIn.push('t2_elsewhere');
+    await rollover();
+    expect(told()).toEqual([uidOf(1)]);
   });
 });
