@@ -31,7 +31,7 @@ import {
   trunkOpened,
   type ProgressionOptions,
 } from '../../../shared/game/progression';
-import { freshSave, serializeSave, type BooleanSettingKey, type Difficulty, type LoadStatus, type SaveV1 } from '../../../shared/game/save';
+import { freshSave, serializeSave, type BooleanSettingKey, type Difficulty, type LoadStatus, type SaveV1, type TownLights } from '../../../shared/game/save';
 import { browserStorage, createSaveStore, type SaveStore, type StorageLike } from './store';
 
 export interface GameSessionInit {
@@ -217,6 +217,12 @@ export class GameSession {
   setSetting(key: BooleanSettingKey, value: boolean): boolean {
     if (this.currentSave.settings[key] === value) return false;
     return this.commit({ ...this.currentSave, settings: { ...this.currentSave.settings, [key]: value } });
+  }
+
+  /** How the town is lit (Pause's Town lights row). A save trigger; the same value again changes nothing. */
+  setTownLights(value: TownLights): boolean {
+    if (this.currentSave.settings.townLights === value) return false;
+    return this.commit({ ...this.currentSave, settings: { ...this.currentSave.settings, townLights: value } });
   }
 
   /** The build difficulty, chosen at the first build and changeable in Pause (ADR-050). A save trigger; the same level again changes nothing. */

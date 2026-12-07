@@ -44,7 +44,7 @@ describe('SaveV1 basics', () => {
 
   it('has exactly the fields PRODUCT_SPEC §14 requires', () => {
     expect(Object.keys(freshSave()).sort()).toEqual(['dailyDone', 'learned', 'letters', 'machines', 'settings', 'townPlaced', 'version']);
-    expect(Object.keys(freshSave().settings).sort()).toEqual(['difficulty', 'easySnap', 'gazeMode', 'night', 'rayMode', 'xrayHint']);
+    expect(Object.keys(freshSave().settings).sort()).toEqual(['difficulty', 'easySnap', 'gazeMode', 'night', 'rayMode', 'townLights', 'vibration', 'xrayHint']);
     expect(freshSave().settings.difficulty).toBeNull(); // chosen at the first build (ADR-050)
   });
 });
@@ -68,13 +68,13 @@ describe('loading', () => {
       ...playStory(),
       townPlaced: true,
       dailyDone: '2026-11-14',
-      settings: { easySnap: true, gazeMode: false, rayMode: true, xrayHint: false, night: true, difficulty: 'master' as const },
+      settings: { easySnap: true, gazeMode: false, rayMode: true, xrayHint: false, night: true, vibration: false, townLights: 'night' as const, difficulty: 'master' as const },
     };
     const r = parseSave(serializeSave(played));
     expect(r.status).toBe('loaded');
     expect(r.save.townPlaced).toBe(true);
     expect(r.save.dailyDone).toBe('2026-11-14');
-    expect(r.save.settings).toEqual({ easySnap: true, gazeMode: false, rayMode: true, xrayHint: false, night: true, difficulty: 'master' });
+    expect(r.save.settings).toEqual({ easySnap: true, gazeMode: false, rayMode: true, xrayHint: false, night: true, vibration: false, townLights: 'night', difficulty: 'master' });
     expect(r.save.letters.letter_5).toBe('completed');
     expect(r.save.machines.find((m) => m.blueprintId === 'windmill')).toEqual({ blueprintId: 'windmill', built: true, placed: true, plotId: 'plot_windmill' });
   });
@@ -96,6 +96,36 @@ describe('loading', () => {
   });
 });
 
+describe('the Vibration and Town lights settings', () => {
+  const withSettings = (settings: unknown) => parseSave(JSON.stringify({ ...valid(), settings }));
+
+  it('start on (a short buzz) and auto (the device clock lights the town), also for a save written before they existed', () => {
+    expect(DEFAULT_SETTINGS.vibration).toBe(true);
+    expect(DEFAULT_SETTINGS.townLights).toBe('auto');
+    const old = withSettings({ easySnap: true, gazeMode: false, xrayHint: true, night: false });
+    expect(old.status).toBe('loaded');
+    expect(old.save.settings.vibration).toBe(true);
+    expect(old.save.settings.townLights).toBe('auto');
+  });
+
+  it.each(['auto', 'day', 'night'] as const)('keeps Town lights %s and Vibration off across a reload', (lights) => {
+    const r = withSettings({ ...DEFAULT_SETTINGS, townLights: lights, vibration: false });
+    expect(r.status).toBe('loaded');
+    const again = parseSave(serializeSave(r.save));
+    expect(again.save.settings.townLights).toBe(lights);
+    expect(again.save.settings.vibration).toBe(false);
+  });
+
+  it('rejects a Town lights value that is not auto, day or night, and a Vibration that is not a boolean', () => {
+    for (const bad of ['dusk', 'Day', '', 1, true, null, {}]) {
+      const r = withSettings({ ...DEFAULT_SETTINGS, townLights: bad });
+      expect(r.status, JSON.stringify(bad)).toBe('corrupt');
+      expect(r.reason).toBe('townLights is not auto, day or night');
+    }
+    expect(withSettings({ ...DEFAULT_SETTINGS, vibration: 'on' }).status).toBe('corrupt');
+  });
+});
+
 describe('the build difficulty setting (ADR-050)', () => {
   const withSettings = (settings: unknown) => parseSave(JSON.stringify({ ...valid(), settings }));
 
@@ -103,7 +133,7 @@ describe('the build difficulty setting (ADR-050)', () => {
     const old = { easySnap: true, gazeMode: false, xrayHint: true, night: false };
     const r = withSettings(old);
     expect(r.status).toBe('loaded');
-    expect(r.save.settings).toEqual({ ...old, rayMode: false, difficulty: null });
+    expect(r.save.settings).toEqual({ ...old, rayMode: false, vibration: true, townLights: 'auto', difficulty: null });
     expect(SAVE_VERSION).toBe(1);
   });
 
@@ -273,7 +303,7 @@ describe('the difficulty setting (ADR-050, no version bump)', () => {
     old.settings = { easySnap: true, gazeMode: false, xrayHint: true, night: false }; // the four booleans of every earlier build
     const r = parseSave(JSON.stringify(old));
     expect(r.status).toBe('loaded');
-    expect(r.save.settings).toEqual({ easySnap: true, gazeMode: false, rayMode: false, xrayHint: true, night: false, difficulty: null });
+    expect(r.save.settings).toEqual({ easySnap: true, gazeMode: false, rayMode: false, xrayHint: true, night: false, vibration: true, townLights: 'auto', difficulty: null });
     expect(SAVE_VERSION).toBe(1);
   });
 

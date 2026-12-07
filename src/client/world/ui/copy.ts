@@ -4,7 +4,8 @@
  */
 import type { MachineId, EngravingId } from '../../../shared/game/content.js';
 import type { GiftError } from '../../../shared/game/gift.js';
-import type { BooleanSettingKey, Difficulty } from '../../../shared/game/save.js';
+import { TOWN_LIGHTS } from '../../../shared/game/save.js';
+import type { BooleanSettingKey, Difficulty, Settings, TownLights } from '../../../shared/game/save.js';
 import type { SolveResult, SolveStatus } from '../../../shared/sim/index.js';
 
 export const MACHINE_NAMES: Readonly<Record<MachineId, string>> = {
@@ -87,8 +88,8 @@ export function windLabel(units: number, max: number): string {
   return `Wound ${Math.max(0, Math.min(Math.floor(units), max))} of ${max}`;
 }
 
-/** The settings a player can change here; the save also keeps `gazeMode` and `rayMode`, which only a headset build ever offered. */
-export type ShownSettingKey = Exclude<BooleanSettingKey, 'gazeMode' | 'rayMode'>;
+/** The settings a player can change here; the save also keeps `gazeMode` and `rayMode`, which only a headset build ever offered. `townLights` has three answers, the rest are on or off. */
+export type ShownSettingKey = Exclude<BooleanSettingKey, 'gazeMode' | 'rayMode'> | 'townLights';
 export interface SettingRow {
   key: ShownSettingKey;
   label: string;
@@ -96,12 +97,26 @@ export interface SettingRow {
   hint: string;
 }
 
-/** The setting rows of the pause menu, in order: Easy Snap, the X-ray hint, then the day/night setting. */
+/** The setting rows of the pause menu, in order: Easy Snap, the X-ray hint, the day/night setting, then Vibration and the Town lights. */
 export const SETTING_ROWS: readonly SettingRow[] = [
   { key: 'easySnap', label: 'Easy Snap', hint: 'Parts snap into place from further away.' },
   { key: 'xrayHint', label: 'X-ray hint', hint: 'Shows a hint when looking inside a machine can help.' },
   { key: 'night', label: 'Night', hint: 'Dims the room. Lamps and windows light the town.' },
+  { key: 'vibration', label: 'Vibration', hint: 'A short buzz when a part seats or a fault is found.' },
+  { key: 'townLights', label: 'Town lights', hint: 'Auto follows your clock. Day or Night keeps the town so.' },
 ];
+
+/** What the Town lights row says for each answer. */
+export const TOWN_LIGHTS_NAMES: Readonly<Record<TownLights, string>> = { auto: 'Auto', day: 'Day', night: 'Night' };
+
+/** The next answer of the Town lights row: auto, then day, then night, then auto again. */
+export const nextTownLights = (now: TownLights): TownLights => TOWN_LIGHTS[(TOWN_LIGHTS.indexOf(now) + 1) % TOWN_LIGHTS.length];
+
+/** The text on a setting's plaque: `Vibration: On`, `Town lights: Auto`. */
+export function settingLabel(row: SettingRow, settings: Settings): string {
+  if (row.key === 'townLights') return `${row.label}: ${TOWN_LIGHTS_NAMES[settings.townLights]}`;
+  return `${row.label}: ${settings[row.key] ? 'On' : 'Off'}`;
+}
 
 // ---- Intricate assembly (ADR-050): difficulty, the Helper, the step sheet ----------------------------------------------------
 

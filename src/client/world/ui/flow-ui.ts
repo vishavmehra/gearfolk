@@ -4,7 +4,7 @@ import { CylinderGeometry, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3
 import type { Object3D } from 'three';
 import { ENGRAVINGS, type EngravingId, type LetterDef, type MachineId, type RepairDef } from '../../../shared/game/content.js';
 import { dateKey } from '../../../shared/game/date.js';
-import type { Difficulty } from '../../../shared/game/save.js';
+import type { Difficulty, TownLights } from '../../../shared/game/save.js';
 import type { GameSession } from '../game/session.js';
 import type { Mode } from '../game/modes.js';
 import { giftableMachines } from '../../../shared/game/progression.js';
@@ -33,6 +33,8 @@ import {
   difficultyRowLabel,
   giftMakeErrorText,
   nextDifficulty,
+  nextTownLights,
+  settingLabel,
   windLabel,
   type ResultHints,
 } from './copy.js';
@@ -90,7 +92,9 @@ export type FlowEvent =
   | { type: 'run' }
   /** Adjust was pressed: the session is back in Build. */
   | { type: 'adjust' }
-  | { type: 'setting'; key: 'easySnap' | 'xrayHint' | 'night'; value: boolean }
+  | { type: 'setting'; key: 'easySnap' | 'xrayHint' | 'night' | 'vibration'; value: boolean }
+  /** The Town lights row was pressed: how the town is lit from now on (`auto` follows the device's clock). */
+  | { type: 'town-lights'; value: TownLights }
   /** Restart was confirmed and progress is deleted: reset the town and the machine. */
   | { type: 'restarted' }
   | { type: 'gift-link'; machineId: MachineId; url: string; delivered: 'copied' | 'shared' | 'shown' }
@@ -254,6 +258,10 @@ export class FlowUi {
   private signGroup!: Group;
   private signSlip!: Surface;
   private signHidden = false;
+  /** A race has the page's own X-ray and Helper medallions (the HUD's dock) on every window: the 3D ones beside the table would float over the stand, so they are not drawn there. They still answer `pressPlaque`. */
+  private get pageMedallions(): boolean {
+    return this.opt.race === true;
+  }
   private runPlaque!: Plaque;
   private adjustPlaque!: Plaque;
   private pauseMed!: Surface;
@@ -902,8 +910,8 @@ export class FlowUi {
     this.setHot(this.pauseHot, free && view.pauseButton);
     this.setHot(this.giftHot, free && view.giftButton);
     this.setHot(this.dailyHot, free && view.dailyButton);
-    this.lensMed.mesh.visible = view.lens && !this.signHidden;
-    this.faceIfShown(this.lensMed.mesh, view.lens && !this.signHidden);
+    this.lensMed.mesh.visible = view.lens && !this.signHidden && !this.pageMedallions;
+    this.faceIfShown(this.lensMed.mesh, view.lens && !this.signHidden && !this.pageMedallions);
     this.setHot(this.lensHot, free && view.lens);
     this.paintLens();
     this.showXrayHint(view);
@@ -1198,8 +1206,8 @@ export class FlowUi {
       if (tall) captions.push({ y: rowY(SETTING_ROWS.length) - 0.0235, text: DIFFICULTY_ROW.hint });
       (tall ? this.panelTallBase : this.panelBase).paint(tall ? 'pause-tall' : 'pause', (c, w, h) => paintPanel(c, w, h, 'Paused', [], 0.2, captions));
       SETTING_ROWS.forEach((row, i) => {
-        const on = settings[row.key];
-        this.toggles[i].set(`${row.label}: ${on ? 'On' : 'Off'}`, on ? 'on' : 'idle');
+        const on = row.key === 'townLights' ? settings.townLights !== 'auto' : settings[row.key];
+        this.toggles[i].set(settingLabel(row, settings), on ? 'on' : 'idle');
         this.toggles[i].mesh.position.y = rowY(i);
       });
       if (tall && settings.difficulty !== null) {
@@ -1266,6 +1274,14 @@ export class FlowUi {
 
   private toggle(i: number): void {
     const row = SETTING_ROWS[i];
+    if (row.key === 'townLights') {
+      const value = nextTownLights(this.session.save.settings.townLights);
+      if (!this.session.setTownLights(value)) return;
+      this.cue('button');
+      this.opt.onEvent?.({ type: 'town-lights', value });
+      this.sync();
+      return;
+    }
     const value = !this.session.save.settings[row.key];
     if (!this.session.setSetting(row.key, value)) return;
     this.cue('button');
@@ -1392,8 +1408,8 @@ export class FlowUi {
     const shown = view?.helperButton === true;
     const free = view?.panel === 'none';
     const drawn = shown && !this.signHidden; // the page's own Helper medallion carries it while the stage is turned
-    this.helperMed.mesh.visible = drawn;
-    this.faceIfShown(this.helperMed.mesh, drawn);
+    this.helperMed.mesh.visible = drawn && !this.pageMedallions;
+    this.faceIfShown(this.helperMed.mesh, drawn && !this.pageMedallions);
     this.setHot(this.helperHot, shown && free && this.helperCooldown <= 0);
     if (!drawn) {
       this.helperHalo.visible = false;

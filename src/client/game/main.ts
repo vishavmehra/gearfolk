@@ -36,10 +36,12 @@ import { getBlueprint } from '../../shared/content/blueprints/index.js';
 import type { InitResponse } from '../../shared/api.js';
 import { callApi } from './api.js';
 import { benchPortOf, type RaceBench } from './bench.js';
+import { buzzOnCommands, createHaptics } from './haptics.js';
 import { watchBoard } from './live-board.js';
 import { benchProbe } from './probe.js';
 import { createRaceController, type RaceControllerHandle } from './race.js';
 import { createTownView, type TownView } from './town-view.js';
+import { townLightsHour } from './town-lights.js';
 
 const sceneContainer = document.getElementById('scene-container') as HTMLDivElement;
 const statusLine = document.getElementById('status') as HTMLDivElement | null;
@@ -95,6 +97,7 @@ function fitStand(): void {
     camera.parent?.worldToLocal(eye);
     camera.position.copy(eye);
     camera.up.set(0, 1, 0);
+    camera.fov = view.camera.fovDeg; // the phone's bench is seen through a long lens (stage-framing.ts PHONE_LENS)
     camera.updateWorldMatrix(true, false);
     camera.lookAt(...view.camera.lookAt);
     seen = view.camera;
@@ -121,7 +124,7 @@ async function installRace(
   budget: RenderBudget,
   gate: RenderGate,
   init: InitResponse,
-): Promise<{ controller: RaceControllerHandle; gameplay: Gameplay; bench: RaceBench; decor: DecorBench | undefined; audio: AudioEngine }> {
+): Promise<{ controller: RaceControllerHandle; gameplay: Gameplay; bench: RaceBench; decor: DecorBench | undefined; audio: AudioEngine; session: GameSession }> {
   const session = new GameSession({ storage: null });
   session.beginRace();
   session.setSetting('easySnap', true); // touch first: a part released near its socket seats
@@ -152,6 +155,7 @@ async function installRace(
     executor: () => touch?.executor,
     decor,
     town: townView,
+    hour: () => townLightsHour(session.save.settings.townLights, new Date().getHours()), // Pause's Town lights: auto follows the clock, day and night do not
     // The race starts when the bench can be seen: the shaders are built behind the page, then the first picture is drawn.
     visible: async () => {
       await texturesReady;
@@ -164,7 +168,7 @@ async function installRace(
     },
   });
   claimAnchorTaps(gameWorld, controller, decor);
-  return { controller, gameplay, bench, decor, audio };
+  return { controller, gameplay, bench, decor, audio, session };
 }
 
 /**
@@ -242,7 +246,7 @@ try {
     }
     mark('init');
     say('Setting out today\'s repair…');
-    const { controller, gameplay, bench, decor, audio } = await installRace(world, materials, texturesReady, budget, gate, init);
+    const { controller, gameplay, bench, decor, audio, session } = await installRace(world, materials, texturesReady, budget, gate, init);
     // The panels first: the controller replays its current state to a panel that subscribes, and its first state is `loading`.
     const panels = mountRaceUi(document.body, controller, init);
     bench.onWind(panels.setWind);
@@ -250,6 +254,8 @@ try {
     // through the controller to the same plaques, so every route to a command ends on that one bus.
     const view: BenchView = { sockets: () => gameplay.benchSockets(), pressables: () => gameplay.ui.pressables() };
     touch = installTouch(world, view, { wake: () => budget.wake() });
+    // A short buzz when a part seats and a longer one when the fault is pulled out (Pause's Vibration; nothing where the device has no motor).
+    buzzOnCommands(createHaptics({ enabled: () => session.save.settings.vibration }), init.challenge.faultyPartId);
     // The command clock runs from the race's own start: "Begin the repair" (or the first touch), and again for a practice go.
     let phase = controller.snapshot().phase;
     controller.onState((s) => {
@@ -260,7 +266,7 @@ try {
     if (init.postDay === init.today) watchBoard(init.challenge.day, panels.pushBoard);
     // Opening night: the show plays over the 3D view, never over a race on the clock (the letter, the first look and the finished card are fine). The fanfare is the game's alone.
     watchShow({ canPlay: () => ['loading', 'letter', 'finished'].includes(controller.snapshot().phase), fanfare: () => playFanfare(audio) });
-    debugHandle = { ...gameplay.debug(), race: controller, touch, probe: benchProbe(world, view), decor: { points: () => decor?.screenPoints(world!.camera, window.innerWidth, window.innerHeight) ?? [] } };
+    debugHandle = { ...gameplay.debug(), race: controller, touch, probe: benchProbe(world, view, init.challenge.machine), decor: { points: () => decor?.screenPoints(world!.camera, window.innerWidth, window.innerHeight) ?? [] } };
     if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __world: world, __gf: debugHandle }); // opt-in QA hook: set before the bench is loaded
     try {
       await controller.load();

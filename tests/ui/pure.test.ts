@@ -4,7 +4,8 @@ import { ENGRAVINGS, LETTERS } from '../../src/shared/game/content';
 import type { GiftError } from '../../src/shared/game/gift';
 import { modeState, type Mode, type ModeState } from '../../src/client/world/game/modes';
 import { Progress, TOWN_REVEAL_FROM, applyHinge, findHinge, hingeAngle, readPivot, townRevealScale } from '../../src/client/world/ui/anim';
-import { MACHINE_NAMES, SETTING_ROWS, TOWN_WAIT, describeResult, giftErrorText, giftMakeErrorText, windLabel } from '../../src/client/world/ui/copy';
+import { DEFAULT_SETTINGS } from '../../src/shared/game/save';
+import { MACHINE_NAMES, SETTING_ROWS, TOWN_LIGHTS_NAMES, TOWN_WAIT, describeResult, giftErrorText, giftMakeErrorText, nextTownLights, settingLabel, windLabel } from '../../src/client/world/ui/copy';
 import { fitText, wrapText } from '../../src/client/world/ui/text-layout';
 import { freshLocal, viewFor, type LocalFlow, type TownLoad } from '../../src/client/world/ui/view';
 
@@ -150,9 +151,19 @@ describe('result labels (UI_UX_SPEC section 13)', () => {
     expect(new Set(SETTING_ROWS.map((r) => r.hint)).size).toBe(SETTING_ROWS.length);
   });
 
+  it('words the Vibration and Town lights rows as the plaque shows them, and cycles the lights auto, day, night', () => {
+    const row = (key: string) => SETTING_ROWS.find((r) => r.key === key)!;
+    expect(settingLabel(row('vibration'), { ...DEFAULT_SETTINGS, vibration: true })).toBe('Vibration: On');
+    expect(settingLabel(row('vibration'), { ...DEFAULT_SETTINGS, vibration: false })).toBe('Vibration: Off');
+    for (const lights of ['auto', 'day', 'night'] as const) expect(settingLabel(row('townLights'), { ...DEFAULT_SETTINGS, townLights: lights })).toBe(`Town lights: ${TOWN_LIGHTS_NAMES[lights]}`);
+    expect(nextTownLights('auto')).toBe('day');
+    expect(nextTownLights('day')).toBe('night');
+    expect(nextTownLights('night')).toBe('auto');
+  });
+
   it('has a name for every machine and a row for each setting', () => {
     expect(Object.keys(MACHINE_NAMES).sort()).toEqual(['belfry', 'carousel', 'clock_tower', 'music_box', 'well', 'windmill']);
-    expect(SETTING_ROWS.map((r) => r.key)).toEqual(['easySnap', 'xrayHint', 'night']);
+    expect(SETTING_ROWS.map((r) => r.key)).toEqual(['easySnap', 'xrayHint', 'night', 'vibration', 'townLights']);
     expect(ENGRAVINGS.length).toBe(8);
   });
 });

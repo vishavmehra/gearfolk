@@ -552,7 +552,7 @@ describe('the Difficulty row in Pause', () => {
     const r = await rig({ assembly: ON, difficulty: 'standard' });
     await toParcel(r);
     await pause(r);
-    expect(live(r)).toEqual(['UI_Difficulty', 'UI_PanelLeft', 'UI_PanelRight', 'UI_Toggle_easySnap', 'UI_Toggle_night', 'UI_Toggle_xrayHint']);
+    expect(live(r)).toEqual(['UI_Difficulty', 'UI_PanelLeft', 'UI_PanelRight', 'UI_Toggle_easySnap', 'UI_Toggle_night', 'UI_Toggle_townLights', 'UI_Toggle_vibration', 'UI_Toggle_xrayHint']);
     expect(allText(r)).toContain('Difficulty: Standard');
     expect(allText(r)).toContain(DIFFICULTY_ROW.hint);
   });

@@ -2,7 +2,10 @@
 // (a test that bypassed the touch path would prove nothing about it).
 
 import type { Entity, Object3D, World } from '@iwsdk/core';
+import { Vector3 } from 'three';
+import type { Mesh } from 'three';
 import { SnapPart, Socket } from '../world/interaction/components.js';
+import { STAGE_NODE_ID } from '../world/stage.js';
 import { entitiesWith, partIdOf, seatedIn } from '../touch/executor.js';
 import type { BenchView } from '../touch/executor.js';
 import { pointOn, targetCentre, targetSize } from '../touch/pick.js';
@@ -19,9 +22,13 @@ export interface BenchProbe {
   sockets(): Array<{ id: string; occupant: string | null; armed: boolean; at: Px; size: Size }>;
   /** The 3D interface's targets (the Run plaque and the rest): name, live now or not, where. */
   plaques(): Array<{ name: string; active: boolean; at: Px }>;
+  /** The machine as it is on the screen: the box round its housing and every seated part's meshes, CSS pixels, or null with nothing seated (the framing tests measure it). */
+  machineBox(): { x0: number; y0: number; x1: number; y1: number } | null;
 }
 
-export function benchProbe(world: World, view: BenchView): BenchProbe {
+const _p = new Vector3();
+
+export function benchProbe(world: World, view: BenchView, machine?: string): BenchProbe {
   /** The middle of the thing's tap target, where the touch layer reckons it to be (not its origin: a key's origin is not the middle of the key). */
   const at = (object: Object3D | undefined): Px => {
     const c = object ? targetCentre(object, world.camera, window.innerWidth, window.innerHeight) : null;
@@ -59,5 +66,25 @@ export function benchProbe(world: World, view: BenchView): BenchProbe {
         return { id, occupant: occupant ? partIdOf(occupant) : null, armed: e.getValue(Socket, 'armed') !== false, at: at(node), size: sizeOf(node) };
       }),
     plaques: () => [...view.pressables()].map((p) => ({ name: p.name, active: p.active, at: at(p.object) })),
+    machineBox: () => {
+      // The true silhouette: every vertex of every visible mesh of the housing (the stage's group named for the machine) and of the seated parts, projected (a box's corners would overstate it).
+      let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+      const roots = entitiesWith(world, SnapPart).flatMap((e: Entity) => (e.object3D && seatedIn(e, view.sockets()) !== null ? [e.object3D] : []));
+      const housing = machine ? world.getSceneObject(STAGE_NODE_ID)?.getObjectByName(machine) : undefined;
+      if (housing) roots.push(housing);
+      for (const root of roots) {
+        root.updateWorldMatrix(true, true);
+        root.traverseVisible((o) => {
+          const position = (o as Mesh).geometry?.getAttribute('position');
+          if (!position || o.userData.gfProxy !== undefined) return;
+          for (let i = 0; i < position.count; i++) {
+            _p.fromBufferAttribute(position, i).applyMatrix4(o.matrixWorld).project(world.camera);
+            const [sx, sy] = [((_p.x + 1) / 2) * window.innerWidth, ((1 - _p.y) / 2) * window.innerHeight];
+            [x0, y0, x1, y1] = [Math.min(x0, sx), Math.min(y0, sy), Math.max(x1, sx), Math.max(y1, sy)];
+          }
+        });
+      }
+      return Number.isFinite(x0) ? { x0, y0, x1, y1 } : null;
+    },
   };
 }
