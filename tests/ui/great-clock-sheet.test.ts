@@ -52,7 +52,11 @@ describe('the score card: You wound the Great Clock', () => {
 
   it('sits right under the standing and holds no link', () => {
     const line = lineFor({ ...CARD, greatClock: { week: '2026-W50', turns: 3, goals: [25, 75, 150], milestone: 0 } });
-    expect(line.previousElementSibling?.classList.contains('gf-standing')).toBe(true);
+    // in the head of the card: after the standing (and the medal strip and any new-badge plate), before the time and the rows
+    const kids = [...(line.parentElement?.children ?? [])];
+    const at = kids.indexOf(line);
+    expect(kids.findIndex((k) => k.classList.contains('gf-standing'))).toBeLessThan(at);
+    expect(kids.findIndex((k) => k.classList.contains('gf-time'))).toBeGreaterThan(at);
     expect(line.innerHTML).not.toMatch(/https?:|<a /);
   });
 });
