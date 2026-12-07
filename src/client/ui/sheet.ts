@@ -3,6 +3,7 @@
 // The server decides what counts: this only shows it.
 
 import type { BoardRow, InitResponse, Live, ScoreCard } from '../../shared/api';
+import { parFor } from '../../shared/race';
 import { flairText as flairLine } from '../../shared/flair';
 import { GUILD_LABELS } from '../../shared/lists';
 import type { RaceController, RaceState } from '../game/race';
@@ -10,6 +11,7 @@ import { api, ApiError } from './api';
 import { button, h, PAPER_INSET, setEnabled, type Skins } from './dom';
 import { boardView, fixClassLine, formatTime, liveLine, MACHINE_TITLES, originalityNote, pointsRows, standingLine, styleHint } from './format';
 import { createGuildKit } from './guild';
+import { boardMedal, createMedalStrip } from './medal-ui';
 import { createTip, type Pane, type PaneCtx, type Session, type Tab } from './pane';
 import { createRemind } from './remind';
 import { prefs as sharedPrefs, type PrefsStore } from './prefs';
@@ -109,6 +111,8 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
 
   // ---- score pane
   const standing = h('p', 'gf-standing slip', '');
+  const medalStrip = createMedalStrip();
+  const boardPar = parFor(init.challenge); // the board is the post's day's: its times earn a medal against that day's par
   const timeLine = h('p', 'gf-time', '');
   const rowsList = h('ul', 'gf-rows');
   const styleNote = h('p', 'gf-note gf-note--left', '');
@@ -129,6 +133,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     'div',
     'gf-pane',
     standing,
+    medalStrip.el,
     timeLine,
     rowsList,
     styleNote,
@@ -218,6 +223,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     const { rows, total: sum, pending } = pointsRows(card);
     standing.textContent = standingLine(card);
     standing.classList.toggle('slip--good', card.ranked);
+    medalStrip.set(card);
     neighbour.hidden = !card.ranked; // only a ranked finish counts as a finisher's tip
     timeLine.textContent = '';
     timeLine.append(h('span', '', 'Your time'), h('strong', '', formatTime(card.ms)));
@@ -261,7 +267,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
         you ? 'is-you' : '',
         h('span', 'gf-rank', String(r.rank)),
         h('span', 'gf-name', `u/${r.name}`, you ? h('em', '', ' you') : ''),
-        h('span', 'gf-ms', formatTime(r.ms)),
+        r.ms > 0 ? h('span', 'gf-ms has-medal', boardMedal(r.ms, boardPar), formatTime(r.ms)) : h('span', 'gf-ms', formatTime(r.ms)),
         h('span', 'gf-pts', String(r.total))
       );
       if (r.guild) {

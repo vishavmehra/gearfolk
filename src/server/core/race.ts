@@ -6,6 +6,7 @@ import {
   checkBuild,
   checkGrandBuild,
   classifyTray,
+  cleanStatsFrom,
   fingerprint,
   flourishAnchors,
   grandBuildScore,
@@ -16,6 +17,7 @@ import {
   originalityPoints,
   scoreRun,
   stylePoints,
+  withMedal,
 } from '../../shared/race';
 import { publish, boardScore, rankOf, readBoard, readLive, TOP_N } from './board';
 import { ApiError } from './errors';
@@ -91,6 +93,8 @@ export interface ParsedFinish {
   swaps: number;
   runs: number;
   helper: boolean;
+  /** The reported X-ray count; undefined when the request carried none (no report, no Clean Repair bonus). */
+  xrays?: number;
   actions: Command[];
   decor?: Record<string, string>;
   /** The client's own time, clamped to a sane range; used only for a run that is not ranked. */
@@ -107,6 +111,7 @@ export function parseFinish(body: unknown): ParsedFinish {
     swaps: clampInt(b.swaps, MAX_COUNT),
     runs: clampInt(b.runs, MAX_COUNT),
     helper: b.helper === true,
+    xrays: typeof b.xrays === 'number' && Number.isFinite(b.xrays) ? clampInt(b.xrays, MAX_COUNT) : undefined,
     actions: cleanActions(b.actions),
     decor: b.decor === undefined ? undefined : stringMap(b.decor, 16, 'decor'),
     clientMs:
@@ -150,21 +155,30 @@ function practiceMs(req: ParsedFinish): number {
   return last > 0 ? Math.min(last, PRACTICE_MAX_MS) : PRACTICE_DEFAULT_MS;
 }
 
-/** The card of a run: the scorer's marks, the style points of the flourishes (counted in the total from the finish) and whether the fix is the intended part or a near one. A Sunday Grand Build is scored by `grandBuildScore` and has no fix to classify. */
+/**
+ * The card of a run: the scorer's marks, the style points of the flourishes (counted in the total from the finish) and whether the fix is the intended part or a near
+ * one, then the medal against the day's par and the Clean Repair bonus. The bonus is the server's own call: the client reports an X-ray count, the server takes the worse
+ * of that and what the recorded actions show, and the bonus is the fixed `CLEAN_BONUS`, never a figure from the request. A Sunday Grand Build is scored by `grandBuildScore` and has no fix to classify.
+ */
 function cardOf(challenge: Challenge, req: ParsedFinish, ms: number): ScoreCard {
   const flourish = req.decor && Object.keys(req.decor).length > 0 ? stylePoints(req.decor, flourishAnchors(challenge.machine)) : 0;
+  const clean = cleanStatsFrom(req, req.actions);
   if (challenge.grand) {
     const grand = grandBuildScore({ machine: challenge.machine, stages: challenge.grand.stages, stagesDone: grandStagesDone(req.build, challenge.machine), ms, swaps: req.swaps, helper: req.helper });
-    return { ...grand, total: grand.total + flourish, ...(flourish > 0 ? { flourish } : {}) };
+    return withMedal({ ...grand, total: grand.total + flourish, ...(flourish > 0 ? { flourish } : {}) }, challenge, clean);
   }
   const base = scoreRun({ challenge, build: req.build, ms, swaps: req.swaps, runs: req.runs, helper: req.helper });
   const fixed = classifyTray(challenge)[req.build[challenge.faultySocket] ?? ''];
-  return {
-    ...base,
-    total: base.total + flourish,
-    ...(flourish > 0 ? { flourish } : {}),
-    ...(fixed === 'exact' || fixed === 'near' ? { fixClass: fixed } : {}),
-  };
+  return withMedal(
+    {
+      ...base,
+      total: base.total + flourish,
+      ...(flourish > 0 ? { flourish } : {}),
+      ...(fixed === 'exact' || fixed === 'near' ? { fixClass: fixed } : {}),
+    },
+    challenge,
+    clean
+  );
 }
 
 /**

@@ -15,6 +15,7 @@ import type {
 } from '../../shared/api';
 import type { MachineId, RepairSymptom } from '../../shared/game/content';
 import { GUILDS, GUILD_LABELS, ORIGINALITY_MAX, RIBBON_MAX, STYLE_MAX } from '../../shared/lists';
+import { CLEAN_BONUS } from '../../shared/race';
 import type { SolveStatus } from '../../shared/sim';
 import type { GrandStageView } from '../game/grand-plan';
 import type { RacePhase, RaceState } from '../game/race';
@@ -64,7 +65,7 @@ export function formatTime(ms: number): string {
 
 /** One line of the points table. */
 export interface PointsRow {
-  id: 'fix' | 'speed' | 'precision' | 'thrift' | 'flourish' | 'originality' | 'ribbons' | 'other';
+  id: 'fix' | 'speed' | 'precision' | 'thrift' | 'flourish' | 'clean' | 'originality' | 'ribbons' | 'other';
   label: string;
   points: number;
   /** The most this line can give, when it has a fixed ceiling (P0: 300 + 250 + 150 + 100; style 50, originality 100, ribbons 50). */
@@ -74,7 +75,7 @@ export interface PointsRow {
 const whole = (n: number | undefined): number => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, Math.round(n)) : 0);
 
 /**
- * The card's points as table rows that always add up to the total shown: the four P0 lines, style when it scored, and an `other` line for whatever
+ * The card's points as table rows that always add up to the total shown: the four P0 lines, style and the Clean Repair bonus when they scored, and an `other` line for whatever
  * the total holds beyond the lines (rounding, or a rule newer than this client), so the table never lies.
  *
  * Originality and ribbons are added to the total only when the day closes: at the finish the card carries a provisional originality that is not in
@@ -88,6 +89,7 @@ export function pointsRows(card: ScoreCard): { rows: PointsRow[]; total: number;
     { id: 'thrift', label: 'Thrift', points: whole(card.thrift), max: 100 },
   ];
   if (whole(card.flourish) > 0) rows.push({ id: 'flourish', label: 'Style', points: whole(card.flourish), max: STYLE_MAX });
+  if (whole(card.clean) > 0) rows.push({ id: 'clean', label: 'Clean Repair', points: whole(card.clean), max: CLEAN_BONUS });
   const total = whole(card.total);
   const base = rows.reduce((sum, r) => sum + r.points, 0);
   const originality: PointsRow | null =

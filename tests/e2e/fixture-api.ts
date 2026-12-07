@@ -5,6 +5,7 @@ import type {
   BoardRow,
   Challenge,
   DayKey,
+  FinishRequest,
   FinishResponse,
   GazetteData,
   InitResponse,
@@ -28,6 +29,8 @@ export interface FixtureOptions {
   town?: TownId;
   /** What `/api/tip` answers: the townsfolk's tip for the day, or none (the default). */
   tip?: { text: string; author: string } | null;
+  /** The score card `/api/race/finish` answers with, made from the request and the fixture's default card; without it the default card is the answer whatever was sent. */
+  finishCard?: (req: FinishRequest, base: ScoreCard) => ScoreCard;
   /** True: the day is a Sunday Grand Build (default day `GRAND_DAY`): the challenge is the Grand Build's and `isGrandBuildDay` is set, as the server serves it. */
   grand?: boolean;
 }
@@ -143,7 +146,8 @@ export async function installApiFixture(page: Page, opts: FixtureOptions = { log
       await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: `no fixture for ${key}` }) });
       return;
     }
-    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(table[key]) });
+    const answer = key === 'POST /api/race/finish' && opts.finishCard ? { ...table[key], card: opts.finishCard(req.postDataJSON() as FinishRequest, card) } : table[key];
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(answer) });
   });
   return log;
 }

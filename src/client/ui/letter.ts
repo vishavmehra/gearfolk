@@ -1,9 +1,10 @@
 // The letter card: today's symptom letter on cream paper, over a scrim. Shown when the race opens and again from the HUD's Letter plaque.
 
 import type { Challenge } from '../../shared/api';
-import { GRAND_TASK } from '../../shared/race';
+import { GRAND_TASK, parFor } from '../../shared/race';
 import { DEFAULT_TOWN, townName, townOf } from '../../shared/content/towns';
 import { MACHINE_TITLES, symptomLine } from './format';
+import { createParLedger } from './medal-ui';
 import { button, h, PAPER_INSET, type Skins } from './dom';
 
 export interface LetterCard {
@@ -33,6 +34,7 @@ export function createLetter(skins: Skins, challenge: Challenge, onBegin: () => 
     h('h2', 'gf-title', `A letter from ${sender}`),
     h('p', 'gf-letter-body', message),
     grand ? h('p', 'gf-symptom', h('strong', '', 'The build. '), GRAND_TASK) : h('p', 'gf-symptom', h('strong', '', 'What you will notice. '), symptomLine(challenge.symptom)),
+    createParLedger(parFor(challenge)),
     ...(credit ? [h('p', 'gf-credit', `Saboteur Saturday: this fault was designed by u/${credit}.`)] : []),
     begin
   );
