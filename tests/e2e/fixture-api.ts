@@ -11,7 +11,7 @@ import type {
   Live,
   ScoreCard,
 } from '../../src/shared/api';
-import { challengeFor, checkBuild } from '../../src/shared/race';
+import { challengeFor, checkBuild, grandChallenge } from '../../src/shared/race';
 
 // A stub for the whole `/api` surface, so the e2e tests run against `vite preview` with no server. Every key of `ApiEndpoints`
 // has a typed answer below; a request for an unknown endpoint gets a 404 so a missing stub fails loudly.
@@ -21,14 +21,21 @@ export interface FixtureOptions {
   loggedIn: boolean;
   /** The race day (UTC). The challenge is the real generator's for that day, so the machine, the faulty part and the tray are ones the game can build. Default `2026-12-14`: the Music Box. */
   day?: DayKey;
+  /** True: the day is a Sunday Grand Build (default day `GRAND_DAY`): the challenge is the Grand Build's and `isGrandBuildDay` is set, as the server serves it. */
+  grand?: boolean;
 }
 
 /** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
 export const SEASON_START: DayKey = '2026-12-06';
 export const DEFAULT_DAY: DayKey = '2026-12-14';
+/** A Sunday (UTC): the day the daily is the Grand Build. */
+export const GRAND_DAY: DayKey = '2026-12-13';
 
 /** The challenge `/api/init` serves for `day`: the same pure function the server and the client use. */
 export const challengeOf = (day: DayKey = DEFAULT_DAY): Challenge => challengeFor(day, SEASON_START);
+
+/** The challenge `/api/init` serves on a Grand Build Sunday. */
+export const grandChallengeOf = (day: DayKey = GRAND_DAY): Challenge => grandChallenge(day, SEASON_START);
 
 /** The tray part that mends `challenge`: what the top run seated. */
 export const fixPartOf = (challenge: Challenge): string => challenge.tray.find((t) => checkBuild(challenge, { [challenge.faultySocket]: t.partId }).ok)?.partId ?? challenge.faultyPartId;
@@ -76,10 +83,10 @@ const gazette: GazetteData = {
 
 /** The answer for each endpoint, keyed exactly like `ApiEndpoints`. A P1/P2 endpoint with no answer here is a 404 until its lane adds one. */
 function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoints[K]['res'] } {
-  const DAY = opts.day ?? DEFAULT_DAY;
-  const challenge = challengeOf(DAY);
+  const DAY = opts.day ?? (opts.grand ? GRAND_DAY : DEFAULT_DAY);
+  const challenge = opts.grand ? grandChallengeOf(DAY) : challengeOf(DAY);
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
-  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board };
+  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand ? { isGrandBuildDay: true } : {}) };
   return {
     'GET /api/init': init,
     'POST /api/race/start': { ranked: opts.loggedIn, startedAt: 1_765_000_000_000 },

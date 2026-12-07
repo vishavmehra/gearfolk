@@ -64,8 +64,20 @@ export function dayStamp(init: Pick<InitResponse, 'isSaboteurDay' | 'isGrandBuil
     const name = init.saboteurCredit?.trim();
     return name ? { label: 'Saboteur Saturday', credit: `Fault by u/${name}` } : { label: 'Saboteur Saturday' };
   }
-  return init.isGrandBuildDay ? { label: 'Grand Build' } : null;
+  return init.isGrandBuildDay ? { label: 'Grand Build Sunday' } : null;
 }
+
+/** What the splash says about a Sunday Grand Build in place of a symptom (fixed copy: the letter above it is the day's own). */
+export const GRAND_SYMPTOM = 'Grandmother’s music box lies in pieces. Build it in seven stages.';
+
+/** The splash's day line: "Day 8 · Music Box", and on a Grand Build Sunday "Day 8 · Grand Build Sunday". */
+export const dayHeading = (init: Pick<InitResponse, 'isGrandBuildDay'>, seasonDay: number, machine: string): string => `Day ${seasonDay} · ${init.isGrandBuildDay ? 'Grand Build Sunday' : machine}`;
+
+/** The Start medallion's spoken name: it starts the build on a Grand Build Sunday and the repair on any other day. */
+export const startLabel = (init: Pick<InitResponse, 'isGrandBuildDay'>, isToday: boolean): string => {
+  const what = init.isGrandBuildDay ? 'build' : 'repair';
+  return isToday ? `Start today's ${what}` : `Practice this ${what}`;
+};
 
 /** One guild's chip on the live strip. `score` is null when only the leader is known. */
 export interface GuildChip {

@@ -18,6 +18,8 @@ export interface TileFacts {
   /** The controller can play a ghost run / show the town. */
   canReplay: boolean;
   canTown: boolean;
+  /** Today is a Sunday Grand Build: everyone built the same machine, so the ribbons gallery has no different builds to show. */
+  grand?: boolean;
 }
 
 /** The tiles to show, in order. A tile that cannot work here is left out rather than shown dead. */
@@ -25,7 +27,7 @@ export function tileIds(f: TileFacts): TileId[] {
   const ids: TileId[] = [];
   if (f.finished && f.canReplay) ids.push('replay');
   if (f.finished && f.canTown) ids.push('town');
-  if (f.finished && f.loggedIn) ids.push('ribbons');
+  if (f.finished && f.loggedIn && !f.grand) ids.push('ribbons');
   if (f.loggedIn && f.friday) ids.push('saboteur');
   return ids;
 }
@@ -100,6 +102,7 @@ export function createTiles(ctx: PaneCtx, openTab: (tab: Tab) => void): Tiles {
       friday: isFriday(init.today),
       canReplay: typeof ctrl.replay === 'function',
       canTown: typeof ctrl.seeTown === 'function',
+      grand: init.challenge.grand !== undefined,
     });
     list.replaceChildren(
       ...ids.map((id) => {

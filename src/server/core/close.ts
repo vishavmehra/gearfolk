@@ -107,20 +107,21 @@ export async function closeDay(day: DayKey): Promise<Closing> {
     redis.hGetAll(k.gld(day)),
   ]);
 
+  const grand = challenge.grand !== undefined; // a Sunday Grand Build: one machine for everybody, so no originality, no rare build and no "how it was solved"
   const settle = async (uid: string): Promise<Settled | null> => {
     const run = await redis.hGetAll(k.run(day, uid));
     if (!run.card) return null;
     const card = JSON.parse(run.card) as ScoreCard;
     const count = Number(fps[run.fp ?? ''] ?? 1);
-    const originality = originalityPoints(count, n);
-    const rare = isRareBuild(count, n);
+    const originality = grand ? 0 : originalityPoints(count, n);
+    const rare = grand ? false : isRareBuild(count, n);
     const ribbons = ribbonPoints((await redis.zScore(k.rib(day), uid)) ?? 0);
     const bonus = originality + ribbons;
     const total = Number(run.base ?? card.total) + bonus;
     const delta = bonus - Number(run.bonus ?? 0);
     const ms = Number(mss[uid] ?? card.ms);
 
-    const next: ScoreCard = { ...card, total, originality };
+    const next: ScoreCard = { ...card, total, ...(grand ? {} : { originality }) };
     if (rare) next.rareBuild = true;
     else delete next.rareBuild;
     if (ribbons > 0) next.ribbons = ribbons;
@@ -146,9 +147,9 @@ export async function closeDay(day: DayKey): Promise<Closing> {
   await recomputeCup(day);
 
   // How the subreddit solved it: the share of finishers that seated each tray part on the faulty socket.
-  const classes = classifyTray(challenge);
+  const classes = grand ? {} : classifyTray(challenge);
   const used = new Map<string, number>();
-  for (const d of done) if (d.part) used.set(d.part, (used.get(d.part) ?? 0) + 1);
+  for (const d of done) if (d.part && !grand) used.set(d.part, (used.get(d.part) ?? 0) + 1);
   const solutions = [...used]
     .map(([partId, count]) => ({ partId, share: Math.round((count / done.length) * 1000) / 1000, ...(classes[partId] ? { class: classes[partId] } : {}) }))
     .sort((a, b) => b.share - a.share || a.partId.localeCompare(b.partId));

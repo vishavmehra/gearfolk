@@ -16,6 +16,7 @@ import type {
 import type { MachineId, RepairSymptom } from '../../shared/game/content';
 import { GUILDS, GUILD_LABELS, ORIGINALITY_MAX, RIBBON_MAX, STYLE_MAX } from '../../shared/lists';
 import type { SolveStatus } from '../../shared/sim';
+import type { GrandStageView } from '../game/grand-plan';
 import type { RacePhase, RaceState } from '../game/race';
 
 /** The machines' display names. Typed on `MachineId`, so adding a machine without a name fails the type check. */
@@ -157,8 +158,17 @@ const STATUS_HINT: Readonly<Record<SolveStatus, Hint>> = {
   incomplete: { text: 'A socket is empty. Seat a part, then run it.', tone: 'warn' },
 };
 
+/** What a Sunday Grand Build asks of the player now, in one short line (the stage plaque above it names the stage). */
+export const grandHint = (stage: GrandStageView): Hint =>
+  stage.complete ? { text: 'The machine is whole. Wind the key, then press Run.', tone: 'plain' } : { text: 'Tap a part, then its glowing socket.', tone: 'plain' };
+
+/** The stage plaque's words: "Stage 3 of 7: the comb", and once every stage is built, "All 7 stages built". */
+export const stagePlaque = (stage: GrandStageView): string => (stage.complete ? `All ${stage.total} stages built` : `Stage ${stage.stage} of ${stage.total}: ${stage.title}`);
+
 /** The line shown under the clock for a state; `xray` is already in the state. */
 export function phaseHint(s: RaceState): Hint {
+  // A Grand Build has no faulty part to find: until a Run has said otherwise, the line says what the open stage wants.
+  if (s.stage && (s.phase === 'diagnose' || s.phase === 'fixing') && s.status === null) return grandHint(s.stage);
   switch (s.phase) {
     case 'loading':
       return { text: 'Opening the workshop…', tone: 'plain' };
@@ -169,7 +179,7 @@ export function phaseHint(s: RaceState): Hint {
     case 'runsTrue':
       return STATUS_HINT.runs;
     case 'finished':
-      return { text: 'Repaired. Well done.', tone: 'good' };
+      return { text: s.stage ? 'Built. Well done.' : 'Repaired. Well done.', tone: 'good' };
     case 'fixing':
       // Something has been pulled, seated or wound: the diagnosis is over, so the line says what is left to do. The key has its own words (the dial, or the bench's run sign).
       if (s.status !== null && s.status !== 'runs') return STATUS_HINT[s.status];

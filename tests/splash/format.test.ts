@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { dayLabel, dayStamp, formatMs, guildChips, guildSummary, liveLine, startNote, symptomLine } from '../../src/client/splash/format';
+import { dayHeading, dayLabel, dayStamp, formatMs, GRAND_SYMPTOM, guildChips, guildSummary, liveLine, startLabel, startNote, symptomLine } from '../../src/client/splash/format';
 import { loopUrls, symptomPlayback } from '../../src/client/splash/video';
 import { asLive, liveFromMessage } from '../../src/client/splash/live';
 import { raceChannel } from '../../src/shared/channel';
@@ -88,7 +88,16 @@ describe('the day stamp', () => {
     expect(dayStamp({ isSaboteurDay: true, saboteurCredit: 'brass_owl' })).toEqual({ label: 'Saboteur Saturday', credit: 'Fault by u/brass_owl' });
     expect(dayStamp({ isSaboteurDay: true })).toEqual({ label: 'Saboteur Saturday' });
     expect(dayStamp({ isSaboteurDay: true, saboteurCredit: '  ' })).toEqual({ label: 'Saboteur Saturday' });
-    expect(dayStamp({ isGrandBuildDay: true })).toEqual({ label: 'Grand Build' });
+    expect(dayStamp({ isGrandBuildDay: true })).toEqual({ label: 'Grand Build Sunday' });
+  });
+
+  it('names a Grand Build Sunday in the day line and the Start label, and an ordinary day as before', () => {
+    expect(dayHeading({ isGrandBuildDay: true }, 8, 'Music Box')).toBe('Day 8 · Grand Build Sunday');
+    expect(dayHeading({}, 8, 'Music Box')).toBe('Day 8 · Music Box');
+    expect(startLabel({ isGrandBuildDay: true }, true)).toBe("Start today's build");
+    expect(startLabel({ isGrandBuildDay: true }, false)).toBe('Practice this build');
+    expect(startLabel({}, true)).toBe("Start today's repair");
+    expect(GRAND_SYMPTOM).toMatch(/seven stages/);
   });
 
   it('leaves an ordinary day bare, and a Saboteur day outranks a Grand Build flag', () => {
