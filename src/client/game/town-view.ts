@@ -32,6 +32,8 @@ export interface TownView extends TownPort {
   showing(): boolean;
   /** Where today's district stands along the street (stage-local metres, 0 is the square): a phone frames a crop of the street round it. */
   focusX(): number;
+  /** The town that is on show, or null: the QA hook (`?debug`) re-dresses it for the Great Clock and the night without a second race. */
+  runtime(): TownRuntime | null;
 }
 
 export function createTownView(opt: TownViewOptions): TownView {
@@ -70,12 +72,14 @@ export function createTownView(opt: TownViewOptions): TownView {
   return {
     showing: () => shown !== null,
     focusX: () => (focus ? PLOTS[focus].x : 0),
-    async open({ awake, ripple, night }) {
+    runtime: () => shown,
+    async open({ awake, ripple, night, greatClock }) {
       const town = await load();
       if (rippleTimer !== null) clearTimeout(rippleTimer);
       town.reset(); // a second visit starts from the frozen town again
       town.restore(awake);
       town.setNight(night, true);
+      town.setGreatClock(greatClock ?? 0, typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches); // this week's milestone dresses the street
       hideBench(town);
       town.town.group.visible = true;
       shown = town;

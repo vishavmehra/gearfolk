@@ -4,7 +4,9 @@ import { dayNumber } from '../../shared/game/date';
 import { GUILD_LABELS } from '../../shared/lists';
 import { readBoard, readLive } from './board';
 import { challengeOf } from './challenge';
+import { readGreatClock } from './clock';
 import type { Closing } from './close';
+import { gazetteLine } from '../../shared/great-clock';
 import { cupFor, duelFor, standings } from './guild';
 import { k } from './keys';
 import { readLeague } from './league';
@@ -55,6 +57,7 @@ export async function buildGazette(day: DayKey, closing?: Closing): Promise<Gaze
   ]);
   const names = streakRows.length ? await redis.hMGet(k.names(day), streakRows.map((r) => r.member)) : [];
   const league = await readLeague(day); // never throws
+  const clock = await readGreatClock(day); // the week of `day`: its counter outlives the week by two days, so a Sunday Gazette still finds it
   const avatars = await snoovatars([...podium.map((r) => r.name), ...(closing?.ribbonsPodium ?? []).map((r) => r.name)]);
   return {
     day,
@@ -78,6 +81,7 @@ export async function buildGazette(day: DayKey, closing?: Closing): Promise<Gaze
     ...(league ? { league } : {}),
     ...(Object.keys(avatars).length > 0 ? { snoovatars: avatars } : {}),
     ...(pick ? { saboteur: { credit: pick.name, machine: pick.design.machine, votes: pick.votes } } : {}),
+    ...(clock.turns > 0 ? { greatClock: clock } : {}),
   };
 }
 
@@ -118,6 +122,7 @@ export function gazetteMarkdown(g: GazetteData): string {
   }
   if (g.ribbonsPodium && g.ribbonsPodium.length > 0) lines.push(`**Crowd ribbons:** ${g.ribbonsPodium.map((r) => `${esc(r.name)} (${r.value})`).join(', ')}`, '');
   if (g.saboteur) lines.push(`**Saboteur Saturday:** the fault was designed by ${esc(g.saboteur.credit)}, with ${g.saboteur.votes} votes`, '');
+  if (g.greatClock) lines.push(`**The Great Clock:** ${gazetteLine(g.greatClock)}`, '');
   lines.push(`*${g.townTeaser}*`);
   return lines.join('\n');
 }

@@ -1,0 +1,92 @@
+/* The Great Clock gauge: a slim brass-framed bar, 22 px high, the turns so far filled in teal, the line of text on top and one pip
+   per milestone reached. Cream on ink 14:1 and cream on teal 6:1, so the line reads over the filled and the empty part alike; the pips are graphics (3:1). Nothing here scrolls or takes a tap. */
+.clock {
+  position: relative;
+  margin: 0;
+  height: 22px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow: hidden;
+  border: 2px solid var(--brass);
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--cream);
+  font: 400 0.8125rem/1 var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.clock-track {
+  position: absolute;
+  inset: 0;
+}
+.clock-track i {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--teal);
+  transition: width 500ms ease-out;
+}
+.clock-text {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.clock-pips {
+  position: relative;
+  flex: none;
+  display: flex;
+  gap: 4px;
+}
+.clock-pip {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid var(--cream);
+  border-radius: 50%;
+}
+.clock-pip.is-lit {
+  border-color: var(--lamp);
+  background: var(--lamp);
+}
+/* All three goals reached: the whole bar is brass, lit like the festival. Ink on brass 7:1. */
+.clock[data-milestone='3'] {
+  color: var(--ink);
+}
+.clock[data-milestone='3'] .clock-track i {
+  background: var(--brass);
+}
+.clock[data-milestone='3'] .clock-pip {
+  border-color: var(--ink);
+}
+.clock[data-milestone='3'] .clock-pip.is-lit {
+  background: var(--ink);
+}
+@media (prefers-reduced-motion: reduce) {
+  .clock-track i {
+    transition: none;
+  }
+}
+
+/* Room for the gauge in the short inline frame (the regular feed height, 320 px): the lines under the letter sit closer, the leading guild's pill
+   loses its padding and the Start medallion gives up a few pixels. Everything stays on the card; the window on the machine keeps its minimum. */
+@media (max-height: 400px) {
+  .clock,
+  .guilds,
+  .note {
+    margin-top: -2px;
+  }
+  .guild.is-lead {
+    padding-block: 1px;
+    border-width: 1.5px;
+  }
+  .start {
+    width: 72px;
+    height: 72px;
+  }
+  .letter {
+    padding-block: 5px;
+  }
+}

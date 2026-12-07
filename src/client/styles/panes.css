@@ -842,3 +842,12 @@
     bottom: max(20px, env(safe-area-inset-bottom));
   }
 }
+
+/* ---- The Great Clock line under the standing (teal on cream 6:1) --------------------------------------------------------------------------- */
+
+.gf-greatclock {
+  margin: -2px 0 6px;
+  text-align: center;
+  color: var(--teal);
+  font-weight: 700;
+}

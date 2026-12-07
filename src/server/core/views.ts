@@ -3,6 +3,7 @@ import type { BoardResponse, DayKey, GazetteResponse, InitResponse, UserState } 
 import { isDateKey } from '../../shared/game/date';
 import { BOARD_N, readBoard, readLive, readRow, TOP_N } from './board';
 import { challengeOf } from './challenge';
+import { readGreatClock } from './clock';
 import { ApiError } from './errors';
 import { readGazette } from './gazette';
 import { crownedGuild, standings } from './guild';
@@ -28,12 +29,13 @@ export async function init(): Promise<InitResponse> {
   const t = today();
   const uid = context.userId;
   const start = await seasonStart();
+  const clock = await readGreatClock(t);
   const [challenge, live, board, table, townNow, mod, pick] = await Promise.all([
     challengeOf(post.day),
     readLive(post.day),
     readBoard(post.day, TOP_N),
     standings(post.day),
-    town(post.day),
+    town(post.day, clock),
     modSettings(post.day),
     saboteurPick(post.day, start <= post.day ? start : post.day),
   ]);
@@ -65,6 +67,7 @@ export async function init(): Promise<InitResponse> {
     guilds: table,
     settings: mod,
     town: townNow,
+    greatClock: clock,
     ...(pick ? { isSaboteurDay: true, saboteurCredit: pick.name } : {}),
     ...(challenge.grand ? { isGrandBuildDay: true } : {}),
   };

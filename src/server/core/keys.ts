@@ -36,4 +36,5 @@ export const k = {
   sabu: (sat: DayKey, uid: string) => `sabu:${sat}:${uid}`, // designer uid -> '1' for each vote this voter cast (P2)
   tip: (d: DayKey) => `tip:${d}`, // the day's townsfolk tip as JSON, cached for TIP_TTL seconds (P1.9)
   sabPick: (sat: DayKey) => `sabpick:${sat}`, // JSON of the chosen design and its challenge (P2)
+  gc: (week: string) => `gc:${week}`, // the Great Clock of an ISO week: hash of turns and goals; holds no user data, expires after the week (lane GC)
 } as const;

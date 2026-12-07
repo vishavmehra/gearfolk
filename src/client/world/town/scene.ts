@@ -11,6 +11,8 @@ import { TOWN_NODE_ID } from '../stage';
 import type { PlotId } from '../../../shared/game/content';
 import { buildAmbience } from './ambience';
 import type { Ambience } from './ambience';
+import { buildGreatClock } from './great-clock';
+import type { GreatClockDressing } from './great-clock';
 import { buildDressing, loadDressingModels } from './dressing';
 import type { Dressing, DressingModels } from './dressing';
 import { BAKER_SOCKET, BAKERY_AT, machineOfPlot, MACHINE_SNAP_PART, MIRA_AT, PAD_TOP_M, PLOT_CAPTURE_M, PLOTS, THEATRE_AT } from './layout';
@@ -49,6 +51,8 @@ export interface Town {
   readonly dressing: Dressing | null;
   /** Chimney smoke, the oven glow and the pennants (ambience.ts): three draw calls, all off while the plots they belong to are frozen. */
   readonly ambience: Ambience;
+  /** The Great Clock's bunting, lanterns and fireworks (great-clock.ts): up to three draw calls, none until a milestone is reached. Null with no dressing (no lamps to hang from). */
+  readonly greatClock: GreatClockDressing | null;
 }
 
 /** The app's loader: IWSDK's AssetManager caches the file and hands out a clone (shared geometry and materials) per call. */
@@ -123,6 +127,8 @@ export function buildTown(
   if (dressing) group.add(dressing.group);
   const ambience = buildAmbience({ bakery, withHouses: dressing !== null });
   group.add(ambience.group);
+  const greatClock = dressing ? buildGreatClock() : null;
+  if (greatClock) group.add(greatClock.group);
 
   const clip = models.otto.animations.find((c) => c.name === KNEAD_CLIP);
   let knead: Town['knead'] = null;
@@ -134,7 +140,7 @@ export function buildTown(
     mixer.update(0); // applies that first frame
     knead = { mixer, action };
   }
-  return { group, ground, bakery, theatre, otto, mira, knead, dressing, ambience };
+  return { group, ground, bakery, theatre, otto, mira, knead, dressing, ambience, greatClock };
 }
 
 /**

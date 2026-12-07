@@ -17,7 +17,7 @@ afterEach(() => vi.useRealTimers());
 describe('GET /api/town (P1.8)', () => {
   it('has every district asleep until someone finishes, and names the plot today\'s challenge wakes', async () => {
     logout();
-    expect((await call<TownResponse>('GET', '/api/town')).json).toEqual({ day: DAY, awake: {}, todayMachine: 'belfry' });
+    expect((await call<TownResponse>('GET', '/api/town')).json).toMatchObject({ day: DAY, awake: {}, todayMachine: 'belfry' }); // plus the Great Clock (great-clock.test.ts)
   });
 
   it('wakes a district on the first ranked finish of its machine and keeps the day it woke', async () => {
@@ -37,7 +37,7 @@ describe('GET /api/town (P1.8)', () => {
   it('rides along with the init, and holds no user data, so it needs no expiry', async () => {
     await playRanked(1, 20_000);
     const init = (await call<InitResponse>('GET', '/api/init')).json;
-    expect(init.town).toEqual({ day: DAY, awake: { belfry: DAY }, todayMachine: 'belfry' });
+    expect(init.town).toMatchObject({ day: DAY, awake: { belfry: DAY }, todayMachine: 'belfry' });
     expect(fake.redis.ttl.get('town')).toBeUndefined();
     expect(JSON.stringify(await fake.redis.hGetAll('town'))).not.toContain('t2_');
   });
