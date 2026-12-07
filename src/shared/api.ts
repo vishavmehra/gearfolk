@@ -456,6 +456,11 @@ export interface RibbonResponse {
   left: number;
 }
 
+/** GET /api/tip (P1.9): the townsfolk's tip for a day, or null. `text` and `author` are plain text: the client sets them with `textContent`, never as HTML. */
+export interface TipResponse {
+  tip: { text: string; author: string } | null;
+}
+
 /** GET /api/town (P1.8): which districts of Tockton are awake. */
 export interface TownResponse {
   /** The UTC day the answer is for. */
@@ -599,4 +604,5 @@ export interface ApiEndpoints {
   'GET /api/saboteur': { req: { day?: DayKey }; res: SaboteurStateResponse };
   'POST /api/saboteur': { req: SaboteurSubmitRequest; res: SaboteurSubmitResponse };
   'POST /api/saboteur/vote': { req: SaboteurVoteRequest; res: SaboteurVoteResponse };
+  'GET /api/tip': { req: { day?: DayKey }; res: TipResponse };
 }

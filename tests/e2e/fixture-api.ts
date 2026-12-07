@@ -21,6 +21,8 @@ export interface FixtureOptions {
   loggedIn: boolean;
   /** The race day (UTC). The challenge is the real generator's for that day, so the machine, the faulty part and the tray are ones the game can build. Default `2026-12-14`: the Music Box. */
   day?: DayKey;
+  /** What `/api/tip` answers: the townsfolk's tip for the day, or none (the default). */
+  tip?: { text: string; author: string } | null;
 }
 
 /** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
@@ -98,6 +100,7 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
     },
     'POST /api/ribbon': { ribbons: 3, left: 2 },
     'POST /api/guild': { guild: 'brass' },
+    'GET /api/tip': { tip: opts.tip ?? null },
     'GET /api/stats': { season: 1, daysRaced: 3, seasonTotal: 1_900, best: 740, longestStreak: 3, last14: Array(14).fill(false) },
   };
 }

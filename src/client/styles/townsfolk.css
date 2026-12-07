@@ -1,0 +1,171 @@
+/* The townsfolk's tip (ui/townsfolk.ts): a folded note of cream paper that slides in from the left edge of the bench and stands there as a narrow tab, under
+   the sheets and cards (those sit at z-index 5). The left strip is clear on every machine and screen: the machine and the tray stand in the middle, the
+   3D plaques at the right of a wide table, the medallions at the bottom. Flat cream and brass only; the folded corner is two hard colour stops, not a
+   gradient. The reduced-motion rule in tokens.css shortens the slide and the unfold to nothing. */
+
+.gf-folk {
+  position: absolute;
+  left: 0;
+  top: var(--folk-top, 138px);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-width: calc(100vw - 20px);
+  pointer-events: none;
+  /* the clipped corner would cut a box-shadow, so the shadow is drawn around what is left */
+  filter: drop-shadow(0 3px 0 var(--shadow));
+  animation: gf-folk-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+/* Folded: a bookmark tab, its words running down it. */
+.gf-root .gf-folk-paper {
+  position: relative;
+  display: block;
+  box-sizing: border-box;
+  width: 46px;
+  margin: 0;
+  padding: 22px 7px 14px 9px;
+  border: 3px solid var(--brass);
+  border-left: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--cream);
+  color: var(--ink);
+  text-align: left;
+  writing-mode: vertical-rl;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  pointer-events: auto;
+  /* the folded top-right corner: cut away here, drawn again as the flap in ::before */
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 0 100%);
+}
+.gf-folk-paper::before {
+  content: '';
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 19px;
+  height: 19px;
+  background: linear-gradient(225deg, transparent 46%, var(--brass-dark) 46% 56%, var(--paper-shade) 56%);
+}
+.gf-folk-paper:active {
+  transform: translateY(1px);
+}
+
+.gf-folk-title {
+  display: block;
+  font: 400 1rem/1.2 var(--font-display);
+  color: var(--walnut);
+  white-space: nowrap;
+}
+.gf-folk-text,
+.gf-folk-by {
+  display: none;
+}
+
+.gf-root .gf-folk-hide {
+  box-sizing: border-box;
+  width: 46px;
+  min-height: 46px;
+  margin: 0;
+  padding: 0 4px;
+  border: 2px solid var(--brass);
+  border-left: 0;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--walnut);
+  color: var(--cream);
+  font: 700 0.75rem/1.05 var(--font-body);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  pointer-events: auto;
+}
+
+/* Unfolded: the card, from the left edge toward the middle of the screen. A tap on it folds it again. */
+.gf-folk.is-open .gf-folk-paper {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  width: min(284px, calc(100vw - 20px));
+  padding: 12px 22px 12px 16px;
+  writing-mode: horizontal-tb;
+  animation: gf-folk-unfold 0.28s ease-out both;
+  transform-origin: 0 0;
+}
+.gf-folk.is-open .gf-folk-title {
+  font-size: 0.875rem;
+}
+.gf-folk.is-open .gf-folk-text {
+  display: block;
+  font: 400 1rem/1.35 var(--font-body);
+  overflow-wrap: anywhere;
+}
+.gf-folk.is-open .gf-folk-by {
+  display: block;
+  align-self: flex-end;
+  font: 400 0.9375rem/1.2 var(--font-body);
+  color: var(--teal);
+  overflow-wrap: anywhere;
+}
+.gf-folk.is-open .gf-folk-hide {
+  width: auto;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 14px;
+  font-size: 0.8125rem;
+  line-height: 1;
+}
+
+@keyframes gf-folk-in {
+  from {
+    transform: translateX(-110%);
+  }
+}
+@keyframes gf-folk-unfold {
+  from {
+    transform: scaleX(0.3);
+  }
+}
+
+/* A roomy screen (the same one race-ui.css gives bigger medallions): a wider tab and a bigger card. */
+@media (min-width: 700px) and (min-height: 640px) {
+  .gf-root .gf-folk-paper,
+  .gf-root .gf-folk-hide {
+    width: 52px;
+  }
+  .gf-root .gf-folk-paper {
+    padding: 24px 8px 16px 11px;
+  }
+  .gf-folk-title {
+    font-size: 1.125rem;
+  }
+  .gf-root .gf-folk.is-open .gf-folk-paper {
+    width: 360px;
+    padding: 14px 26px 14px 20px;
+  }
+  .gf-folk.is-open .gf-folk-title {
+    font-size: 1rem;
+  }
+  .gf-folk.is-open .gf-folk-text {
+    font-size: 1.1875rem;
+  }
+  .gf-folk.is-open .gf-folk-by {
+    font-size: 1.0625rem;
+  }
+  .gf-root .gf-folk.is-open .gf-folk-hide {
+    width: auto;
+    font-size: 0.9375rem;
+  }
+}
+
+/* The score card's quiet line: a rule above it, small walnut words, nothing to press. */
+.gf-neighbour {
+  margin: 14px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--brass);
+}
+.gf-neighbour strong {
+  color: var(--ink);
+}

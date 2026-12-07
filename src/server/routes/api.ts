@@ -11,6 +11,7 @@ import { saboteurDay, saboteurState, submitSaboteur, voteSaboteur } from '../cor
 import { stats } from '../core/season';
 import { shareScore } from '../core/share';
 import { today } from '../core/time';
+import { tipFor } from '../core/tip';
 import { town } from '../core/town';
 import { board, dayParam, gazette, init } from '../core/views';
 import { context } from '@devvit/web/server';
@@ -71,3 +72,5 @@ api.get('/saboteur', async (c) => c.json(await saboteurState(saboteurDay(c.req.q
 api.post('/saboteur', async (c) => c.json(await submitSaboteur(await bodyOf(c))));
 
 api.post('/saboteur/vote', async (c) => c.json(await voteSaboteur(await bodyOf(c))));
+
+api.get('/tip', async (c) => c.json(await tipFor(dayParam(c.req.query('day'), (await resolvePost()).day))));

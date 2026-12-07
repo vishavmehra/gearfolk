@@ -33,6 +33,11 @@ declare module '@devvit/web/server' {
     submitComment(opts: { id: `t1_${string}` | `t3_${string}`; text: string; runAs?: 'USER' | 'APP' }): Promise<{ id: `t1_${string}`; distinguish(makeSticky?: boolean): Promise<void> }>;
     setUserFlair(opts: { subredditName: string; username: string; text?: string }): Promise<void>;
     removeUserFlair(subredditName: string, username: string): Promise<void>;
+    getComments(opts: { postId: `t3_${string}`; limit?: number; pageSize?: number; sort?: string }): {
+      all(): Promise<
+        { body: string; authorId: string | undefined; authorName: string; score: number; createdAt: Date; removed: boolean; spam: boolean }[]
+      >;
+    };
     getCurrentUsername(): Promise<string | undefined>;
     getSnoovatarUrl(username: string): Promise<string | undefined>;
   };
