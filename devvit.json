@@ -34,6 +34,12 @@
         "helpText": "The hour the daily race post goes up. 0 posts it at midnight UTC with the Gazette. A later hour is scheduled by the app; if scheduling fails the post goes up at midnight.",
         "defaultValue": 0,
         "validationEndpoint": "/internal/settings/validate-post-hour"
+      },
+      "joinLeague": {
+        "type": "boolean",
+        "label": "Join the cross-subreddit Town League",
+        "helpText": "Show this subreddit's name and daily score in the weekly Town League table that every public Gearfolk community shares. Only public subreddits ever take part. Turn it off to stay out: nothing is shared and the table is hidden here.",
+        "defaultValue": true
       }
     }
   },

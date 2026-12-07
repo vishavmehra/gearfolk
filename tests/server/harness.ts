@@ -160,6 +160,12 @@ export class FakeReddit {
   setUserFlair = vi.fn(async (_o: unknown) => undefined);
   removeUserFlair = vi.fn(async (_s: string, _u: string) => undefined);
   getCurrentUsername = vi.fn(async () => fake.context.username);
+  /** What `getCurrentSubreddit().type` answers: 'public' by default; `'throw'` makes the lookup fail. */
+  subredditType: string = 'public';
+  getCurrentSubreddit = vi.fn(async () => {
+    if (this.subredditType === 'throw') throw new Error('subreddit unavailable');
+    return { name: fake.context.subredditName, type: this.subredditType };
+  });
   /** Snoovatar urls by name; a name that is missing has none, and `'throw'` makes the lookup fail. */
   snoovatars: Record<string, string | 'throw'> = {};
   getSnoovatarUrl = vi.fn(async (name: string) => {
@@ -190,6 +196,8 @@ export class FakeReddit {
     this.setUserFlair.mockClear();
     this.removeUserFlair.mockClear();
     this.snoovatars = {};
+    this.subredditType = 'public';
+    this.getCurrentSubreddit.mockClear();
   }
 }
 
@@ -234,6 +242,11 @@ export class FakeNotifications {
   }
   optInCurrentUser = vi.fn(async () => this.opt(true));
   optOutCurrentUser = vi.fn(async () => this.opt(false));
+  /** Reddit's own answer: whoever is in `optedIn`, whichever install they opted in through. */
+  isOptedIn = vi.fn(async (userId: string) => {
+    if (this.mode === 'throw') throw new Error('notifications are closed to this app');
+    return this.optedIn.includes(userId);
+  });
   listOptedInUsers = vi.fn(async (o: { limit?: number; after?: string }) => {
     if (this.mode === 'throw') throw new Error('notifications are closed to this app');
     const from = o.after ? Number(o.after) : 0;
@@ -254,6 +267,7 @@ export class FakeNotifications {
     this.optInCurrentUser.mockClear();
     this.optOutCurrentUser.mockClear();
     this.listOptedInUsers.mockClear();
+    this.isOptedIn.mockClear();
     this.enqueue.mockClear();
   }
 }

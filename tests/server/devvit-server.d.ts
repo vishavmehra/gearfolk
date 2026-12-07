@@ -42,6 +42,7 @@ declare module '@devvit/web/server' {
       >;
     };
     getCurrentUsername(): Promise<string | undefined>;
+    getCurrentSubreddit(): Promise<{ name: string; type: string }>;
     getSnoovatarUrl(username: string): Promise<string | undefined>;
   };
 
@@ -52,6 +53,7 @@ declare module '@devvit/web/server' {
   export const notifications: {
     optInCurrentUser(): Promise<{ success: boolean; message?: string }>;
     optOutCurrentUser(): Promise<{ success: boolean; message?: string }>;
+    isOptedIn(userId: `t2_${string}`): Promise<boolean>;
     listOptedInUsers(options: { limit?: number; after?: string | undefined }): Promise<{ userIds: string[]; next?: string | undefined }>;
     enqueue(options: {
       title: string;

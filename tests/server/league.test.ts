@@ -126,6 +126,17 @@ describe('the Town League: the town setting', () => {
     expect(await hostedTown()).toBe('tockton');
   });
 
+  it('turns with the season of the shared calendar: 14 days each from the install, odd Tockton and even Saltwind', async () => {
+    fake.settings.values.town = ['rotate'];
+    expect(await hostedTown(DAY)).toBe('tockton'); // season 1
+    expect(await hostedTown(addDays(DAY, 13))).toBe('tockton');
+    expect(await hostedTown(addDays(DAY, 14))).toBe('saltwind'); // season 2
+    expect(await hostedTown(addDays(DAY, 27))).toBe('saltwind');
+    expect(await hostedTown(addDays(DAY, 28))).toBe('tockton'); // season 3
+    await recordLeague(addDays(DAY, 14), [500]);
+    expect(await global().hGet(`leaguemeta:${MINE}`, 'town')).toBe('saltwind'); // the close writes the town of the day it closes
+  });
+
   it('is stored with the installation, so the table can show it', async () => {
     fake.settings.values.town = ['saltwind'];
     await recordLeague(DAY, [500]);
@@ -184,5 +195,86 @@ describe('the Town League: the read in the Gazette', () => {
     await expect(readLeague(DAY)).resolves.toBeUndefined();
     expect(err).toHaveBeenCalled();
     err.mockRestore();
+  });
+});
+
+describe('the Town League: privacy', () => {
+  const quiet = (): void => void silent();
+  const names = (): string => JSON.stringify([...global().zsets, ...global().hashes, ...global().strings]);
+
+  it('names a public subreddit (the default) and asks Reddit for its type', async () => {
+    await recordLeague(DAY, [500]);
+    expect(fake.reddit.getCurrentSubreddit).toHaveBeenCalled();
+    expect(await global().zScore(`league:${WEEK}`, MINE)).toBe(guildScore([500], 1));
+  });
+
+  it.each(['private', 'restricted', 'employees_only', 'gold_only', 'archived', 'user'])('never writes a %s subreddit, and shows it no league', async (type) => {
+    await otherTown('open_town', [700]);
+    fake.reddit.subredditType = type;
+    await playRanked(1, 20_000, { swaps: 0 });
+    at(`${NEXT}T00:00:00.000Z`);
+    await call('POST', '/internal/cron/rollover');
+    expect(names()).not.toContain(MINE);
+    expect(await global().zScore(`league:${WEEK}`, MINE)).toBeUndefined();
+    expect(await global().hGetAll(`leaguemeta:${MINE}`)).toEqual({});
+    expect((await call<GazetteResponse>('GET', `/api/gazette?day=${DAY}`)).json.gazette?.league).toBeUndefined(); // not even the other towns
+    expect(await readLeague(DAY)).toBeUndefined();
+    expect(fake.reddit.posts.some((p) => p.postData?.kind === 'gazette')).toBe(true); // the Gazette itself is unharmed
+  });
+
+  it('writes nothing when the type cannot be read, and logs it', async () => {
+    const err = silent();
+    fake.reddit.subredditType = 'throw';
+    await recordLeague(DAY, [500]);
+    expect(names()).not.toContain(MINE);
+    expect(await readLeague(DAY)).toBeUndefined();
+    expect(err).toHaveBeenCalled();
+  });
+
+  it('starts when the subreddit goes public again', async () => {
+    fake.reddit.subredditType = 'private';
+    await recordLeague(DAY, [500]);
+    expect(names()).not.toContain(MINE);
+    fake.reddit.subredditType = 'public';
+    await recordLeague(DAY, [500]);
+    expect(await global().zScore(`league:${WEEK}`, MINE)).toBe(guildScore([500], 1));
+  });
+
+  it('is off when the mods turn the Join setting off: nothing written, no league section, and the row it wrote this week is taken down', async () => {
+    await otherTown('open_town', [700]);
+    await recordLeague(DAY, [500]);
+    expect((await readLeague(DAY))?.rows.map((r) => r.subreddit)).toEqual(['open_town', MINE]);
+    fake.settings.values.joinLeague = false;
+    await recordLeague(DAY, [900]);
+    expect(names()).not.toContain(MINE);
+    expect(await readLeague(DAY)).toBeUndefined();
+    await playRanked(1, 20_000, { swaps: 0 });
+    at(`${NEXT}T00:00:00.000Z`);
+    await call('POST', '/internal/cron/rollover');
+    expect((await call<GazetteResponse>('GET', `/api/gazette?day=${DAY}`)).json.gazette?.league).toBeUndefined();
+    expect(names()).toContain('open_town'); // the others are untouched
+    fake.settings.values.joinLeague = true;
+    await recordLeague(DAY, [500]);
+    expect((await readLeague(DAY))?.rows.map((r) => r.subreddit)).toEqual(['open_town', MINE]);
+  });
+
+  it('is on when the setting was never touched, and a public subreddit that is off never even asks Reddit for its type', async () => {
+    expect(fake.settings.values.joinLeague).toBeUndefined();
+    await recordLeague(DAY, [500]);
+    expect(await global().zScore(`league:${WEEK}`, MINE)).toBeDefined();
+    fake.reddit.getCurrentSubreddit.mockClear();
+    fake.settings.values.joinLeague = false;
+    await recordLeague(DAY, [500]);
+    expect(fake.reddit.getCurrentSubreddit).not.toHaveBeenCalled();
+  });
+
+  it('treats an unreadable setting as off, without taking the row down', async () => {
+    quiet();
+    await recordLeague(DAY, [500]);
+    fake.settings.fail = true;
+    await recordLeague(DAY, [900]);
+    expect(await readLeague(DAY)).toBeUndefined();
+    fake.settings.fail = false;
+    expect(await global().zScore(`league:${WEEK}`, MINE)).toBe(guildScore([500], 1)); // neither changed nor removed
   });
 });
