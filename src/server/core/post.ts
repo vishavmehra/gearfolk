@@ -12,6 +12,8 @@ export interface PostInfo {
   postId?: string;
   /** The app's sticky prompt comment that score replies go under. */
   stickyId?: string;
+  /** True on a moderator's Grand Build preview post: nothing on it is ever ranked. */
+  preview?: boolean;
 }
 
 const isKind = (v: unknown): v is PostInfo['kind'] => v === 'race' || v === 'gazette';
@@ -24,7 +26,8 @@ export async function resolvePost(): Promise<PostInfo> {
   const kind = isKind(pd?.kind) ? pd.kind : isKind(hash.kind) ? hash.kind : 'race';
   const dayRaw = isKind(pd?.kind) ? pd.day : hash.day;
   const day = isDateKey(dayRaw) ? dayRaw : today();
-  return { kind, day, postId, stickyId: hash.sticky };
+  const preview = kind === 'race' && (isKind(pd?.kind) ? (pd as { preview?: unknown }).preview === true : hash.preview === '1');
+  return { kind, day, postId, stickyId: hash.sticky, ...(preview ? { preview } : {}) };
 }
 
 /** The day the season began. Read-only on purpose (a logged-out request must write nothing); install and upgrade write it. */
@@ -65,6 +68,6 @@ export async function dropPost(postId: string): Promise<void> {
 }
 
 /** Remembers a post the app created. The hash holds no user id, so it has no TTL; `onPostDelete` removes it. */
-export async function rememberPost(postId: string, kind: PostInfo['kind'], day: DayKey): Promise<void> {
-  await redis.hSet(k.post(postId), { kind, day });
+export async function rememberPost(postId: string, kind: PostInfo['kind'], day: DayKey, preview = false): Promise<void> {
+  await redis.hSet(k.post(postId), { kind, day, ...(preview ? { preview: '1' } : {}) });
 }

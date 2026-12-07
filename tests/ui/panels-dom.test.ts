@@ -118,6 +118,11 @@ describe('HUD', () => {
     ctrl.set({ ranked: false });
     expect(q('.gf-chip').textContent).toBe('Practice');
   });
+  it('tags a Grand Build preview Preview, not Practice, until it is ranked (it never is)', () => {
+    const ctrl = fakeController({ ranked: false });
+    mount(ctrl, { ...makeInit(), preview: true });
+    expect(q('.gf-chip').textContent).toBe('Preview');
+  });
   it('shows the logged-out banner only when logged out', () => {
     mount(fakeController(), makeInit({ loggedIn: false }));
     expect(q<HTMLElement>('.gf-banner').hidden).toBe(false);

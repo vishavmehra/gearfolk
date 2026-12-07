@@ -45,9 +45,9 @@ export interface Hud {
   setWind(units: number, max: number, byHand: boolean): void;
 }
 
-/** `par` is the day's par time in milliseconds: the HUD shows it as a chip and keeps a medallion beside the clock that drops from Gold to Silver to Bronze as the clock passes it.
- *  `workshop` is the day's condition: a real one (not Fair weather) gets a chip beside the Ranked or Practice tag that says what it does when it is tapped. */
-export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, act: HudActions, par?: number, workshop?: ConditionDef): Hud {
+/** `preview` is true on a moderator's Grand Build preview post: the tag reads Preview in place of Practice. `par` is the day's par time in milliseconds: the HUD shows it as a chip and keeps a medallion beside the clock that drops from Gold to Silver to Bronze as the clock passes it.
+ *  `workshop` is the day's condition: every repair day has one (Monday's is the gentle Fair weather), and it gets a chip beside the Ranked or Practice tag that says what it does when it is tapped. */
+export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, act: HudActions, par?: number, workshop?: ConditionDef, preview = false): Hud {
   // ---- top bar
   const clock = h('span', 'gf-clock-time', '0:00');
   const clockBox = h('div', 'gf-clock', clock);
@@ -133,7 +133,7 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
     render(s, o) {
       const finished = s.phase === 'finished';
       lampSpent = s.lampSpent === true && !s.xray;
-      chip.textContent = s.ranked ? 'Ranked' : 'Practice';
+      chip.textContent = s.ranked ? 'Ranked' : preview ? 'Preview' : 'Practice';
       chip.classList.toggle('gf-chip--ranked', s.ranked);
       medalPill?.settle(finished ? (s.card?.medal ?? null) : null);
       const hnt = phaseHint(s);

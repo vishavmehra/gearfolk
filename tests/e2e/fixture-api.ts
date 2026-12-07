@@ -45,6 +45,8 @@ export interface FixtureOptions {
   condition?: ConditionId | null;
   /** Sharp Eye: `'open'` stubs the endpoints as the server serves them to a player who may still guess: a guess locks, Start shuts the guess, Finish reveals it. `'closed'` is a past day (revealed, with the crowd). Absent: the server says there is no Sharp Eye. */
   sharpEye?: 'open' | 'closed';
+  /** True: a moderator's Grand Build preview post, as the server serves it on a Monday: the Grand Build pinned to `PREVIEW_DAY` (long past, so every run is practice), with `preview` and `isGrandBuildDay` set. */
+  preview?: boolean;
   /** A Saboteur Saturday stamp on the card, crediting this designer (`isSaboteurDay` and `saboteurCredit` on the init). */
   saboteur?: string;
   /** The week's Great Clock (lane GC): served on init, on the town and on a ranked finish's card, as the server does. Absent: no clock, as on an older server. */
@@ -56,6 +58,8 @@ export const SEASON_START: DayKey = '2026-12-06';
 export const DEFAULT_DAY: DayKey = '2026-12-14';
 /** A Sunday (UTC): the day the daily is the Grand Build. */
 export const GRAND_DAY: DayKey = '2026-12-13';
+/** The Sunday a Grand Build preview post is pinned to (server `GRAND_PREVIEW_DAY`): never today, so the post is practice only. */
+export const PREVIEW_DAY: DayKey = '2026-01-04';
 
 /** The challenge `/api/init` serves for `day`: the same pure function the server and the client use. */
 export const challengeOf = (day: DayKey = DEFAULT_DAY): Challenge => challengeFor(day, SEASON_START);
@@ -138,13 +142,13 @@ function encoreStageAnswer(opts: FixtureOptions, body: { stage?: number; build?:
 function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoints[K]['res'] } {
   const DAY = opts.day ?? (opts.grand ? GRAND_DAY : DEFAULT_DAY);
   const saltwind = opts.town === 'saltwind';
-  const base: Challenge = opts.grand ? grandChallengeOf(DAY) : saltwind ? saltwindChallengeOf(DAY) : challengeOf(DAY);
+  const base: Challenge = opts.preview ? grandChallenge(PREVIEW_DAY, PREVIEW_DAY) : opts.grand ? grandChallengeOf(DAY) : saltwind ? saltwindChallengeOf(DAY) : challengeOf(DAY);
   const { condition: _own, ...bare } = base;
   const challenge: Challenge = opts.condition === undefined ? base : opts.condition === null ? bare : { ...bare, condition: opts.condition };
   const otherDistrict = challenge.machine === 'winch' ? 'lighthouse' : 'winch'; // Saltwind: today's district wakes, the other one is already awake
   const clock = opts.greatClock ? { greatClock: opts.greatClock } : {};
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
-  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand ? { isGrandBuildDay: true } : {}), ...(opts.saboteur ? { isSaboteurDay: true, saboteurCredit: opts.saboteur } : {}), ...clock, ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };
+  const init: InitResponse = { today: DAY, postDay: opts.preview ? PREVIEW_DAY : DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand || opts.preview ? { isGrandBuildDay: true } : {}), ...(opts.preview ? { preview: true } : {}), ...(opts.saboteur ? { isSaboteurDay: true, saboteurCredit: opts.saboteur } : {}), ...clock, ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };
   return {
     'GET /api/init': init,
     'POST /api/race/start': { ranked: opts.loggedIn, startedAt: 1_765_000_000_000 },

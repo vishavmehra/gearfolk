@@ -118,7 +118,7 @@ function render(init: InitResponse): void {
   setText('day', init.isGrandBuildDay ? dayHeading(init, challenge.seasonDay, machine) : dayLine(challenge.seasonDay, machine, init.settings?.town));
   setText('letter-text', challenge.letter.message);
   setText('letter-from', `— ${challenge.letter.sender}`);
-  setText('live-text', liveLine(init.live, isToday));
+  setText('live-text', liveLine(init.live, isToday, init.preview));
   drawStamp(init);
   drawClock(init.greatClock);
   let standings = init.guilds;
@@ -133,7 +133,7 @@ function render(init: InitResponse): void {
   const symptom = byId('symptom');
   symptom.hidden = false;
   const line = init.isGrandBuildDay ? GRAND_SYMPTOM : symptomShown(challenge, symptomLine(challenge.symptom));
-  symptom.textContent = isToday ? line : `${dayLabel(postDay)}: ${line}`;
+  symptom.textContent = isToday || init.preview ? line : `${dayLabel(postDay)}: ${line}`; // a preview has no real day to name
 
   signLabel = machine;
   sign.hidden = false;
@@ -148,7 +148,7 @@ function render(init: InitResponse): void {
     poll: async () => asLive((await getJson<BoardResponse>(`/api/board?day=${encodeURIComponent(postDay)}`)).live),
     onClock: drawClock,
     onLive: (live) => {
-      setText('live-text', liveLine(live, isToday));
+      setText('live-text', liveLine(live, isToday, init.preview));
       sharpEye.nudge();
       if (live.leadingGuild === lead) return;
       // The leader moved: mark it now, then fetch the standings so the scores match the new order (a failed fetch keeps the marker only).
