@@ -1,0 +1,45 @@
+/* The reminder toggle on the score card: drawn like the ghost buttons (a walnut outline), with a brass bell in front of the words. On, it is teal and cream.
+   It deliberately does not use `.gf-ghost`, so "Practice again" stays the sheet's first ghost button. */
+.gf-remind-block {
+  margin-top: 2px;
+}
+.gf-remind {
+  display: block;
+  width: 100%;
+  min-height: var(--tap);
+  margin-top: 10px;
+  padding: 10px 14px;
+  border: 2px solid var(--walnut);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--walnut);
+  font: 700 0.9375rem/1.2 var(--font-body);
+  text-align: center;
+  text-wrap: balance;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.gf-remind[aria-disabled='true'] {
+  border-style: dashed;
+  cursor: default;
+  opacity: 0.7;
+}
+.gf-remind[aria-pressed='true'] {
+  background: var(--teal);
+  border-color: var(--teal);
+  color: var(--cream);
+}
+.gf-bell {
+  display: inline-block;
+  margin-right: 8px;
+  vertical-align: -4px;
+}
+.gf-remind[aria-pressed='false'] .gf-bell {
+  color: var(--brass-dark);
+}
+.gf-remind[aria-pressed='true'] .gf-bell {
+  color: var(--lamp);
+}
+.gf-remind-block .gf-note {
+  margin: 6px 0 0;
+}

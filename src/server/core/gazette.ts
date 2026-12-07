@@ -7,6 +7,7 @@ import { challengeOf } from './challenge';
 import type { Closing } from './close';
 import { cupFor, duelFor, standings } from './guild';
 import { k } from './keys';
+import { readLeague } from './league';
 import { seasonStart } from './post';
 import { saboteurPick } from './saboteur';
 import { MACHINE_NAMES, clock } from './share';
@@ -53,6 +54,7 @@ export async function buildGazette(day: DayKey, closing?: Closing): Promise<Gaze
     seasonStart().then((s) => saboteurPick(day, s <= day ? s : day)),
   ]);
   const names = streakRows.length ? await redis.hMGet(k.names(day), streakRows.map((r) => r.member)) : [];
+  const league = await readLeague(day); // never throws
   const avatars = await snoovatars([...podium.map((r) => r.name), ...(closing?.ribbonsPodium ?? []).map((r) => r.name)]);
   return {
     day,
@@ -73,6 +75,7 @@ export async function buildGazette(day: DayKey, closing?: Closing): Promise<Gaze
     ...(closing && closing.badges.length > 0 ? { badges: closing.badges } : {}),
     ...(cup ? { cup } : {}),
     ...(duel ? { duel } : {}),
+    ...(league ? { league } : {}),
     ...(Object.keys(avatars).length > 0 ? { snoovatars: avatars } : {}),
     ...(pick ? { saboteur: { credit: pick.name, machine: pick.design.machine, votes: pick.votes } } : {}),
   };

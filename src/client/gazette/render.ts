@@ -1,7 +1,7 @@
 // The Gazette as HTML text: a compact summary for the inline post, the full edition for expanded mode. Pure (no DOM), so the tests render it
 // from a fixture. Every dynamic string goes through `esc`; the output carries no link, no form field, no inline style and no inline handler.
 
-import type { BoardRow, GazetteData, GazetteHonour, Guild, GuildStanding, PartClass } from '../../shared/api';
+import type { BoardRow, GazetteData, GazetteHonour, Guild, GuildStanding, LeagueRow, LeagueTown, PartClass } from '../../shared/api';
 import { BADGES, GUILD_LABELS } from '../../shared/lists';
 import { dayLabel, formatMs } from '../splash/format';
 import { MACHINE_NAMES } from '../world/ui/copy';
@@ -164,6 +164,30 @@ function saboteur(g: GazetteData): string {
   return `<p class="gz-text">Designed by ${who(s.credit)}, picked by ${esc(plural(s.votes, 'vote', 'votes'))}. The fault was in the ${esc(machine)}.</p>`;
 }
 
+// ---- The Town League -----------------------------------------------------------------------------------------------------
+
+const TOWN_NAMES: Record<LeagueTown, string> = { tockton: 'Tockton', saltwind: 'Saltwind' };
+
+/** The town as a small painted plaque: brass rim, enamel face, two rivets (the face and rivets are CSS). */
+const townPlaque = (town: LeagueTown): string => `<span class="gz-tplaque gz-tplaque-${town === 'saltwind' ? 'saltwind' : 'tockton'}">${esc(TOWN_NAMES[town] ?? TOWN_NAMES.tockton)}</span>`;
+
+function leagueRow(own: string, r: LeagueRow): string {
+  const you = r.subreddit === own;
+  return `<tr class="gz-lg-row${you ? ' gz-lg-you' : ''}"><th scope="row"><span class="gz-rank">${r.rank}</span></th><td class="gz-lg-sub"><span class="gz-lg-name">r/${esc(r.subreddit)}</span>${you ? '<span class="gz-tag gz-tag-lead">You</span>' : ''}<span class="gz-lg-meta">${townPlaque(r.town)}<small class="gz-members">${esc(plural(r.finishers, 'finisher', 'finishers'))} this week</small></span></td><td class="gz-lg-pts">${r.score}</td></tr>`;
+}
+
+/** "The Town League": the week's top ten subreddits as an antique ledger, with this one's rank. Shown even for one row, with a line about more towns joining. */
+function townLeague(g: GazetteData): string {
+  const l = g.league;
+  if (l === undefined || l.rows.length === 0) return '';
+  const label = `Town League standings, ${weekLabel(l.week)}`;
+  const head = '<thead><tr><th scope="col">No.</th><th scope="col">Subreddit and town</th><th scope="col">Points</th></tr></thead>';
+  const gap = l.you ? `<tr class="gz-lg-gap" aria-hidden="true"><td colspan="3">…</td></tr>${leagueRow(l.subreddit, l.you)}` : '';
+  const standing = l.rank !== undefined && l.towns > 1 ? `<p class="gz-text gz-verdict">r/${esc(l.subreddit)} ranks ${l.rank} of ${l.towns} towns this week.</p>` : '';
+  const more = l.towns <= 1 ? note('More towns join as other subreddits install Gearfolk.') : '';
+  return `<p class="gz-sub">${esc(weekLabel(l.week))}</p><table class="gz-ledger" aria-label="${esc(label)}">${head}<tbody>${l.rows.map((r) => leagueRow(l.subreddit, r)).join('')}${gap}</tbody></table>${standing}${more}`;
+}
+
 // ---- Inline highlight ----------------------------------------------------------------------------------------------------
 
 /** The one extra line on the inline summary. Priority: the Saboteur credit, then a rare build, then the leading guild. */
@@ -200,6 +224,7 @@ function expanded(g: GazetteData): string {
     section('The guilds', guilds(g)),
     section('Weekly Guild Cup', cup(g)),
     section('Weekend duel', duel(g)),
+    section('The Town League', townLeague(g), 'gz-league'),
     section('Ribbons podium', ribbons(g)),
     section('Badges of the day', badges(g)),
     section('Streak honours', streaks === '' ? '' : `<ol class="gz-list">${streaks}</ol>`),

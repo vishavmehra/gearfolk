@@ -11,6 +11,7 @@ import { button, h, PAPER_INSET, setEnabled, type Skins } from './dom';
 import { boardView, fixClassLine, formatTime, liveLine, MACHINE_TITLES, originalityNote, pointsRows, standingLine, styleHint } from './format';
 import { createGuildKit } from './guild';
 import { createTip, type Pane, type PaneCtx, type Session, type Tab } from './pane';
+import { createRemind } from './remind';
 import { createRibbonsPane } from './ribbons';
 import { createSaboteurPane } from './saboteur';
 import { shareView } from './share';
@@ -132,6 +133,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     h('div', 'gf-share-block', shareBtn, shareNote),
     scoreTiles.el,
     guilds.nudge,
+    createRemind(me),
     again
   );
 

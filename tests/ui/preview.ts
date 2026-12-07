@@ -24,6 +24,8 @@ const slow = q.get('slow') === '1';
 const serve = serveApi({
   'GET /api/board': () => ({ body: { day: '2026-12-07', board: BOARD, live: { racers: 38, bestMs: 31_400, leadingGuild: 'teal' } } }),
   'POST /api/share': () => (q.get('shared') ? { status: 409, body: { error: 'Already shared today.' } } : { body: { ok: true } }),
+  // `?remind=on` starts the toggle on; `?remind=refuse` makes Reddit refuse (the toggle drops away on the first tap).
+  'POST /api/remind': (_u, init) => ({ body: q.get('remind') === 'refuse' ? { available: false } : { available: true, on: (JSON.parse(String(init?.body ?? '{}')) as { on: boolean }).on } }),
   'GET /api/guild': () => ({ body: scene === 'duel' ? DUEL_STATE : scene === 'member' ? { ...GUILD_STATE, guild: 'teal' } : GUILD_STATE }),
   ...(fail === 'ribbons' ? { 'GET /api/ribbons': () => ({ status: 403, body: { error: 'Finish the repair first.' } }) } : {}),
   ...(fail === 'stats' ? { 'GET /api/stats': () => ({ status: 500, body: { error: 'The workshop is out of ink.' } }) } : {}),
@@ -42,6 +44,7 @@ if (['saturday', 'duel'].includes(scene)) {
 if (['returning'].includes(scene)) options.rankedDone = true;
 options.guilds = GUILD_STATE.standings;
 const init = makeInit(options);
+if (init.user && q.get('remind') === 'on') init.user.remind = true;
 
 const initial: Record<string, Partial<RaceState>> = {
   letter: { phase: 'letter', elapsedMs: 0 },

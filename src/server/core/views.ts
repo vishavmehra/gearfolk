@@ -8,6 +8,7 @@ import { readGazette } from './gazette';
 import { crownedGuild, standings } from './guild';
 import { k } from './keys';
 import { resolvePost, seasonStart, viewerName } from './post';
+import { remindState } from './remind';
 import { saboteurPick } from './saboteur';
 import { GRAND_BUILD_ON, modSettings } from './settings';
 import { addDays, today, weekday } from './time';
@@ -50,6 +51,7 @@ export async function init(): Promise<InitResponse> {
       guild: rec?.guild,
       ...(badge ? { badge } : {}),
       ...(crowned ? { crowned } : {}),
+      ...(await remindState(uid)),
     };
   }
   return {

@@ -139,6 +139,10 @@ export interface UserState {
   badge?: BadgeId;
   /** True when the player's guild won last week's cup and the crown shows in the flair (P1.5). */
   crowned?: boolean;
+  /** True when the player asked for a push reminder when the next race is up (P2). */
+  remind?: boolean;
+  /** True when Reddit refused push reminders for this app: the toggle stays hidden (P2). */
+  remindUnavailable?: boolean;
 }
 
 /** GET /api/init: everything the first paint needs. */
@@ -332,6 +336,52 @@ export interface GazetteData {
   snoovatars?: Record<string, string | null>;
   /** The Saboteur Saturday credit: who designed the fault and how many votes picked it (P2). */
   saboteur?: { credit: string; machine: MachineId; votes: number };
+  /** The cross-subreddit Town League for the week of `day`, read from global Redis at the close (P2). Absent when nobody has scored or global Redis was unreachable. */
+  league?: LeagueData;
+}
+
+/** The town a subreddit's installation hosts (P2). */
+export type LeagueTown = 'tockton' | 'saltwind';
+
+/** One subreddit's line in the Town League (P2). */
+export interface LeagueRow {
+  /** 1 for the leading subreddit. */
+  rank: number;
+  /** The subreddit's name, without the `r/`. */
+  subreddit: string;
+  town: LeagueTown;
+  /** The week's total of the daily scores (the guild day-score formula: average of the top 10 plus a participation bonus). */
+  score: number;
+  /** Finishers this week. */
+  finishers: number;
+}
+
+/** The Town League table (P2): the top ten subreddits of the week, and where this one stands. */
+export interface LeagueData {
+  /** The ISO week, `YYYY-Www` (the week the Guild Cup uses). */
+  week: string;
+  /** The subreddit this Gazette was written in. */
+  subreddit: string;
+  /** How many subreddits have scored this week. */
+  towns: number;
+  /** The top ten, best first. */
+  rows: LeagueRow[];
+  /** This subreddit's rank this week, when it has scored. */
+  rank?: number;
+  /** This subreddit's own row when it is below the top ten. */
+  you?: LeagueRow;
+}
+
+/** POST /api/remind (P2): asks for a push reminder when the next race is up, or stops it. */
+export interface RemindRequest {
+  on: boolean;
+}
+
+/** POST /api/remind. `available: false` means Reddit refused push reminders for this app (the client hides the toggle). */
+export interface RemindResponse {
+  available: boolean;
+  /** The stored state after the call, when available. */
+  on?: boolean;
 }
 
 /** GET /api/gazette?day=YYYY-MM-DD. */
@@ -599,4 +649,5 @@ export interface ApiEndpoints {
   'GET /api/saboteur': { req: { day?: DayKey }; res: SaboteurStateResponse };
   'POST /api/saboteur': { req: SaboteurSubmitRequest; res: SaboteurSubmitResponse };
   'POST /api/saboteur/vote': { req: SaboteurVoteRequest; res: SaboteurVoteResponse };
+  'POST /api/remind': { req: RemindRequest; res: RemindResponse };
 }

@@ -32,6 +32,26 @@ const SHOTS: Shot[] = [
   { name: 'score-rich', query: 's=rich' },
   { name: 'score-rich-bottom', query: 's=rich', bottom: true },
   { name: 'score-closed', query: 's=closed' },
+  { name: 'remind-off', query: 's=rich', bottom: true },
+  { name: 'remind-on', query: 's=rich&remind=on', bottom: true },
+  {
+    name: 'remind-tapped',
+    query: 's=rich',
+    bottom: true,
+    steps: async (p) => {
+      await p.locator('.gf-remind').click();
+      await p.waitForSelector('.gf-remind[aria-pressed="true"]');
+    },
+  },
+  {
+    name: 'remind-refused',
+    query: 's=rich&remind=refuse',
+    bottom: true,
+    steps: async (p) => {
+      await p.locator('.gf-remind').click();
+      await p.waitForSelector('.gf-remind-block', { state: 'hidden' });
+    },
+  },
   { name: 'score-plain', query: 's=finished' },
   { name: 'board', query: 's=fixing&tab=board' },
   { name: 'guild-picker', query: 's=fixing&tab=guild', wait: 700 },
