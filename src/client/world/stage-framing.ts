@@ -168,17 +168,25 @@ export function machineFrame(viewW: number, viewH: number, machine: StageBox, in
 /** The zoom alone, for callers that do not shift the view. */
 export const standZoom = (viewW: number, viewH: number): number => stageFrame(viewW, viewH).zoom;
 
-/** In portrait the 3D bench keeps the top of the screen: the bottom part is the thumb zone, left to the DOM controls (Run, X-ray, Helper, Finish, and the wind pill above them). */
-export const PORTRAIT_BENCH_BAND = 0.79;
+/**
+ * In portrait the 3D bench keeps the top of the screen: the bottom is the thumb zone, left to the DOM controls (Run, X-ray, Helper, Finish, and the wind dial above them).
+ * These are CSS pixels from the bottom of the window, the controls being a fixed size. The dock (the four medallions and their captions) takes the last 120 (its top is at 116);
+ * a machine whose key is wound by hand (`WOUND_BY_HAND`) also shows the dial over it, once the key has been turned, whose top is 184 from the bottom. The tray's front wall,
+ * which is only wood, may lie 40 under that dial, so the tray stops at 144: its parts, a wall's height above, stay clear of it.
+ */
+export const PORTRAIT_DOCK_PX = 120;
+export const PORTRAIT_DIAL_PX = 144;
+/** The machines the winding dial is for (hud.ts shows it only when the key is wound by hand): the tray stops above it. The others may use the room it would take. */
+export const WOUND_BY_HAND: ReadonlySet<string> = new Set(['music_box', 'well', 'belfry']);
 /** The strip at the very top that the DOM timer bar covers in portrait, as a fraction of the window height. */
 const PORTRAIT_TOP = 0.07;
 /** The bench starts below the hint slip, which lies over the page under the timer bar (two lines at most): the machine's top is never under the words. */
 export const PORTRAIT_HINT_BAND = 0.175;
 
-/** The window minus what the DOM covers while the bench is played: portrait keeps the bench between the hint slip (`PORTRAIT_HINT_BAND`) and the thumb zone (`PORTRAIT_BENCH_BAND`), landscape the preview's own margins. */
-export function benchInsets(viewW: number, viewH: number): Insets {
+/** The window minus what the DOM covers while the bench is played: portrait keeps the bench between the hint slip (`PORTRAIT_HINT_BAND`) and the controls, landscape the preview's own margins. */
+export function benchInsets(viewW: number, viewH: number, machine?: string): Insets {
   if (viewH <= viewW) return PREVIEW_INSETS;
-  return { top: Math.round(viewH * PORTRAIT_HINT_BAND), right: 0, bottom: Math.round(viewH * (1 - PORTRAIT_BENCH_BAND)), left: 0 };
+  return { top: Math.round(viewH * PORTRAIT_HINT_BAND), right: 0, bottom: WOUND_BY_HAND.has(machine ?? '') ? PORTRAIT_DIAL_PX : PORTRAIT_DOCK_PX, left: 0 };
 }
 
 /**
@@ -196,15 +204,26 @@ export const benchPortrait = (viewW: number, viewH: number): boolean => viewH > 
  */
 export function portraitBoxes(machine?: string): readonly StageBox[] {
   const f = MACHINE_FOOTPRINT[machine ?? ''] ?? MACHINE_FOOTPRINT[DEFAULT_MACHINE];
+  const reach = TRAY_REACH[machine ?? ''] ?? TRAY_REACH_FULL;
   const boxes: StageBox[] = [
-    { min: [-0.225, 0, 0.185], max: [-0.085, 0.05, 0.365] },
+    { min: [TRAY_X_M[0], 0, reach[0]], max: [TRAY_X_M[1], 0.07, reach[1]] },
     { min: [f.x[0], 0, f.z[0]], max: [f.x[1], MACHINE_TOP_M[machine ?? ''] ?? MACHINE_TOP_M[DEFAULT_MACHINE], f.z[1]] },
   ];
   if (f.key) boxes.push({ min: [f.key.x[0], 0, f.key.z[0]], max: [f.key.x[1], f.key.top, f.key.z[1]] });
   return boxes;
 }
+/** The parts tray (parts_tray.glb, its rim and the loose parts that overhang it), stage-local metres: across it (x) and along it (z), which is the window's width on a turned bench. */
+const TRAY_X_M: readonly [number, number] = [-0.218, -0.093];
+const TRAY_REACH_FULL: readonly [number, number] = [0.163, 0.38];
+/**
+ * The part of the tray along its length that a phone has to show. The tray is 21 cm wide and the Clock Tower only 9.5 cm, so framing the whole tray leaves the tower under
+ * 45% of the width. Its five loose parts lie in the left three quarters of the tray (z 0.179 to 0.327), so the frame stops 2 mm past them and the empty end of the tray runs
+ * off the right edge of the window: every part is on the screen and the tower grows to more than half of the width. The Music Box's four loose parts lie in the first half of the tray (to z 0.287), and the mills (13 cm wide, parts to 0.327) lose only the last
+ * centimetre of the tray's rim: both stay clear of the 55% line.
+ */
+const TRAY_REACH: Readonly<Record<string, readonly [number, number]>> = { clock_tower: [0.177, 0.332], music_box: [0.17, 0.34], windmill: [0.163, 0.372], carousel: [0.163, 0.372] };
 /** How tall each machine stands on the bench with its parts seated (the Music Box's with its lid up), metres, measured in a race; the Well and the Belfry are towers. */
-export const MACHINE_TOP_M: Readonly<Record<string, number>> = { music_box: 0.19, windmill: 0.08, carousel: 0.08, clock_tower: 0.11, well: 0.27, belfry: 0.34 };
+export const MACHINE_TOP_M: Readonly<Record<string, number>> = { music_box: 0.19, windmill: 0.08, carousel: 0.085, clock_tower: 0.11, well: 0.263, belfry: 0.34 };
 /**
  * Where each machine stands on the bench, stage-local metres, with its key and its lid: the bounding boxes of the machine's meshes seated in a race, plus a centimetre of air.
  * x runs away from the player on a turned bench (the tray is at x < -0.085); z runs along the tray, to the right of the picture. A tower (the Well, the Belfry) is a third of
@@ -214,34 +233,44 @@ export const MACHINE_FOOTPRINT: Readonly<
   Record<string, { readonly x: readonly [number, number]; readonly z: readonly [number, number]; readonly key?: { readonly x: readonly [number, number]; readonly z: readonly [number, number]; readonly top: number } }>
 > = {
   // The Music Box's winding key stands out beyond its case, low: it gets a box of its own so the lid's height is not taken that far back.
-  music_box: { x: [-0.08, 0.07], z: [0.176, 0.332], key: { x: [0.07, 0.117], z: [0.2, 0.33], top: 0.08 } },
-  windmill: { x: [-0.057, 0.062], z: [0.198, 0.352] },
-  carousel: { x: [-0.075, 0.08], z: [0.198, 0.352] },
-  clock_tower: { x: [-0.057, 0.062], z: [0.215, 0.335] },
-  well: { x: [-0.043, 0.048], z: [0.224, 0.338] },
-  belfry: { x: [-0.048, 0.053], z: [0.221, 0.335] },
+  music_box: { x: [-0.07, 0.065], z: [0.188, 0.327], key: { x: [0.065, 0.105], z: [0.2, 0.327], top: 0.08 } },
+  windmill: { x: [-0.051, 0.056], z: [0.204, 0.346] },
+  carousel: { x: [-0.068, 0.073], z: [0.204, 0.346] },
+  clock_tower: { x: [-0.051, 0.056], z: [0.222, 0.329] },
+  well: { x: [-0.035, 0.04], z: [0.243, 0.326] },
+  belfry: { x: [-0.042, 0.047], z: [0.24, 0.323] },
 };
 const DEFAULT_MACHINE = 'music_box';
 
 /** Where a camera at `pitchDeg` above the level of the table, `distance` metres from `target` and on the player's side (+z) of it, stands. */
-const above = (target: V3, pitchDeg: number, distance: number): CameraPose => {
+const above = (target: V3, pitchDeg: number, distance: number, fovDeg = 45): CameraPose => {
   const r = (pitchDeg * Math.PI) / 180;
   const round = (n: number): number => Math.round(n * 1e4) / 1e4;
-  return { position: [target[0], round(target[1] + distance * Math.sin(r)), round(target[2] + distance * Math.cos(r))], lookAt: target, fovDeg: 45 };
+  return { position: [target[0], round(target[1] + distance * Math.sin(r)), round(target[2] + distance * Math.cos(r))], lookAt: target, fovDeg };
 };
 /** The middle of the tray and the machine once the stage is turned: stage-local (-0.05, 0.08, 0.265) is the world point (0.265, 0.68, -0.9). */
 const PORTRAIT_TARGET: V3 = [0.265, 0.68, -0.9];
 
 /**
- * The phone's camera: in front of the turned stage and well above it, looking at the middle of the tray and the machine. Where the preview camera looks across the bench
- * from the player's eye at 33 degrees, this one looks down at 62: the mechanism and the tray are seen from nearly above, at their true proportions. The Well and the
- * Belfry are towers and get 55, which keeps their height on screen.
+ * The phone's camera: in front of the turned stage and well above it, looking at the middle of the tray and the machine through a long lens (2.5 m away, 18 degrees across
+ * the height). A close wide lens makes the near tray swell and the machine behind it shrink: the Well and the Belfry stood at a fifth of the window's width. The long lens
+ * keeps their true proportions, so the machine is as large as the tray and the window's height allow.
  */
-export const PORTRAIT_CAMERA: CameraPose = above(PORTRAIT_TARGET, 62, 0.9);
-const TOWER_CAMERA: CameraPose = above(PORTRAIT_TARGET, 55, 0.9);
+const PHONE_LENS = { distance: 2.5, fovDeg: 18 } as const;
+/**
+ * How high the phone's camera stands over the table, degrees (90 is straight down), for each machine. The tray lies in front of the machine and the window is tall, so what
+ * limits a machine's size is the height of the two together: a lower camera spends less of it on the table's depth and more on the machine. The authored landscape view is 33,
+ * which shows every machine's sockets, so the Music Box and the Clock Tower stay within a few degrees of it; the Well and the Belfry go lower, 26, because they are tall and their sockets are on the
+ * front of the tower; the mills lie flat and fill the width, so 40 shows them well.
+ */
+export const PHONE_PITCH_DEG: Readonly<Record<string, number>> = { well: 26, belfry: 26, music_box: 29, clock_tower: 31, windmill: 40, carousel: 40 };
+const PHONE_PITCH_DEFAULT_DEG = 62;
+const phoneCamera = (pitchDeg: number): CameraPose => above(PORTRAIT_TARGET, pitchDeg, PHONE_LENS.distance, PHONE_LENS.fovDeg);
+export const PORTRAIT_CAMERA: CameraPose = phoneCamera(PHONE_PITCH_DEFAULT_DEG);
+const PHONE_CAMERAS: Readonly<Record<string, CameraPose>> = Object.fromEntries(Object.entries(PHONE_PITCH_DEG).map(([machine, pitch]) => [machine, phoneCamera(pitch)]));
 
-/** How a phone held upright sees the race bench for `machine`: the stage turned a quarter, and the camera that suits the machine's height. */
-export const portraitView = (machine?: string): FramingView => ({ camera: (MACHINE_TOP_M[machine ?? ''] ?? MACHINE_TOP_M[DEFAULT_MACHINE]) > 0.24 ? TOWER_CAMERA : PORTRAIT_CAMERA, yaw: PORTRAIT_YAW });
+/** How a phone held upright sees the race bench for `machine`: the stage turned a quarter, and the camera that suits the machine. */
+export const portraitView = (machine?: string): FramingView => ({ camera: PHONE_CAMERAS[machine ?? ''] ?? PORTRAIT_CAMERA, yaw: PORTRAIT_YAW });
 
 /**
  * "See Tockton" on a phone held upright. The stage stays unturned, as on a desktop, so the houses stand upright along the back of the street, and the camera is in front of
@@ -286,5 +315,5 @@ const landscapeBox = (machine?: string): StageBox => ({ min: BENCH_BOX.min, max:
  */
 export function benchFrame(viewW: number, viewH: number, box?: StageBox, machine?: string): StageFrame {
   const portrait = benchPortrait(viewW, viewH);
-  return frameBoxes(viewW, viewH, box ? [box] : portrait ? portraitBoxes(machine) : [landscapeBox(machine)], benchInsets(viewW, viewH), MAX_ZOOM, portrait ? PORTRAIT_MARGIN : MARGIN, benchView(viewW, viewH, machine));
+  return frameBoxes(viewW, viewH, box ? [box] : portrait ? portraitBoxes(machine) : [landscapeBox(machine)], benchInsets(viewW, viewH, machine), MAX_ZOOM, portrait ? PORTRAIT_MARGIN : MARGIN, benchView(viewW, viewH, machine));
 }

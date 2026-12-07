@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLOSING_CARD, ENGRAVINGS, LETTERS, MACHINE_IDS } from '../../src/shared/game/content';
-import { MACHINE_NAMES, SETTING_ROWS, describeResult, windLabel } from '../../src/client/world/ui/copy';
+import { MACHINE_NAMES, SETTING_ROWS, TOWN_LIGHTS_NAMES, describeResult, windLabel } from '../../src/client/world/ui/copy';
 import { PX_PER_M, paintBlueprint, paintClosing, paintLetter, paintPanel, paintPlaque, paintSlip, resultSlip } from '../../src/client/world/ui/paint';
 import { RUN_SIGN_SLIP } from '../../src/client/world/ui/layout';
 import { FONT_DISPLAY } from '../../src/client/world/ui/palette';
@@ -40,7 +40,9 @@ describe('paper and plaque painters', () => {
       ['Accept', 0.09, 0.034],
       ['Run again', 0.075, 0.032],
       ['Adjust', 0.075, 0.032],
-      ...SETTING_ROWS.flatMap((r): Array<[string, number, number]> => [`${r.label}: On`, `${r.label}: Off`].map((l) => [l, 0.21, 0.032] as [string, number, number])),
+      ...SETTING_ROWS.flatMap((r): Array<[string, number, number]> =>
+        (r.key === 'townLights' ? Object.values(TOWN_LIGHTS_NAMES).map((n) => `${r.label}: ${n}`) : [`${r.label}: On`, `${r.label}: Off`]).map((l) => [l, 0.21, 0.032] as [string, number, number]),
+      ),
       ['Resume', 0.115, 0.034],
       ['Restart chapter', 0.115, 0.034],
       ['Keep playing', 0.115, 0.034],

@@ -225,6 +225,22 @@ describe('GameSession: saving (SAVE_PERSISTENCE_SPEC §6)', () => {
     ok(second.acceptLetter('letter_4'), 'carry on');
   });
 
+  it('saves the Vibration and Town lights settings, writes only when they change, and brings them back after a reload', () => {
+    const storage = new FakeStorage();
+    const first = new GameSession({ storage });
+    expect(first.save.settings.vibration).toBe(true);
+    expect(first.save.settings.townLights).toBe('auto');
+    const writes = storage.writes;
+    expect(first.setTownLights('auto')).toBe(false); // unchanged: nothing written
+    expect(storage.writes).toBe(writes);
+    ok(first.setTownLights('night'), 'town lights');
+    ok(first.setSetting('vibration', false), 'vibration');
+    expect(storage.writes).toBe(writes + 2);
+    const second = new GameSession({ storage });
+    expect(second.save.settings.townLights).toBe('night');
+    expect(second.save.settings.vibration).toBe(false);
+  });
+
   it('resumes a half-finished letter from the town, not from a half-built machine', () => {
     const storage = new FakeStorage();
     const first = new GameSession({ storage });

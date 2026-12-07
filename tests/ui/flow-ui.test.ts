@@ -74,7 +74,7 @@ const GIFT_HOST: GiftHost = {
   pageUrl: () => 'https://example.test/',
 };
 
-async function rig(prepare?: (game: GameSession) => void, gift: GiftHost = GIFT_HOST, storage = new FakeStorage()): Promise<Rig> {
+async function rig(prepare?: (game: GameSession) => void, gift: GiftHost = GIFT_HOST, storage = new FakeStorage(), extra: { race?: boolean } = {}): Promise<Rig> {
   const world = new World();
   // Components are module singletons: register them in a fixed order so this World's ids are consistent (see systems.test.ts).
   for (const component of [RayInteractable, PokeInteractable, Socket]) world.registerComponent(component);
@@ -99,6 +99,7 @@ async function rig(prepare?: (game: GameSession) => void, gift: GiftHost = GIFT_
     share: { writeText: async (t) => void link.delivered.push(t) },
     createCanvas: canvases.make,
     head: (out) => out.set(0, 0.4, 0.55),
+    ...extra,
   });
   await ui.init();
   return { world, ui, game, storage, events, stage, scene, canvases, link };
@@ -341,6 +342,24 @@ describe('FlowUi: winding, running and the result', () => {
     expect(medallions.filter((n) => visible(r, n))).toEqual(shown);
   });
 
+  it('draws no gold X-ray or Helper medallion beside the table in a race (the page has them in its dock), and they still answer', async () => {
+    const plain = await rig();
+    await toWind(plain);
+    plain.ui.setWind(3, 8);
+    expect(visible(plain, 'UI_Lens'), 'outside a race the lens medallion stands beside the bench').toBe(true);
+
+    const r = await rig((g) => g.beginRace(), GIFT_HOST, new FakeStorage(), { race: true });
+    expect(r.game.assemblyComplete()).toBe(true);
+    r.ui.onModeChange('wind');
+    r.ui.setWind(3, 8);
+    run(r, 1);
+    expect(visible(r, 'UI_Lens')).toBe(false);
+    expect(visible(r, 'UI_Helper')).toBe(false);
+    expect(find(r, 'UI_Lens').active, 'still live, for the page dock to press').toBe(true);
+    expect(click(r, 'UI_Lens')).toBe(true);
+    expect(visible(r, 'UI_Run') || find(r, 'UI_Run').active, 'the run plaque is untouched').toBe(true);
+  });
+
   it('keeps the "It works!" label through Place and drops the Run controls', async () => {
     const r = await rig();
     await toWind(r);
@@ -457,13 +476,15 @@ describe('FlowUi: the lens and the X-ray hint', () => {
 });
 
 describe('FlowUi: the pause menu', () => {
+  const texts = (r: Rig): string[] => r.canvases.made.flatMap((c) => c.calls.map((t) => t.text));
+
   it('pauses, toggles accessibility settings into the save, and resumes', async () => {
     const r = await rig();
     await toTown(r);
     expect(click(r, 'UI_Pause')).toBe(true);
     expect(r.game.mode).toBe('pause');
     expect(r.ui.currentView?.panel).toBe('pause');
-    expect(live(r)).toEqual(['UI_PanelLeft', 'UI_PanelRight', 'UI_Toggle_easySnap', 'UI_Toggle_night', 'UI_Toggle_xrayHint']);
+    expect(live(r)).toEqual(['UI_PanelLeft', 'UI_PanelRight', 'UI_Toggle_easySnap', 'UI_Toggle_night', 'UI_Toggle_townLights', 'UI_Toggle_vibration', 'UI_Toggle_xrayHint']);
     expect(find(r, 'UI_Pause').active).toBe(false);
     expect(visible(r, 'letter_envelope')).toBe(true); // the paused scene stays as it was
 
@@ -478,6 +499,32 @@ describe('FlowUi: the pause menu', () => {
     click(r, 'UI_PanelLeft'); // Resume
     expect(r.game.mode).toBe('town');
     expect(live(r)).toEqual(['UI_Pause', 'letter_envelope']);
+  });
+
+  it('has a Vibration row (on to start) and a Town lights row (auto, then day, then night), both saved', async () => {
+    const r = await rig();
+    await toTown(r);
+    click(r, 'UI_Pause');
+    expect(r.game.save.settings.vibration).toBe(true);
+    expect(texts(r)).toContain('Vibration: On');
+    expect(texts(r)).toContain('Town lights: Auto');
+    click(r, 'UI_Toggle_vibration');
+    expect(r.game.save.settings.vibration).toBe(false);
+    expect(last(r)).toEqual({ type: 'setting', key: 'vibration', value: false });
+    expect(texts(r)).toContain('Vibration: Off');
+    expect(parseSave(r.storage.data.get(SAVE_KEY) ?? null).save.settings.vibration).toBe(false); // persisted
+
+    click(r, 'UI_Toggle_townLights');
+    expect(r.game.save.settings.townLights).toBe('day');
+    expect(last(r)).toEqual({ type: 'town-lights', value: 'day' });
+    expect(texts(r)).toContain('Town lights: Day');
+    click(r, 'UI_Toggle_townLights');
+    expect(r.game.save.settings.townLights).toBe('night');
+    expect(texts(r)).toContain('Town lights: Night');
+    expect(parseSave(r.storage.data.get(SAVE_KEY) ?? null).save.settings.townLights).toBe('night');
+    click(r, 'UI_Toggle_townLights');
+    expect(r.game.save.settings.townLights).toBe('auto');
+    expect(texts(r)).toContain('Town lights: Auto');
   });
 
   it('asks before it deletes progress, keeps the settings, and starts the trunk over', async () => {

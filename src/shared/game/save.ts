@@ -28,6 +28,10 @@ import { isDateKey } from './date';
 
 export type { Difficulty };
 
+/** How the town is lit when it is shown: by the device's hour (`auto`), or always by day, or always by night. */
+export const TOWN_LIGHTS = ['auto', 'day', 'night'] as const;
+export type TownLights = (typeof TOWN_LIGHTS)[number];
+
 export const SAVE_KEY = 'gearfolk.save';
 export const SAVE_VERSION = 1;
 /** A real save is a few hundred bytes. Anything near this size is not ours, so it is not even parsed. */
@@ -48,6 +52,10 @@ export interface Settings {
   readonly rayMode: boolean;
   readonly xrayHint: boolean;
   readonly night: boolean;
+  /** A short buzz on a phone that supports it when a part seats and when the fault is found. */
+  readonly vibration: boolean;
+  /** The town's lights: the device's hour (`auto`) unless the player fixed them to `day` or `night`. */
+  readonly townLights: TownLights;
   /**
    * Build difficulty (INTRICATE_ASSEMBLY_DESIGN §6.2, ADR-050): `null` until the player answers the choice card at the first build.
    * A save written before it existed has no such key and loads as `null`, so there is no version bump.
@@ -56,7 +64,7 @@ export interface Settings {
 }
 
 /** The settings that are plain on/off switches (the Pause menu's toggle rows). */
-const BOOLEAN_SETTINGS = ['easySnap', 'gazeMode', 'rayMode', 'xrayHint', 'night'] as const;
+const BOOLEAN_SETTINGS = ['easySnap', 'gazeMode', 'rayMode', 'xrayHint', 'night', 'vibration'] as const;
 export type BooleanSettingKey = (typeof BOOLEAN_SETTINGS)[number];
 
 export interface SaveV1 {
@@ -76,7 +84,7 @@ export interface SaveV1 {
  * Starting values for a missing or reset setting. The specifications list the four settings but not their defaults;
  * the X-ray hint starts on so it can teach the gesture before the player turns it off (PRODUCT_SPEC §17).
  */
-export const DEFAULT_SETTINGS: Settings = { easySnap: false, gazeMode: false, rayMode: false, xrayHint: true, night: false, difficulty: null };
+export const DEFAULT_SETTINGS: Settings = { easySnap: false, gazeMode: false, rayMode: false, xrayHint: true, night: false, vibration: true, townLights: 'auto', difficulty: null };
 
 /** A new player's save: every letter locked, nothing built. A new object on every call. */
 export function freshSave(): SaveV1 {
@@ -155,6 +163,11 @@ export function validateSave(data: unknown): ValidateResult {
     if (value === undefined) continue;
     if (typeof value !== 'boolean') return bad('a setting is not a boolean');
     settings[key] = value;
+  }
+  const townLights = rawSettings.townLights;
+  if (townLights !== undefined) {
+    if (!isOneOf(TOWN_LIGHTS, townLights)) return bad('townLights is not auto, day or night');
+    settings.townLights = townLights;
   }
   const difficulty = rawSettings.difficulty;
   if (difficulty !== undefined) {
