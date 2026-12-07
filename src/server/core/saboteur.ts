@@ -15,10 +15,11 @@ import type {
 } from '../../shared/api';
 import { dayNumber, isDateKey } from '../../shared/game/date';
 import { SABOTEUR_VOTES } from '../../shared/lists';
-import { saboteurOptions, validateSaboteur } from '../../shared/race';
+import { saboteurOptions, townPool, validateSaboteur } from '../../shared/race';
 import { ApiError } from './errors';
 import { k } from './keys';
 import { needUser, seasonStart, viewerName } from './post';
+import { hostTown } from './settings';
 import { touch } from './store';
 import { addDays, now, saturdayOnOrAfter, today, weekday } from './time';
 
@@ -50,6 +51,12 @@ const windowOpen = (sat: DayKey): boolean => dayNumber(today()) >= dayNumber(sat
 
 let optionsCache: SaboteurOption[] | undefined;
 const options = (): SaboteurOption[] => (optionsCache ??= saboteurOptions());
+
+/** The options for one Saturday: only the machines of the town this subreddit hosts that day, so a Tockton Saturday never gets a Saltwind machine. */
+async function townOptions(sat: DayKey): Promise<SaboteurOption[]> {
+  const pool = townPool(options().map((o) => o.machine), { town: await hostTown(sat) });
+  return options().filter((o) => pool.includes(o.machine));
+}
 
 // ---- The choice --------------------------------------------------------------------------------------------------------------
 
@@ -105,7 +112,7 @@ export async function saboteurState(day: DayKey, viewer: string | undefined): Pr
   return {
     day,
     phase: today() >= day ? 'chosen' : 'open',
-    options: options(),
+    options: await townOptions(day),
     entries: list.slice(0, 50),
     votesLeft: SABOTEUR_VOTES - Object.keys(mine).length,
     ...(own ? { mine: own } : {}),
@@ -130,6 +137,7 @@ export async function submitSaboteur(body: unknown): Promise<SaboteurSubmitRespo
   const design = { machine: d.machine, socket: d.socket, partId: d.partId } as SaboteurDesign;
   const sat = openSaturday();
   if (!windowOpen(sat)) throw new ApiError(409, 'designs open on the Sunday before a Saturday');
+  if (!(await townOptions(sat)).some((o) => o.machine === design.machine)) throw new ApiError(422, 'that design is refused', undefined, 'unknown');
   const check = validateSaboteur(design, sat, await seasonStart());
   if (!check.ok) throw new ApiError(422, 'that design is refused', undefined, check.reason);
   const votes = (await redis.zScore(k.sabv(sat), uid)) ?? 0;

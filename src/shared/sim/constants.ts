@@ -69,4 +69,8 @@ export const MACHINE_TARGET_SPECS = {
   wellCam: { angularVelocity: 1.6, tolerance: 0.1 },
   /** BELFRY_BLUEPRINT §3.2: the vane sweeps at the spring's 0.8 rad/s times 12/20, one turn in 13.1 s. */
   belfryVane: { angularVelocity: 0.48, tolerance: 0.1 },
+  /** Saltwind's Winch: the spring's 0.8 rad/s times 10/20 times 12/16, the drum turns once in 20.9 s and winds the rope up. */
+  winchDrum: { angularVelocity: 0.3, tolerance: 0.1 },
+  /** Saltwind's Lighthouse: 0.8 rad/s times 10/12 times 12/16, a 1:1 bevel pair and the shaft: the lens sweeps once in 12.6 s. */
+  lighthouseLens: { angularVelocity: 0.5, tolerance: 0.1 },
 } as const;

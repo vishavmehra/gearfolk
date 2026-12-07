@@ -223,7 +223,7 @@ const TRAY_REACH_FULL: readonly [number, number] = [0.163, 0.38];
  */
 const TRAY_REACH: Readonly<Record<string, readonly [number, number]>> = { clock_tower: [0.177, 0.332], music_box: [0.17, 0.34], windmill: [0.163, 0.372], carousel: [0.163, 0.372] };
 /** How tall each machine stands on the bench with its parts seated (the Music Box's with its lid up), metres, measured in a race; the Well and the Belfry are towers. */
-export const MACHINE_TOP_M: Readonly<Record<string, number>> = { music_box: 0.19, windmill: 0.08, carousel: 0.085, clock_tower: 0.11, well: 0.263, belfry: 0.34 };
+export const MACHINE_TOP_M: Readonly<Record<string, number>> = { music_box: 0.19, windmill: 0.08, carousel: 0.085, clock_tower: 0.11, well: 0.263, belfry: 0.34, winch: 0.2, lighthouse: 0.34 };
 /**
  * Where each machine stands on the bench, stage-local metres, with its key and its lid: the bounding boxes of the machine's meshes seated in a race, plus a centimetre of air.
  * x runs away from the player on a turned bench (the tray is at x < -0.085); z runs along the tray, to the right of the picture. A tower (the Well, the Belfry) is a third of
@@ -239,6 +239,9 @@ export const MACHINE_FOOTPRINT: Readonly<
   clock_tower: { x: [-0.051, 0.056], z: [0.222, 0.329] },
   well: { x: [-0.035, 0.04], z: [0.243, 0.326] },
   belfry: { x: [-0.042, 0.047], z: [0.24, 0.323] },
+  // Saltwind's two: the housing's box (plinth 17 x 10 cm for the Winch, 15 x 10.5 cm for the Lighthouse) at the bench's build point (x 0.0025, z 0.275), plus a centimetre of air
+  winch: { x: [-0.0925, 0.0975], z: [0.215, 0.335] },
+  lighthouse: { x: [-0.0825, 0.0875], z: [0.22, 0.345] },
 };
 const DEFAULT_MACHINE = 'music_box';
 

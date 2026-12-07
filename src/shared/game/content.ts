@@ -18,7 +18,11 @@ export function isOneOf<T extends string>(list: readonly T[], value: unknown): v
  * so these follow the plot-id pattern (`plot_music_box`); the content layer must use the same ids (see the gaps list).
  * The Well and the Belfry are the fifth and sixth (ADR-048).
  */
-export const MACHINE_IDS = ['music_box', 'carousel', 'windmill', 'clock_tower', 'well', 'belfry'] as const;
+export const TOCKTON_MACHINE_IDS = ['music_box', 'carousel', 'windmill', 'clock_tower', 'well', 'belfry'] as const;
+export type TocktonMachineId = (typeof TOCKTON_MACHINE_IDS)[number];
+/** The harbour town's two machines (Saltwind): daily puzzles only, so they have no plot in Tockton and no story letter. */
+export const SALTWIND_MACHINE_IDS = ['winch', 'lighthouse'] as const;
+export const MACHINE_IDS = [...TOCKTON_MACHINE_IDS, ...SALTWIND_MACHINE_IDS] as const;
 export type MachineId = (typeof MACHINE_IDS)[number];
 
 /** The machine plots of the town (TOCKTON_DIMENSIONS §3.4; the last two are ADR-048's). The Bakery is not a plot: the Windmill wakes it too. */
@@ -26,7 +30,7 @@ export const PLOT_IDS = ['plot_music_box', 'plot_carousel', 'plot_windmill', 'pl
 export type PlotId = (typeof PLOT_IDS)[number];
 
 /** Each machine has exactly one plot and only its own plot accepts it (TOCKTON_DIMENSIONS §3.4). */
-export const MACHINE_PLOT: Readonly<Record<MachineId, PlotId>> = {
+export const MACHINE_PLOT: Readonly<Record<TocktonMachineId, PlotId>> = {
   music_box: 'plot_music_box',
   carousel: 'plot_carousel',
   windmill: 'plot_windmill',
@@ -34,6 +38,9 @@ export const MACHINE_PLOT: Readonly<Record<MachineId, PlotId>> = {
   well: 'plot_well',
   belfry: 'plot_belfry',
 };
+
+/** The Tockton plot of a machine, or undefined for a Saltwind machine: those are daily puzzles and have no plot in Tockton. */
+export const plotOf = (machine: MachineId): PlotId | undefined => (MACHINE_PLOT as Readonly<Partial<Record<MachineId, PlotId>>>)[machine];
 
 // ---- Build difficulty (INTRICATE_ASSEMBLY_DESIGN §6; ADR-050) ------------------------------------------------------------
 

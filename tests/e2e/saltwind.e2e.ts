@@ -1,14 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
-import { SALTWIND_LETTERS } from '../../src/shared/content/saltwind-letters';
-import { challengeOf, DEFAULT_DAY, fixPartOf, installApiFixture, installDevvitStub } from './fixture-api';
+import { DEFAULT_DAY, fixPartOf, installApiFixture, installDevvitStub, saltwindChallengeOf } from './fixture-api';
 
 // Saltwind (P2 "more towns"): a subreddit that hosts the harbour town sees its name on the splash, in the letter and over the town view, and the town view is
-// the harbour. The fixture serves `settings.town = 'saltwind'`; Saltwind has no machine of its own in this build, so the day's machine is Tockton's and only the
-// copy and the town are Saltwind's. Phone (390x844, touch) and desktop (1280x800). Pictures go to `E2E_SHOTS` (default test-results/shots).
+// the harbour. The fixture serves `settings.town = 'saltwind'`: the day's machine is the Winch or the Lighthouse (the real generator's pick for the day). Phone (390x844, touch) and desktop (1280x800). Pictures go to `E2E_SHOTS` (default test-results/shots).
 
 const SHOTS = process.env.E2E_SHOTS ?? 'test-results/shots';
-const winchSlow = SALTWIND_LETTERS.find((l) => l.machine === 'winch' && l.tone === 'slow');
-const challenge = challengeOf(DEFAULT_DAY);
+const challenge = saltwindChallengeOf(DEFAULT_DAY);
 const fix = fixPartOf(challenge);
 const socket = challenge.faultySocket;
 
@@ -49,8 +46,8 @@ test('the letter is a Saltwind one, and the finished card opens the harbour town
   await installDevvitStub(page);
   await page.goto('/game.html?debug');
   await expect(page.getByRole('button', { name: 'Begin the repair' })).toBeVisible({ timeout: 90_000 });
-  expect(winchSlow).toBeDefined();
-  await expect(page.getByText(winchSlow?.message ?? '')).toBeVisible();
+  expect(['winch', 'lighthouse']).toContain(challenge.machine);
+  await expect(page.getByText(challenge.letter.message)).toBeVisible();
   await expect(page.locator('.gf-letter .gf-eyebrow')).toContainText('of Saltwind');
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-saltwind-letter.png` });
 

@@ -3,7 +3,7 @@
  * surface, +X to the player's right, +Z towards the player, +Y up. The town group applies the town scale on top. Pure data and
  * small functions: no three, no IWSDK, so the tests and the wake shader's generated constants share one source.
  */
-import { MACHINE_IDS, MACHINE_PLOT, PLOT_IDS, type MachineId, type PlotId } from '../../../shared/game/content';
+import { MACHINE_PLOT, PLOT_IDS, TOCKTON_MACHINE_IDS, type MachineId, type PlotId } from '../../../shared/game/content';
 
 /** Top of the plot pads and of the street paving (town_ground.glb: pads 0.60 cm, street 0.46 cm). */
 export const PAD_TOP_M = 0.006;
@@ -159,7 +159,7 @@ export function plotIdFromSocketName(name: string): PlotId | null {
 
 /** The machine whose own plot this is (TOCKTON_DIMENSIONS §3.4: only a machine's own plot accepts it). */
 export function machineOfPlot(plot: PlotId): MachineId {
-  return MACHINE_IDS.find((m) => MACHINE_PLOT[m] === plot) as MachineId;
+  return TOCKTON_MACHINE_IDS.find((m) => MACHINE_PLOT[m] === plot) as MachineId;
 }
 
 /** The part id a machine's root carries in `SnapPart.partId`, matching the `accepts` list of its plot socket in town_ground.glb. */
@@ -170,4 +170,6 @@ export const MACHINE_SNAP_PART: Readonly<Record<MachineId, string>> = {
   clock_tower: 'clock_tower_base',
   well: 'well_base',
   belfry: 'belfry_base',
+  winch: 'winch_base',
+  lighthouse: 'lighthouse_base',
 };

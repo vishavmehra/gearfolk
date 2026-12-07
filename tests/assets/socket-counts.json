@@ -69,5 +69,9 @@
   "assets/models/tockton/workshop/letter_envelope.glb": 0,
   "assets/models/tockton/workshop/parcel.glb": 0,
   "assets/models/tockton/workshop/parts_tray.glb": 12,
-  "assets/models/tockton/workshop/workbench.glb": 3
+  "assets/models/tockton/workshop/workbench.glb": 3,
+  "assets/models/saltwind/lighthouse/lighthouse_base.glb": 12,
+  "assets/models/saltwind/lighthouse/lighthouse_lens.glb": 0,
+  "assets/models/saltwind/winch/winch_base.glb": 10,
+  "assets/models/saltwind/winch/winch_drum.glb": 0
 }

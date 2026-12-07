@@ -25,13 +25,13 @@ import { AudioEngine, bindClockTowerAudio } from '../audio';
 import type { Challenge } from '../../../shared/api';
 import { getBlueprint, repairStart, solveAssembly } from '../../../shared/content/blueprints';
 import { plotOfMachine } from '../../../shared/content/towns';
-import { MACHINE_IDS, MACHINE_PLOT, PLOT_IDS } from '../../../shared/game/content';
+import { plotOf, PLOT_IDS, TOCKTON_MACHINE_IDS } from '../../../shared/game/content';
 import type { MachineId } from '../../../shared/game/content';
 import { clockTowerEvents, startClockTower } from '../machines/clock-tower';
 import type { MaterialRegistry } from '../materials';
 import { applyLibraryMaterials } from '../materials';
 import type { RenderBudget } from '../render-budget';
-import { allFaults, challengeFrom, startAssembly } from '../../../shared/race';
+import { allFaults, challengeFrom, startAssembly, townOfMachine } from '../../../shared/race';
 import { faultPool } from '../../../shared/race/pool';
 import { MAX_WIND_UNITS } from '../../../shared/sim';
 import type { SolveResult } from '../../../shared/sim';
@@ -42,7 +42,7 @@ import { stepRig } from '../town/motion';
 import { BENCH, benchPoint, benchZ } from '../ui/layout';
 
 /** The finished machines `buildMachine` makes. */
-export const DEMO_MACHINES = ['music_box', 'carousel', 'windmill', 'well', 'belfry', 'clock_tower'] as const;
+export const DEMO_MACHINES = ['music_box', 'carousel', 'windmill', 'well', 'belfry', 'clock_tower', 'winch', 'lighthouse'] as const;
 export type DemoMachine = (typeof DEMO_MACHINES)[number];
 /** `?debug&demo=town`: every machine of the game on its own plot. */
 export const DEMO_TOWN = 'town';
@@ -72,7 +72,7 @@ export function faultChallenge(id: string): Challenge | null {
   const repair = faultPool().find((r) => r.id === id);
   const socket = repair && repairStart(repair)?.faultySocket;
   const fault = repair && allFaults().find((f) => f.machine === repair.blueprintId && f.socket === socket && f.faultyPartId === repair.faultyPartId);
-  return fault ? challengeFrom(FAULT_DAY, FAULT_DAY, [fault]) : null;
+  return fault ? challengeFrom(FAULT_DAY, FAULT_DAY, [fault], { town: townOfMachine(fault.machine) }) : null; // the machine's own town hosts the day (a Saltwind fault is no Tockton day)
 }
 
 /** The repair `&fault=<repair id>` asks for, as the race's challenge, or null (with a warning when the id is wrong). */
@@ -247,6 +247,9 @@ const LOOKS: Readonly<Record<DemoRequest, DemoLook>> = {
   well: { elevationDeg: 24, closeness: 1.1 },
   belfry: { elevationDeg: 14, closeness: 1.12 },
   clock_tower: { elevationDeg: 8, closeness: 0.95, swing: { centre: 0, half: (35 * Math.PI) / 180 } },
+  // Saltwind: the Winch is wide and low, the Lighthouse a tower like the Belfry (the lantern and its beams are the payoff).
+  winch: { elevationDeg: 16, closeness: 0.95 },
+  lighthouse: { elevationDeg: 12, closeness: 1.1 },
 };
 
 class Demo {
@@ -343,8 +346,16 @@ async function place(world: World, town: TownRuntime, materials: MaterialRegistr
     stage.add(rig.root);
     town.addRig(rig);
   } else {
+    const plot = plotOf(machine);
+    if (plot === undefined) {
+      // Saltwind's machines have no plot in Tockton: the demo stands one on the stage's own origin, where the camera looks.
+      town.restore(PLOT_IDS); // the backdrop is Tockton, awake, as behind the other machines' loops
+      stage.add(rig.root);
+      town.addRig(rig);
+      return rig.root;
+    }
     if (!town.placeRig(rig)) throw new Error(`The town has no plot for the ${machine}.`);
-    town.restore([MACHINE_PLOT[machine]]);
+    town.restore([plot]);
     rig.restored = false; // placeRig says "a saved game put it here": the demo wants to see the Well's basin fill, so it starts empty
   }
   return rig.root;
@@ -380,7 +391,7 @@ export async function installDemo(world: World, materials: MaterialRegistry, tex
   await texturesReady;
   if (request === DEMO_SALTWIND) return installSaltwindDemo(world, town, budget, params);
   // One machine, or the whole town: every machine of the game, each on its own plot.
-  const ids: readonly MachineId[] = request === DEMO_TOWN ? MACHINE_IDS : [request];
+  const ids: readonly MachineId[] = request === DEMO_TOWN ? TOCKTON_MACHINE_IDS : [request];
   const fault = faultRequest(window.location.search);
   if (fault && !ids.includes(fault.machine)) console.warn(`[gearfolk] the ${fault.machine} fault does not apply to demo "${request}"; showing it whole.`);
   const windings: Winding[] = [];

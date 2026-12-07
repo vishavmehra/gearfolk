@@ -788,7 +788,7 @@ describe('FlowUi: the daily repair entry (ADR-027)', () => {
     expect(r.game.assemblyComplete()).toBe(true);
     expect(r.game.dailyRepairVerified(event.date)).toBe(true);
     expect(r.game.machineRanCorrectly(event.repair.blueprintId)).toBe(true);
-    expect(r.game.machinePlaced(event.repair.blueprintId, MACHINE_PLOT[event.repair.blueprintId])).toBe(true);
+    expect(r.game.machinePlaced(event.repair.blueprintId, MACHINE_PLOT[event.repair.blueprintId as keyof typeof MACHINE_PLOT])).toBe(true);
     r.ui.onModeChange();
     expect(r.game.save.dailyDone).toBe(event.date);
     run(r, 1);

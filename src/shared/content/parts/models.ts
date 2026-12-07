@@ -70,6 +70,12 @@ export const MODEL_PATHS: Readonly<Record<string, string>> = {
   well_base: 'tockton/well/well_base.glb',
   belfry_base: 'tockton/belfry/belfry_base.glb',
   belfry_vane: 'tockton/belfry/belfry_vane.glb',
+  // Saltwind (the harbour town; `blender/scripts/gen_winch.py`, `gen_lighthouse.py`): the Winch's crank, drum and housing, the Lighthouse's lens and housing
+  crank_standard: 'shared/crank/crank_standard.glb',
+  winch_base: 'saltwind/winch/winch_base.glb',
+  winch_drum: 'saltwind/winch/winch_drum.glb',
+  lighthouse_base: 'saltwind/lighthouse/lighthouse_base.glb',
+  lighthouse_lens: 'saltwind/lighthouse/lighthouse_lens.glb',
 };
 
 /** The path of an asset's GLB under `assets/models/`, or undefined for an unknown asset id. */

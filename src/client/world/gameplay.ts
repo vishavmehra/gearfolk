@@ -44,13 +44,15 @@ import { ReturnsToRest } from './returns-to-rest-component';
 import { getBlueprint, giftPlacements, INTRICATE_ASSEMBLY, solveAssembly, unmetDependencies, filledDependents } from '../../shared/content/blueprints';
 import type { Assembly, MachineBlueprint, StagesPlan } from '../../shared/content/blueprints';
 import { isFastener, requirePart } from '../../shared/content/parts';
-import { MACHINE_PLOT, REPAIRS } from '../../shared/game/content';
+import { plotOf, REPAIRS } from '../../shared/game/content';
 import type { Difficulty, EngravingId, LetterDef, MachineId, PlotId, RepairDef } from '../../shared/game/content';
 import type { Gift } from '../../shared/game/gift';
 import type { GameSession } from './game/session';
 import { interactionIntents, isGazeModeOn, isXRayLensOn, setXRayLens, Socket, SnappedTo, SocketSnapSystem, WindKey, XRayTarget, xrayFlag } from './interaction';
 import type { InteractionIntent } from './interaction';
 import { BELFRY_MODEL_PATHS } from './machines/belfry';
+import { LIGHTHOUSE_MODEL_PATHS } from './machines/lighthouse';
+import { WINCH_MODEL_PATHS } from './machines/winch';
 import { CLOCK_TOWER_MODEL_PATHS, ClockTowerRigComponent, ClockTowerSystem, clockTowerEvents, installClockTower, TheatreDoors } from './machines/clock-tower';
 import { WELL_MODEL_PATHS } from './machines/well';
 import { applyLibraryMaterials } from './materials';
@@ -179,6 +181,8 @@ const FINISHED_MODEL_PATHS: Readonly<Record<string, readonly string[] | undefine
   clock_tower: CLOCK_TOWER_MODEL_PATHS,
   well: WELL_MODEL_PATHS,
   belfry: BELFRY_MODEL_PATHS,
+  winch: WINCH_MODEL_PATHS,
+  lighthouse: LIGHTHOUSE_MODEL_PATHS,
 };
 
 export class Gameplay {
@@ -551,7 +555,8 @@ export class Gameplay {
 
   /** The plot of the machine in the hand breathes in lamp light until the machine is put down on it. */
   private updateGlow(dt: number): void {
-    const plot = this.carried ? PLOTS[MACHINE_PLOT[this.carried.rig.machineId]] : null;
+    const plotId = this.carried ? plotOf(this.carried.rig.machineId) : undefined;
+    const plot = plotId ? PLOTS[plotId] : null;
     const town = this.runtime;
     if (!plot || !town) {
       if (this.glow) this.glow.visible = false;
@@ -1180,7 +1185,7 @@ export class Gameplay {
 
   private commitPlacement(carried: Carried, machine: MachineId, plot: PlotId): void {
     carried.pending = null;
-    if (MACHINE_PLOT[machine] !== plot || !this.session.machinePlaced(machine, plot)) return;
+    if (plotOf(machine) !== plot || !this.session.machinePlaced(machine, plot)) return;
     this.carried = null;
     this.placed.set(machine, { rig: carried.rig, entity: carried.entity });
     // A machine on its plot stays there: nothing carries it off again (it would return to the bench, which is gone).
@@ -1424,7 +1429,7 @@ const _at = new Vector3();
 
 /** `music_box` -> `PlotMusicBox`, the town ground's socket name. */
 function plotNode(machine: MachineId): string {
-  return `Plot${MACHINE_PLOT[machine].slice(5).replace(/(^|_)(\w)/g, (_m, _s, c: string) => c.toUpperCase())}`;
+  return `Plot${(plotOf(machine) ?? 'plot_').slice(5).replace(/(^|_)(\w)/g, (_m, _s, c: string) => c.toUpperCase())}`;
 }
 
 /** Measured over intended speed of the machine's first speed target, for the "too fast" and "too slow" wording; undefined without one. */

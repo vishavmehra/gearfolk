@@ -2,12 +2,14 @@
 import { BELFRY } from './belfry';
 import { CAROUSEL } from './carousel';
 import { CLOCK_TOWER } from './clock-tower';
+import { LIGHTHOUSE } from './lighthouse';
 import { MUSIC_BOX } from './music-box';
 import { WELL } from './well';
+import { WINCH } from './winch';
 import { WINDMILL } from './windmill';
 import type { MachineBlueprint } from './types';
 
-export const BLUEPRINTS: readonly MachineBlueprint[] = Object.freeze([MUSIC_BOX, CAROUSEL, WINDMILL, CLOCK_TOWER, WELL, BELFRY]);
+export const BLUEPRINTS: readonly MachineBlueprint[] = Object.freeze([MUSIC_BOX, CAROUSEL, WINDMILL, CLOCK_TOWER, WELL, BELFRY, WINCH, LIGHTHOUSE]);
 
 const byId: ReadonlyMap<string, MachineBlueprint> = new Map(BLUEPRINTS.map((b) => [b.id, b] as const));
 

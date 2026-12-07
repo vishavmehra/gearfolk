@@ -1,5 +1,5 @@
 // Captures the inline splash loops (P0.2): one seamless 3.5 s loop per machine, from the desktop demo (`?debug&demo=<machine>`).
-// Usage: node tools/assets/capture-loops.mjs [machine ...]   (default: all six machines)
+// Usage: node tools/assets/capture-loops.mjs [machine ...]   (default: all eight machines)
 // A loop shows the machine running at its proper speed: the splash plays it at the day's symptom rate (splash/video.ts `symptomPlayback`), and
 // one machine has several faults on different days, so a loop recorded from `&fault=<repair id>` would apply the symptom twice. (`&fault=` is for watching a fault.)
 // Needs `npx vite build` first (serves dist/client). Writes src/client/public/loops/<machine>.{mp4,webm,jpg} and uses ffmpeg on PATH.
@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dist = join(root, 'dist/client');
 const outDir = join(root, 'src/client/public/loops');
-const ALL = ['music_box', 'carousel', 'windmill', 'clock_tower', 'well', 'belfry'];
+const ALL = ['music_box', 'carousel', 'windmill', 'clock_tower', 'well', 'belfry', 'winch', 'lighthouse'];
 const machines = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
 const SIZE = 720;
 const RECORD_S = 4.5; // recorded tail of the session (LOOP_S is cut from it)

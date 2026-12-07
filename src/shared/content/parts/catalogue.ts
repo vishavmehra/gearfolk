@@ -135,6 +135,11 @@ export const PART_DEFINITIONS: readonly PartDefinition[] = Object.freeze([
   part('pawl_standard', 'Mat_AgedBrass', 'pawl', 'Pawl', 0.0026),
   part('flywheel_standard', 'Mat_AgedBrass', 'flywheel', 'Flywheel', 0.026),
   part('belfry_vane', 'Mat_PolishedBrass', 'vane', 'Weathervane', 0.016),
+  // Saltwind pieces (the harbour town's Winch and Lighthouse). The Winch's crank is the winding key of its machine, wound by hand like the others; the
+  // drum and the lens are structural rotors the game seats (no COL_Grab): they turn with the solver's speed and have no mechanics of their own.
+  part('crank_standard', 'Mat_PolishedBrass', 'winding_key', 'Winch crank', 0.004), // COL_Grab is a box: its smallest half-extent
+  part('winch_drum', 'Mat_Walnut', 'structural', 'Winch drum', null),
+  part('lighthouse_lens', 'Mat_PolishedBrass', 'structural', 'Lantern lens', null),
 ]);
 
 const byId: ReadonlyMap<string, PartDefinition> = new Map(PART_DEFINITIONS.map((p) => [p.id, p] as const));
