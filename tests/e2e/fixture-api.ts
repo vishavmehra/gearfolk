@@ -101,6 +101,7 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
     'POST /api/ribbon': { ribbons: 3, left: 2 },
     'POST /api/guild': { guild: 'brass' },
     'GET /api/tip': { tip: opts.tip ?? null },
+    'GET /api/show': { show: null, now: Date.now() }, // no opening night unless a spec stubs one (tests/e2e/show.e2e.ts)
     'GET /api/stats': { season: 1, daysRaced: 3, seasonTotal: 1_900, best: 740, longestStreak: 3, last14: Array(14).fill(false) },
   };
 }

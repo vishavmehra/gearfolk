@@ -10,6 +10,7 @@ import { giveRibbon, ribbons } from '../core/ribbons';
 import { saboteurDay, saboteurState, submitSaboteur, voteSaboteur } from '../core/saboteur';
 import { stats } from '../core/season';
 import { shareScore } from '../core/share';
+import { currentShow } from '../core/show';
 import { today } from '../core/time';
 import { tipFor } from '../core/tip';
 import { town } from '../core/town';
@@ -74,3 +75,4 @@ api.post('/saboteur', async (c) => c.json(await submitSaboteur(await bodyOf(c)))
 api.post('/saboteur/vote', async (c) => c.json(await voteSaboteur(await bodyOf(c))));
 
 api.get('/tip', async (c) => c.json(await tipFor(dayParam(c.req.query('day'), (await resolvePost()).day))));
+api.get('/show', async (c) => c.json(await currentShow()));

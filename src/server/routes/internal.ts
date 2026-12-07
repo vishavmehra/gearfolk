@@ -5,6 +5,7 @@ import { dropPost } from '../core/post';
 import { closeDayNow, ensureRacePost, rollover, setUp } from '../core/rollover';
 import { validPostHour } from '../core/settings';
 import { dropComment } from '../core/share';
+import { startShow } from '../core/show';
 import { today } from '../core/time';
 
 /** Endpoints Reddit calls (`/internal/*`): the scheduled job, the mod menu items and the triggers named in devvit.json. */
@@ -24,6 +25,12 @@ internal.post('/cron/race-post', async (c) => {
   if (!isDateKey(day) || day !== today()) return c.json({ status: 'ignored' }); // a stale job from another day must not post
   const r = await ensureRacePost(day);
   return c.json({ status: r.created ? 'done' : 'already done' });
+});
+
+// Opening night: every day at 20:00 UTC; it acts only on the season's last day, and only once.
+internal.post('/cron/opening-night', async (c) => {
+  const r = await startShow('cron');
+  return c.json({ status: r.started ? 'done' : r.why });
 });
 
 // The setting's validation: a whole hour 0-23.
@@ -51,6 +58,16 @@ internal.post('/menu/close-day', async (c) => {
   } catch (e) {
     console.error('close-day failed', e);
     return c.json<UiResponse>({ showToast: 'Could not post the Gazette' });
+  }
+});
+
+internal.post('/menu/opening-night', async (c) => {
+  try {
+    const r = await startShow('menu');
+    return c.json<UiResponse>({ showToast: r.sent === false ? 'Opening night is set, but the message could not be sent; posts opened later will play it' : 'Opening night begins in 15 seconds' });
+  } catch (e) {
+    console.error('opening-night failed', e);
+    return c.json<UiResponse>({ showToast: 'Could not start opening night' });
   }
 });
 

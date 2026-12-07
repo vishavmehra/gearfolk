@@ -25,7 +25,7 @@ const TEASERS = [
 export const teaserFor = (day: DayKey): string => TEASERS[dayNumber(day) % TEASERS.length] ?? TEASERS[0]!;
 
 /** The snoovatar image of each name, or null where Reddit has none or will not say; the page draws a monogram medallion for a null (P1.7). */
-async function snoovatars(names: string[]): Promise<Record<string, string | null>> {
+export async function snoovatars(names: string[]): Promise<Record<string, string | null>> {
   const out: Record<string, string | null> = {};
   await Promise.all(
     [...new Set(names)].map(async (name) => {
