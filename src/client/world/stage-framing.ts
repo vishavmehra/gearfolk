@@ -177,7 +177,7 @@ export const standZoom = (viewW: number, viewH: number): number => stageFrame(vi
 export const PORTRAIT_DOCK_PX = 120;
 export const PORTRAIT_DIAL_PX = 144;
 /** The machines the winding dial is for (hud.ts shows it only when the key is wound by hand): the tray stops above it. The others may use the room it would take. */
-export const WOUND_BY_HAND: ReadonlySet<string> = new Set(['music_box', 'well', 'belfry']);
+export const WOUND_BY_HAND: ReadonlySet<string> = new Set(['music_box', 'well', 'belfry', 'winch', 'lighthouse']);
 /** The strip at the very top that the DOM timer bar covers in portrait, as a fraction of the window height. */
 const PORTRAIT_TOP = 0.07;
 /** The bench starts below the hint slip, which lies over the page under the timer bar (two lines at most): the machine's top is never under the words. */
@@ -221,7 +221,15 @@ const TRAY_REACH_FULL: readonly [number, number] = [0.163, 0.38];
  * off the right edge of the window: every part is on the screen and the tower grows to more than half of the width. The Music Box's four loose parts lie in the first half of the tray (to z 0.287), and the mills (13 cm wide, parts to 0.327) lose only the last
  * centimetre of the tray's rim: both stay clear of the 55% line.
  */
-const TRAY_REACH: Readonly<Record<string, readonly [number, number]>> = { clock_tower: [0.177, 0.332], music_box: [0.17, 0.34], windmill: [0.163, 0.372], carousel: [0.163, 0.372] };
+const TRAY_REACH: Readonly<Record<string, readonly [number, number]>> = {
+  clock_tower: [0.177, 0.332],
+  music_box: [0.17, 0.34],
+  windmill: [0.163, 0.372],
+  carousel: [0.163, 0.372],
+  // Saltwind's two: the loose parts of every day's tray (gears to 0.322 + their radius, the spare spring at 0.354) lie between 0.185 and 0.37
+  winch: [0.178, 0.375],
+  lighthouse: [0.178, 0.375],
+};
 /** How tall each machine stands on the bench with its parts seated (the Music Box's with its lid up), metres, measured in a race; the Well and the Belfry are towers. */
 export const MACHINE_TOP_M: Readonly<Record<string, number>> = { music_box: 0.19, windmill: 0.08, carousel: 0.085, clock_tower: 0.11, well: 0.263, belfry: 0.34, winch: 0.2, lighthouse: 0.34 };
 /**
@@ -239,9 +247,10 @@ export const MACHINE_FOOTPRINT: Readonly<
   clock_tower: { x: [-0.051, 0.056], z: [0.222, 0.329] },
   well: { x: [-0.035, 0.04], z: [0.243, 0.326] },
   belfry: { x: [-0.042, 0.047], z: [0.24, 0.323] },
-  // Saltwind's two: the housing's box (plinth 17 x 10 cm for the Winch, 15 x 10.5 cm for the Lighthouse) at the bench's build point (x 0.0025, z 0.275), plus a centimetre of air
-  winch: { x: [-0.0925, 0.0975], z: [0.215, 0.335] },
-  lighthouse: { x: [-0.0825, 0.0875], z: [0.22, 0.345] },
+  // Saltwind's two: the housing's box (plinth 17 x 10 cm for the Winch, 15 x 10.5 cm for the Lighthouse) at the bench's build point (x 0.0025, z 0.275), plus a couple of
+  // millimetres of air: the tray is 21 cm long and these two are 10 cm across, so a whole centimetre each side would cost the machine a tenth of its width on a phone
+  winch: { x: [-0.085, 0.09], z: [0.223, 0.327] },
+  lighthouse: { x: [-0.0775, 0.0825], z: [0.2175, 0.3325] },
 };
 const DEFAULT_MACHINE = 'music_box';
 
@@ -251,8 +260,13 @@ const above = (target: V3, pitchDeg: number, distance: number, fovDeg = 45): Cam
   const round = (n: number): number => Math.round(n * 1e4) / 1e4;
   return { position: [target[0], round(target[1] + distance * Math.sin(r)), round(target[2] + distance * Math.cos(r))], lookAt: target, fovDeg };
 };
-/** The middle of the tray and the machine once the stage is turned: stage-local (-0.05, 0.08, 0.265) is the world point (0.265, 0.68, -0.9). */
-const PORTRAIT_TARGET: V3 = [0.265, 0.68, -0.9];
+/** The middle of the tray and the machine, stage-local; once the stage is turned a quarter it is the world point (0.265, 0.68, -0.9), and the camera looks at wherever the stage's turn puts it. */
+const BENCH_CENTRE: V3 = [-0.05, 0.08, 0.265];
+const benchTarget = (yaw: number): V3 => {
+  const round = (n: number): number => Math.round(n * 1e4) / 1e4;
+  const [sin, cos] = [Math.sin(yaw), Math.cos(yaw)];
+  return [round(STAGE_ORIGIN[0] + BENCH_CENTRE[0] * cos + BENCH_CENTRE[2] * sin), round(STAGE_ORIGIN[1] + BENCH_CENTRE[1]), round(STAGE_ORIGIN[2] - BENCH_CENTRE[0] * sin + BENCH_CENTRE[2] * cos)];
+};
 
 /**
  * The phone's camera: in front of the turned stage and well above it, looking at the middle of the tray and the machine through a long lens (2.5 m away, 18 degrees across
@@ -264,16 +278,28 @@ const PHONE_LENS = { distance: 2.5, fovDeg: 18 } as const;
  * How high the phone's camera stands over the table, degrees (90 is straight down), for each machine. The tray lies in front of the machine and the window is tall, so what
  * limits a machine's size is the height of the two together: a lower camera spends less of it on the table's depth and more on the machine. The authored landscape view is 33,
  * which shows every machine's sockets, so the Music Box and the Clock Tower stay within a few degrees of it; the Well and the Belfry go lower, 26, because they are tall and their sockets are on the
- * front of the tower; the mills lie flat and fill the width, so 40 shows them well.
+ * front of the tower; the mills lie flat and fill the width, so 40 shows them well. Saltwind's two stand with their gears on a panel (the Winch) or inside an open housing (the Lighthouse) that
+ * face the player: from high above, the Lighthouse's roof hides its works, so both go low, 30, like the authored view.
  */
-export const PHONE_PITCH_DEG: Readonly<Record<string, number>> = { well: 26, belfry: 26, music_box: 29, clock_tower: 31, windmill: 40, carousel: 40 };
+export const PHONE_PITCH_DEG: Readonly<Record<string, number>> = { well: 26, belfry: 26, music_box: 29, clock_tower: 31, windmill: 40, carousel: 40, winch: 30, lighthouse: 30 };
 const PHONE_PITCH_DEFAULT_DEG = 62;
-const phoneCamera = (pitchDeg: number): CameraPose => above(PORTRAIT_TARGET, pitchDeg, PHONE_LENS.distance, PHONE_LENS.fovDeg);
-export const PORTRAIT_CAMERA: CameraPose = phoneCamera(PHONE_PITCH_DEFAULT_DEG);
-const PHONE_CAMERAS: Readonly<Record<string, CameraPose>> = Object.fromEntries(Object.entries(PHONE_PITCH_DEG).map(([machine, pitch]) => [machine, phoneCamera(pitch)]));
+/**
+ * How far the stage is turned on a phone, degrees, for the machines that are not seen from the side (the others take the quarter turn, `PORTRAIT_YAW`). The quarter turn lines the tray
+ * up below the machine, but it shows a machine its flank. The Winch's gears turn on a panel that faces the player, so at a quarter turn the panel is edge-on and its gears are a stack of
+ * discs; at 65 the panel shows 40% of its width, enough to read the teeth, and the Winch still fills 55% of the window's width with the tray at its lower left. The Lighthouse's works sit
+ * behind an open front: at 20 that front is almost square on to the lens, the tray lies at its side, and the tower, which is what fills the height, stands over 40% of the window.
+ */
+export const PHONE_YAW_DEG: Readonly<Record<string, number>> = { winch: 65, lighthouse: 20 };
+const yawOf = (machine?: string): number => {
+  const deg = PHONE_YAW_DEG[machine ?? ''];
+  return deg === undefined ? PORTRAIT_YAW : (deg * Math.PI) / 180;
+};
+const phoneCamera = (pitchDeg: number, yaw: number): CameraPose => above(benchTarget(yaw), pitchDeg, PHONE_LENS.distance, PHONE_LENS.fovDeg);
+export const PORTRAIT_CAMERA: CameraPose = phoneCamera(PHONE_PITCH_DEFAULT_DEG, PORTRAIT_YAW);
+const PHONE_CAMERAS: Readonly<Record<string, CameraPose>> = Object.fromEntries(Object.entries(PHONE_PITCH_DEG).map(([machine, pitch]) => [machine, phoneCamera(pitch, yawOf(machine))]));
 
-/** How a phone held upright sees the race bench for `machine`: the stage turned a quarter, and the camera that suits the machine. */
-export const portraitView = (machine?: string): FramingView => ({ camera: PHONE_CAMERAS[machine ?? ''] ?? PORTRAIT_CAMERA, yaw: PORTRAIT_YAW });
+/** How a phone held upright sees the race bench for `machine`: the stage turned (a quarter, or the machine's own turn), and the camera that suits the machine. */
+export const portraitView = (machine?: string): FramingView => ({ camera: PHONE_CAMERAS[machine ?? ''] ?? PORTRAIT_CAMERA, yaw: yawOf(machine) });
 
 /**
  * "See Tockton" on a phone held upright. The stage stays unturned, as on a desktop, so the houses stand upright along the back of the street, and the camera is in front of

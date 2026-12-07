@@ -4,6 +4,7 @@ import {
   BENCH_BOX,
   MACHINE_TOP_M,
   PHONE_PITCH_DEG,
+  PHONE_YAW_DEG,
   PORTRAIT_CAMERA,
   PORTRAIT_DIAL_PX,
   PORTRAIT_DOCK_PX,
@@ -96,10 +97,13 @@ describe('benchFrame (the race bench in portrait)', () => {
   it('turns the stage a quarter so the key side runs away from the player, and looks at it from above and in front', () => {
     expect(PORTRAIT_YAW).toBeCloseTo(Math.PI / 2, 6);
     const pitchOf = (machine: string): number => {
-      const { camera } = portraitView(machine);
+      const { camera, yaw } = portraitView(machine);
       expect(camera.position[1]).toBeGreaterThan(camera.lookAt[1] + 0.5); // well above the bench
       expect(camera.position[2]).toBeGreaterThan(camera.lookAt[2]); // in front of it: the camera is on the player's side
-      expect(camera.lookAt).toEqual([0.265, 0.68, -0.9]); // the middle of the tray and the machine once the stage is turned: stage-local (-0.05, 0.08, 0.265)
+      // the middle of the tray and the machine once the stage is turned: stage-local (-0.05, 0.08, 0.265), which is (0.265, 0.68, -0.9) at a quarter turn
+      const centre = [STAGE_ORIGIN[0] - 0.05 * Math.cos(yaw) + 0.265 * Math.sin(yaw), STAGE_ORIGIN[1] + 0.08, STAGE_ORIGIN[2] + 0.05 * Math.sin(yaw) + 0.265 * Math.cos(yaw)];
+      camera.lookAt.forEach((v, i) => expect(v).toBeCloseTo(centre[i], 3));
+      if (yaw === PORTRAIT_YAW) expect(camera.lookAt).toEqual([0.265, 0.68, -0.9]);
       return (Math.atan2(camera.position[1] - camera.lookAt[1], camera.position[2] - camera.lookAt[2]) * 180) / Math.PI;
     };
     for (const machine of Object.keys(MACHINE_TOP_M)) expect(pitchOf(machine), machine).toBeCloseTo(PHONE_PITCH_DEG[machine] ?? 62, 0);
@@ -111,6 +115,18 @@ describe('benchFrame (the race bench in portrait)', () => {
     expect(portraitView('windmill').camera.fovDeg).toBe(portraitView('belfry').camera.fovDeg);
     expect(portraitView('windmill').camera.fovDeg).toBeLessThan(25); // a long lens: the near tray does not swell and shrink the machine behind it
     expect(portraitView('music_box').yaw).toBe(PORTRAIT_YAW);
+  });
+
+  it("shows Saltwind's two machines front-on: wound by hand, seen from a low camera, with the stage turned less than a quarter", () => {
+    for (const machine of ['winch', 'lighthouse']) {
+      expect(WOUND_BY_HAND.has(machine), machine).toBe(true); // the key is turned by hand: the wind dial rises over the dock, so the tray stops above it
+      expect(PHONE_PITCH_DEG[machine], machine).toBeLessThanOrEqual(32); // the Lighthouse's roof hides its works from high above
+      expect(portraitView(machine).yaw, machine).toBe((PHONE_YAW_DEG[machine] * Math.PI) / 180);
+      expect(portraitView(machine).yaw, machine).toBeLessThan(PORTRAIT_YAW); // the Winch's gear panel and the Lighthouse's open front face the lens, not the side
+      expect(portraitView(machine).yaw, machine).toBeGreaterThan(0); // and the tray still lies beside the machine, not behind it
+    }
+    expect(Object.keys(PHONE_YAW_DEG).sort()).toEqual(['lighthouse', 'winch']); // every other machine keeps the quarter turn
+    expect(portraitView('nonesuch').yaw).toBe(PORTRAIT_YAW);
   });
 
   it('knows the height of every machine that can be raced', () => {
