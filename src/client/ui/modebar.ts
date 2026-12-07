@@ -2,6 +2,7 @@
 // (P1.12), the town (P1.8), another player's build (P1.3) and the flourish tray (P1.2). It reads `RaceState` and the panes' `Session`, and every
 // mode has a plain way back to the score card. It holds no state of its own beyond "the player has already tapped Back".
 
+import { townName } from '../../shared/content/towns';
 import { DECOR_ITEMS, FLOURISH_ANCHORS } from '../../shared/lists';
 import type { RaceController, RaceState } from '../game/race';
 import { button, h, setEnabled, type Skins } from './dom';
@@ -35,6 +36,8 @@ export interface ModebarCtx {
   onToggle(active: boolean): void;
   /** Where "back to my score" goes: the score tab once there is a card, else the board. */
   home(): Tab;
+  /** The town this subreddit hosts (`init.settings?.town`): the town bar names it. Absent means Tockton. */
+  town?: unknown;
 }
 
 export interface Modebar {
@@ -143,8 +146,8 @@ export function createModebar(c: ModebarCtx): Modebar {
       actions.replaceChildren(leaveReplay);
     } else if (mode === 'town') {
       const tp = s.townPhase;
-      eyebrow.textContent = 'Tockton';
-      title.textContent = tp === 'loading' ? 'Opening the town' : tp === 'failed' ? 'The town would not open' : 'Tockton, awake';
+      eyebrow.textContent = townName(c.town);
+      title.textContent = tp === 'loading' ? 'Opening the town' : tp === 'failed' ? 'The town would not open' : `${townName(c.town)}, awake`;
       who.textContent = '';
       townLine.textContent =
         tp === 'loading' ? 'The streets are lighting up. This can take a moment.' : tp === 'failed' ? 'Your score card is safe. Try the town again later.' : 'Today’s machine has woken its district. Look around.';

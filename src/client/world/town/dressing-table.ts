@@ -140,35 +140,42 @@ export function footprintOf(item: DressingItem): Footprint {
 }
 
 /**
+ * ORs `bit` into every grid cell a rectangle touches: centre (`x`, `z`) and half sizes in town metres, turned by `yaw` radians. The cells within half a
+ * cell of the rectangle count, so a thin piece still wakes. `dressingGrid` stamps each row; Saltwind's quay pieces made of primitives stamp theirs.
+ */
+export function stampRect(grid: Uint16Array, x: number, z: number, halfW: number, halfD: number, yaw: number, bit: number): void {
+  const { x0, z0, cell, w, h } = DRESS_GRID;
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  const padW = halfW + cell / 2;
+  const padD = halfD + cell / 2;
+  const reachX = halfW * Math.abs(cos) + halfD * Math.abs(sin);
+  const reachZ = halfW * Math.abs(sin) + halfD * Math.abs(cos);
+  const i0 = Math.max(0, Math.floor((x - reachX - cell - x0) / cell));
+  const i1 = Math.min(w - 1, Math.ceil((x + reachX + cell - x0) / cell));
+  const j0 = Math.max(0, Math.floor((z - reachZ - cell - z0) / cell));
+  const j1 = Math.min(h - 1, Math.ceil((z + reachZ + cell - z0) / cell));
+  for (let j = j0; j <= j1; j++) {
+    for (let i = i0; i <= i1; i++) {
+      const dx = x0 + (i + 0.5) * cell - x;
+      const dz = z0 + (j + 0.5) * cell - z;
+      // into the piece's own frame (yaw turns the piece counter-clockwise seen from above: +Z towards +X at 90 degrees)
+      const lx = dx * cos - dz * sin;
+      const lz = dx * sin + dz * cos;
+      if (Math.abs(lx) <= padW && Math.abs(lz) <= padD) grid[j * w + i] |= bit;
+    }
+  }
+}
+
+/**
  * The wake-group grid (DRESS_GRID): the group bit of each item's `wakes` plot on every 5 mm cell its footprint touches. Built once
  * when the town is installed, from the table. Cells of different pieces that touch OR their bits.
  */
 export function dressingGrid(items: readonly DressingItem[] = DRESSING): Uint16Array {
-  const { x0, z0, cell, w, h } = DRESS_GRID;
-  const grid = new Uint16Array(w * h);
+  const grid = new Uint16Array(DRESS_GRID.w * DRESS_GRID.h);
   for (const item of items) {
     const n = DRESSING_NODES[item.node];
-    const bit = PLOT_WAKE_GROUP[item.wakes];
-    const yaw = rad(item.yawDeg);
-    const cos = Math.cos(yaw);
-    const sin = Math.sin(yaw);
-    const halfW = (n.widthCm * CM) / 2 + cell / 2;
-    const halfD = (n.depthCm * CM) / 2 + cell / 2;
-    const box = footprintOf(item);
-    const i0 = Math.max(0, Math.floor((box.minX - cell - x0) / cell));
-    const i1 = Math.min(w - 1, Math.ceil((box.maxX + cell - x0) / cell));
-    const j0 = Math.max(0, Math.floor((box.minZ - cell - z0) / cell));
-    const j1 = Math.min(h - 1, Math.ceil((box.maxZ + cell - z0) / cell));
-    for (let j = j0; j <= j1; j++) {
-      for (let i = i0; i <= i1; i++) {
-        const dx = x0 + (i + 0.5) * cell - item.x * CM;
-        const dz = z0 + (j + 0.5) * cell - item.z * CM;
-        // into the piece's own frame (yaw turns the piece counter-clockwise seen from above: +Z towards +X at 90 degrees)
-        const lx = dx * cos - dz * sin;
-        const lz = dx * sin + dz * cos;
-        if (Math.abs(lx) <= halfW && Math.abs(lz) <= halfD) grid[j * w + i] |= bit;
-      }
-    }
+    stampRect(grid, item.x * CM, item.z * CM, (n.widthCm * CM) / 2, (n.depthCm * CM) / 2, rad(item.yawDeg), PLOT_WAKE_GROUP[item.wakes]);
   }
   return grid;
 }

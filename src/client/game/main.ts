@@ -145,7 +145,7 @@ async function installRace(
   onPortrait(portrait);
   const stage = gameWorld.getSceneObject(STAGE_NODE_ID);
   const decor = stage ? new DecorBench({ stage, machine: init.challenge.machine, materials, keepAwake: () => budget.wake() }) : undefined;
-  townView = createTownView({ world: gameWorld, materials, budget, audio, refit: fitStand });
+  townView = createTownView({ world: gameWorld, materials, budget, audio, refit: fitStand, town: init.settings?.town });
   const controller = createRaceController({
     init,
     bench,

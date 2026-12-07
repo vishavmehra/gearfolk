@@ -61,8 +61,8 @@ async function load(): Promise<void> {
   try {
     const res = await fetch(day ? `/api/gazette?day=${encodeURIComponent(day)}` : '/api/gazette', { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(8000) });
     if (!res.ok) throw new Error(`gazette: ${res.status}`);
-    const { gazette } = (await res.json()) as GazetteResponse;
-    show(gazette ? renderGazette(gazette, mode) : renderPending());
+    const { gazette, town } = (await res.json()) as GazetteResponse;
+    show(gazette ? renderGazette(gazette, mode, town) : renderPending(town));
   } catch (err) {
     console.warn('gazette failed', err);
     show(renderError());

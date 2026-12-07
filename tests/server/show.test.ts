@@ -38,6 +38,14 @@ describe('the cron on the season’s last day', () => {
     expect(await fake.redis.get('show:1')).toBeUndefined();
   });
 
+  it('names the town the subreddit hosts on the show (Saltwind when the mod picked it)', async () => {
+    await seedSeason(3);
+    fake.settings.values.town = 'saltwind';
+    at(EVENING(LAST));
+    await call('POST', '/internal/cron/opening-night', {});
+    expect(sent()[0]!.msg.show.town).toBe('Saltwind');
+  });
+
   it('writes show:{S} and sends ONE message on the installation channel, 15 s ahead, with the top 8', async () => {
     await seedSeason(10);
     fake.reddit.snoovatars = { p1: 'https://i.example/p1.png', p3: 'https://i.example/p3.png', p2: 'throw' };

@@ -6,7 +6,8 @@ import type { DayKey } from '../api';
 export type { CheckResult, GrandBuildInput, SaboteurCheck, ScoreInput, TrayClasses } from './types';
 
 // The implementations live beside this file; this one is the contract the server and the client import.
-export { challengeFor, challengeFrom, startAssembly } from './challenge';
+export { challengeFor, challengeFrom, startAssembly, townOfMachine, townPool } from './challenge';
+export type { PoolOptions } from './challenge';
 export { checkBuild } from './check';
 export { scoreRun } from './score';
 // P2: the Sunday Grand Build (grand.ts).

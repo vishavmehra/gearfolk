@@ -6,11 +6,10 @@
 
 import { context, reddit, redis, settings } from '@devvit/web/server';
 import type { DayKey, LeagueData, LeagueRow, LeagueTown } from '../../shared/api';
-import { seasonDay } from '../../shared/season';
 import { guildScore } from './guild';
 import { TTL_USER } from './keys';
-import { seasonStart } from './post';
-import { addDays, isoWeek, today, weekDays } from './time';
+import { hostTown } from './settings';
+import { addDays, isoWeek, weekDays } from './time';
 
 /** The rows the Gazette shows. */
 const TOP = 10;
@@ -44,18 +43,8 @@ async function takesPart(join: boolean | undefined): Promise<boolean> {
   }
 }
 
-/** The town this installation hosts on `day`: the `town` mod setting when there is one (it is a select, so a list of one), else Tockton. `rotate` turns each season (the calendar in `shared/season`): odd Tockton, even Saltwind. */
-export async function hostedTown(day: DayKey = today()): Promise<LeagueTown> {
-  try {
-    const raw = await settings.get<unknown>('town');
-    const v = Array.isArray(raw) ? raw[0] : raw;
-    if (v === 'saltwind') return 'saltwind';
-    if (v === 'rotate') return seasonDay(day, await seasonStart()).season % 2 === 1 ? 'tockton' : 'saltwind';
-  } catch {
-    /* the setting may not exist yet, or may be unreadable: Tockton */
-  }
-  return 'tockton';
-}
+/** The town this installation hosts on `day` (default today): the `town` mod setting, read by the one resolver the race uses (`hostTown`, settings.ts). */
+export const hostedTown = (day?: DayKey): Promise<LeagueTown> => hostTown(day);
 
 /**
  * Adds `day`'s score to this subreddit's weekly total in the league. `totals` is every finisher's total for the day; the day's score is the guild formula

@@ -66,6 +66,7 @@ export interface MachineBlueprint extends SolverBlueprint {
   /** Stable id: a `MachineId` of the game core (`music_box`, `carousel`, `windmill`). Persisted in saves and gift links. */
   readonly id: string;
   readonly name: string;
+  town?: 'tockton' | 'saltwind';
   /** Bumped when the blueprint changes in a way an old save or gift link cannot mean (DATA §16). */
   readonly version: number;
   readonly sockets: readonly SocketDefinition[];

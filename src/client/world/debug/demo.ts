@@ -2,6 +2,7 @@
  * Desktop demo view (debug only): `/?debug&demo=music_box` (or `carousel`, `windmill`, `well`, `belfry`, `clock_tower`) skips the flow and
  * shows that finished machine running, so the way its parts work together can be watched in a plain browser window. `demo=town` puts all
  * six machines on their plots, awake and running, which is how the awake town's draw calls are measured (`window.__world.renderer.info`).
+ * `demo=saltwind` shows the harbour town (P2) with both of its districts awake; `&night` lights its lamps and `&asleep` leaves it frozen.
  *
  * It is not an animation of its own. The machine is the one the game builds (`buildMachine`), the speeds are the solver's
  * (`solveAssembly` at eight wind units), and the rig is stepped by the town runtime exactly as in play (`stepRig`). All this file
@@ -23,6 +24,7 @@ import type { Object3D, World } from '@iwsdk/core';
 import { AudioEngine, bindClockTowerAudio } from '../audio';
 import type { Challenge } from '../../../shared/api';
 import { getBlueprint, repairStart, solveAssembly } from '../../../shared/content/blueprints';
+import { plotOfMachine } from '../../../shared/content/towns';
 import { MACHINE_IDS, MACHINE_PLOT, PLOT_IDS } from '../../../shared/game/content';
 import type { MachineId } from '../../../shared/game/content';
 import { clockTowerEvents, startClockTower } from '../machines/clock-tower';
@@ -44,7 +46,9 @@ export const DEMO_MACHINES = ['music_box', 'carousel', 'windmill', 'well', 'belf
 export type DemoMachine = (typeof DEMO_MACHINES)[number];
 /** `?debug&demo=town`: every machine of the game on its own plot. */
 export const DEMO_TOWN = 'town';
-export type DemoRequest = DemoMachine | typeof DEMO_TOWN;
+/** `?debug&demo=saltwind`: the harbour town, built in code, with no machine on show. */
+export const DEMO_SALTWIND = 'saltwind';
+export type DemoRequest = DemoMachine | typeof DEMO_TOWN | typeof DEMO_SALTWIND;
 
 export const DEMO_HINT = 'Debug demo: the real solver is turning this machine. Drag to look around, scroll to zoom.';
 
@@ -53,8 +57,8 @@ export function demoRequest(search: string): DemoRequest | null {
   const params = new URLSearchParams(search);
   const wanted = params.get('demo');
   if (!params.has('debug') || wanted === null) return null;
-  if (wanted === DEMO_TOWN || (DEMO_MACHINES as readonly string[]).includes(wanted)) return wanted as DemoRequest;
-  console.warn(`[gearfolk] demo "${wanted}" has no finished machine in this build (try ${DEMO_MACHINES.join(', ')}, ${DEMO_TOWN}); starting the game.`);
+  if (wanted === DEMO_TOWN || wanted === DEMO_SALTWIND || (DEMO_MACHINES as readonly string[]).includes(wanted)) return wanted as DemoRequest;
+  console.warn(`[gearfolk] demo "${wanted}" has no finished machine in this build (try ${DEMO_MACHINES.join(', ')}, ${DEMO_TOWN}, ${DEMO_SALTWIND}); starting the game.`);
   return null;
 }
 
@@ -234,6 +238,7 @@ interface DemoLook {
  */
 const LOOKS: Readonly<Record<DemoRequest, DemoLook>> = {
   town: { elevationDeg: 30, closeness: 0.8 },
+  saltwind: { elevationDeg: 26, closeness: 0.8 },
   music_box: { elevationDeg: 38, closeness: 0.8 },
   carousel: { elevationDeg: 18, closeness: 0.95 },
   windmill: { elevationDeg: 14, closeness: 0.95 },
@@ -304,7 +309,7 @@ class Demo {
   }
 }
 
-const running = new WeakMap<World, Demo>();
+const running = new WeakMap<World, { update(dt: number): void }>();
 
 /** Steps the demo every frame, after the town (11) has stepped the machine. */
 export class DemoSystem extends createSystem({}) {
@@ -345,6 +350,24 @@ async function place(world: World, town: TownRuntime, materials: MaterialRegistr
   return rig.root;
 }
 
+/** The harbour town on its own: both districts woken (the machines' plots), night if asked, and the camera orbiting the quay. */
+function installSaltwindDemo(world: World, town: TownRuntime, budget: RenderBudget, params: URLSearchParams): void {
+  if (!params.has('asleep')) town.restore(['winch', 'lighthouse'].flatMap((m) => plotOfMachine(m) ?? []));
+  town.setNight(params.has('night'), true);
+  world.scene.updateMatrixWorld(true);
+  const box = new Box3().setFromObject(town.town.group);
+  const look = LOOKS.saltwind;
+  const view = new OrbitView(world, box.getCenter(new Vector3()), (box.getSize(new Vector3()).length() / 2) * look.closeness, (look.elevationDeg * Math.PI) / 180);
+  running.set(world, {
+    update(dt: number): void {
+      view.update(dt < MAX_FRAME_S ? dt : MAX_FRAME_S);
+      budget.wake();
+    },
+  });
+  world.registerSystem(DemoSystem, { priority: 12 });
+  budget.wake();
+}
+
 /**
  * Builds the finished machine, puts it where the game does, winds it with the real solver's result and starts the camera.
  * The caller (src/index.ts) switches the page to its preview mode.
@@ -352,8 +375,10 @@ async function place(world: World, town: TownRuntime, materials: MaterialRegistr
 export async function installDemo(world: World, materials: MaterialRegistry, texturesReady: Promise<void>, budget: RenderBudget, request: DemoRequest): Promise<void> {
   const audio = new AudioEngine();
   audio.installGestureUnlock(); // the melody sounds after the first click or key press
-  const town = await installTown(world, { registry: materials, audio, keepAwake: () => budget.wake() });
+  const params = new URLSearchParams(window.location.search);
+  const town = await installTown(world, { registry: materials, audio, keepAwake: () => budget.wake(), town: request === DEMO_SALTWIND ? 'saltwind' : undefined });
   await texturesReady;
+  if (request === DEMO_SALTWIND) return installSaltwindDemo(world, town, budget, params);
   // One machine, or the whole town: every machine of the game, each on its own plot.
   const ids: readonly MachineId[] = request === DEMO_TOWN ? MACHINE_IDS : [request];
   const fault = faultRequest(window.location.search);

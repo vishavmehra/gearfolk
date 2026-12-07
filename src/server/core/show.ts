@@ -1,16 +1,15 @@
 import { realtime, redis } from '@devvit/web/server';
 import type { JsonValue } from '@devvit/web/shared';
 import type { DayKey } from '../../shared/api';
+import { townName } from '../../shared/content/towns';
 import { seasonDay } from '../../shared/season';
 import { asShow, SHOW_CHANNEL, SHOW_LEAD_MS, SHOW_MS, SHOW_SEATS, SHOW_TTL_S } from '../../shared/show';
 import type { Show, ShowGuest, ShowMessage, ShowResponse } from '../../shared/show';
 import { snoovatars } from './gazette';
 import { seasonStart } from './post';
 import { seasonBoard } from './season';
+import { hostTown } from './settings';
 import { now, today } from './time';
-
-/** The town on the plaque. The town setting of the towns lane replaces this one line. */
-const townName = (): string => 'Tockton';
 
 /** `show:{S}`: the show of season `S` as JSON (two-day expiry), with the day it was made for and what made it, which the guard below reads. */
 const showKey = (season: number): string => `show:${season}`;
@@ -45,7 +44,7 @@ export async function startShow(source: ShowRecord['source']): Promise<StartResu
   const urls = await snoovatars(rows.map((r) => r.name).filter((name) => name !== 'anonymous')); // 'anonymous' is a placeholder, not an account to look up
   const top: ShowGuest[] = rows.map((r) => ({ name: r.name, ...(urls[r.name] ? { snoovatarUrl: urls[r.name]! } : {}) }));
   const sentAt = now();
-  const show: Show = { season, town: townName(), startAt: sentAt + SHOW_LEAD_MS, top };
+  const show: Show = { season, town: townName(await hostTown(day)), startAt: sentAt + SHOW_LEAD_MS, top };
   const key = showKey(season);
   await redis.set(key, JSON.stringify({ ...show, day, source } satisfies ShowRecord));
   await redis.expire(key, SHOW_TTL_S);

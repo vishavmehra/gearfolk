@@ -5,7 +5,7 @@ const cfg = JSON.parse(readFileSync(new URL('../../devvit.json', import.meta.url
   name: string;
   post: { entrypoints: Record<string, { entry: string; inline?: boolean }> };
   scheduler: { tasks: Record<string, { endpoint: string; cron?: string }> };
-  settings: { subreddit: Record<string, { type: string; label?: string; defaultValue: unknown; validationEndpoint?: string }> };
+  settings: { subreddit: Record<string, { type: string; label?: string; defaultValue: unknown; validationEndpoint?: string; options?: Array<{ label: string; value: string }>; helpText?: string }> };
 };
 
 describe('devvit.json (P1.11, P2)', () => {
@@ -28,5 +28,16 @@ describe('devvit.json (P1.11, P2)', () => {
 
   it('has a checkbox that lets the mods keep the subreddit out of the Town League, on by default', () => {
     expect(cfg.settings.subreddit.joinLeague).toMatchObject({ type: 'boolean', label: 'Join the cross-subreddit Town League', defaultValue: true });
+  });
+
+  it('has a town select: Tockton, Saltwind or rotate by season, Tockton by default (P2)', () => {
+    const town = cfg.settings.subreddit.town!;
+    expect(town.type).toBe('select');
+    expect(town.defaultValue).toBe('tockton');
+    expect(town.options?.map((o) => o.value)).toEqual(['tockton', 'saltwind', 'rotate']);
+    expect(town.options?.map((o) => o.label)).toEqual(['Tockton', 'Saltwind', 'Rotate by season']);
+    expect(town.options?.some((o) => o.value === town.defaultValue)).toBe(true);
+    expect(town.helpText).toBeTruthy();
+    expect(JSON.stringify(town)).not.toMatch(/https?:/); // no outbound link in a setting
   });
 });

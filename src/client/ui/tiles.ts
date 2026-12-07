@@ -1,6 +1,7 @@
 // The workshop tiles on the score card and the Board tab: the things to do once a run is finished. Each tile either opens a page of the sheet (ribbons,
 // Saboteur Saturday) or sends the bench somewhere (the top run's ghost, the town) and leaves a mode bar to come back from.
 
+import { townName } from '../../shared/content/towns';
 import { ApiError, api } from './api';
 import { button, h } from './dom';
 import { isFriday } from './format';
@@ -38,6 +39,9 @@ export const TILE_TEXT: Readonly<Record<TileId, { title: string; caption: string
   ribbons: { title: 'Ribbons gallery', caption: 'See how others solved it.' },
   saboteur: { title: 'Saboteur Saturday', caption: 'Design a fault, or vote.' },
 };
+
+/** The text of a tile; the town tile names the town this subreddit hosts ("See Saltwind"). */
+export const tileText = (id: TileId, town?: unknown): { title: string; caption: string } => (id === 'town' ? { ...TILE_TEXT.town, title: `See ${townName(town)}` } : TILE_TEXT[id]);
 
 export interface Tiles {
   el: HTMLElement;
@@ -106,7 +110,7 @@ export function createTiles(ctx: PaneCtx, openTab: (tab: Tab) => void): Tiles {
     });
     list.replaceChildren(
       ...ids.map((id) => {
-        const t = TILE_TEXT[id];
+        const t = tileText(id, init.settings?.town);
         const b = button('gf-tile', '', () => void run(id));
         b.append(h('strong', '', busy === id ? 'One moment…' : t.title), h('small', '', t.caption));
         b.setAttribute('aria-label', `${t.title}. ${t.caption}`);

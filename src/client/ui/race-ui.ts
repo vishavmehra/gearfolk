@@ -102,7 +102,8 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
       letterSeen = true;
       apply();
     },
-    init.isSaboteurDay ? init.saboteurCredit : undefined
+    init.isSaboteurDay ? init.saboteurCredit : undefined,
+    init.settings?.town
   );
   const sheet = createSheet(skins, ctrl, init, session, () => apply());
   const home = (): Tab => (state.card ? 'score' : 'board');
@@ -113,6 +114,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     open: (tab) => sheet.open(tab),
     home,
     onToggle: (active) => rootEl.classList.toggle('is-moding', active),
+    town: init.settings?.town,
   });
   const coach = createCoach(skins, hud.controls, () => rootEl.classList.toggle('is-coaching', !coach.el.hidden));
 
