@@ -17,6 +17,7 @@ import { shareView } from './share';
 import { createStatsPane } from './stats';
 import { store } from './storage';
 import { createTiles } from './tiles';
+import { neighbourLine } from './townsfolk';
 
 export type { Tab };
 
@@ -120,6 +121,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     ctrl.practiceAgain();
     sheet.close();
   });
+  const neighbour = neighbourLine(); // P1.9: the hint line a finisher may answer in a comment; no input, never required
   const scorePane = h(
     'div',
     'gf-pane',
@@ -132,7 +134,8 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     h('div', 'gf-share-block', shareBtn, shareNote),
     scoreTiles.el,
     guilds.nudge,
-    again
+    again,
+    neighbour
   );
 
   // ---- board pane
@@ -207,6 +210,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     const { rows, total: sum, pending } = pointsRows(card);
     standing.textContent = standingLine(card);
     standing.classList.toggle('slip--good', card.ranked);
+    neighbour.hidden = !card.ranked; // only a ranked finish counts as a finisher's tip
     timeLine.textContent = '';
     timeLine.append(h('span', '', 'Your time'), h('strong', '', formatTime(card.ms)));
     const fixNote = fixClassLine(card);
