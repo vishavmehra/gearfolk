@@ -17,7 +17,13 @@ PUBLISH='devvit'' publish'
 NOTICE_LINE="^THIRD_PARTY_NOTICES:[0-9]+:Copyright \\(c\\) ${HEADSET_A} Platforms, Inc\\. and affiliates\\.\$"
 
 files() { git ls-files -co --exclude-standard -z 2>/dev/null; }
-scan() { files | xargs -0 grep -nI "$@" 2>/dev/null; }
+# The diagram SVGs carry their fonts as base64, where any letter pair turns up. They are scanned with that data removed.
+scan() {
+  files | xargs -0 grep -nI "$@" 2>/dev/null | grep -vE '^diagrams/[^:]*\.svg:'
+  files | tr '\0' '\n' | grep -E '^diagrams/[^/]*\.svg$' | while IFS= read -r f; do
+    sed -E 's/base64,[A-Za-z0-9+\/=]+//g' "$f" | grep -nI "$@" | sed "s|^|$f:|"
+  done
+}
 
 {
   # 1 the old name, any spelling and case
