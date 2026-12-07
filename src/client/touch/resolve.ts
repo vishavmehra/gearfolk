@@ -25,6 +25,13 @@ export type Action =
   | { type: 'select'; partId: string; ref?: number }
   | { type: 'clear' };
 
+/**
+ * The bench's scroll (the checklist) is a plaque that lies flat on the paper at the machine's side, under the winding key's reach: it opens only from a tap on bare paper
+ * (nothing else is under the pointer), and a press that starts on it may still become a drag of the key or a part.
+ */
+const SCROLL = 'UI_Checklist';
+const isScroll = (h: Hit): boolean => h.kind === 'plaque' && h.name === SCROLL;
+
 /** When a part is chosen the sockets are what it is looking for, so they beat a part this much nearer; one that takes the part counts double, which sorts out sockets that overlap. */
 const SOCKET_BIAS_PX = 8;
 
@@ -37,14 +44,14 @@ const SOCKET_BIAS_PX = 8;
  */
 export function resolvePointer(hits: readonly Hit[], selected: string | null): Action {
   const plaque = nearest(
-    hits.filter((h): h is Extract<Hit, { kind: 'plaque' }> => h.kind === 'plaque'),
+    hits.filter((h): h is Extract<Hit, { kind: 'plaque' }> => h.kind === 'plaque' && !isScroll(h)),
     () => 0,
   );
   if (plaque) return { type: 'press', name: plaque.name };
 
   const candidates = hits.filter((h) => h.kind !== 'plaque' && (h.kind !== 'socket' || selected !== null));
   const best = nearest(candidates, (h) => (h.kind === 'socket' && selected !== null ? (h.fits === true ? -2 * SOCKET_BIAS_PX : -SOCKET_BIAS_PX) : 0));
-  if (!best) return { type: 'clear' };
+  if (!best) return hits.some((h) => isScroll(h) && h.distPx === 0) ? { type: 'press', name: SCROLL } : { type: 'clear' };
   switch (best.kind) {
     case 'key':
       return { type: 'wind', units: 1 };
@@ -86,7 +93,7 @@ export type DownTarget = { type: 'key'; partId: string; socket: string; ref?: nu
 
 /** The part or key a press that turns into a drag takes: the nearest part, a plaque or a socket alone takes nothing. */
 export function resolveDown(hits: readonly Hit[]): DownTarget {
-  if (hits.some((h) => h.kind === 'plaque' && h.distPx === 0)) return null;
+  if (hits.some((h) => h.kind === 'plaque' && h.distPx === 0 && !isScroll(h))) return null;
   const best = nearest(
     hits.filter((h): h is Extract<Hit, { kind: 'part' | 'key' }> => h.kind === 'part' || h.kind === 'key'),
     () => 0,

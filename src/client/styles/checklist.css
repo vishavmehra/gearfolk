@@ -1,0 +1,345 @@
+/* The repair checklist (ui/checklist.ts): a full-screen sheet of parchment over the bench. Built on tokens.css and the race panels' classes; the painted paper behind
+   it is the one the letter and the results sheet use. Big type, large rows, ink-struck steps, no scroll anywhere but inside the sheet's own body. */
+
+.gf-root .gf-ck {
+  align-items: stretch;
+  background: rgb(42 26 15 / 0.74);
+  padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left));
+}
+
+.gf-ck .gf-ck-sheet.paper {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 1040px;
+  height: 100%;
+  padding: 0;
+  box-shadow: 0 6px 0 var(--shadow);
+  animation: gf-rise 0.2s ease-out;
+}
+.gf-ck .gf-ck-sheet:focus {
+  outline: none;
+}
+.gf-ck :focus-visible {
+  outline: 3px solid var(--teal); /* lamp on cream is too faint to find a focus by */
+  outline-offset: 2px;
+}
+
+/* ---- head --------------------------------------------------------------------------------------------------------------------- */
+
+.gf-ck .gf-ck-head {
+  flex: none;
+  margin: 0;
+  padding: 26px 28px 10px;
+}
+.gf-ck-heading {
+  font-size: 2.125rem;
+}
+.gf-ck-head .gf-close {
+  margin-top: 2px;
+  background: var(--cream);
+}
+
+/* ---- body: the only part that scrolls, and only when the screen is short ------------------------------------------------------- */
+
+.gf-ck-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 0 28px 10px;
+}
+.gf-ck-foot {
+  flex: none;
+  padding: 4px 28px 26px;
+}
+.gf-ck .gf-ck-back {
+  width: 100%;
+  max-width: 440px;
+  margin: 6px auto 0;
+  display: flex;
+}
+
+.gf-ck-h {
+  margin: 16px 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 2px solid var(--teal);
+  color: var(--teal);
+  font: 400 1.5rem/1.15 var(--font-display);
+}
+
+/* The count: a brass seal, the figure in words, a ruled bar and the clock still running. */
+.gf-ck-count {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 6px 0 14px;
+}
+.gf-ck .gf-ck-seal {
+  width: 68px;
+  height: 68px;
+}
+.gf-ck-count-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+.gf-ck-count-text {
+  color: var(--walnut);
+  font: 700 1.625rem/1 var(--font-body);
+}
+.gf-ck-bar {
+  display: block;
+  height: 12px;
+  border: 2px solid var(--walnut);
+  border-radius: 7px;
+  background: var(--paper-shade);
+  overflow: hidden;
+}
+.gf-ck-bar-fill {
+  display: block;
+  width: 0;
+  height: 100%;
+  background: var(--teal);
+  transition: width 0.3s ease-out;
+}
+.gf-ck-clock-line {
+  color: var(--walnut);
+  font: 700 0.8125rem/1 var(--font-body);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.gf-ck-clock {
+  font-variant-numeric: tabular-nums;
+}
+.gf-ck-job {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+
+/* ---- the steps ---------------------------------------------------------------------------------------------------------------- */
+
+.gf-ck-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gf-ck-li {
+  border-bottom: 1px dotted var(--brass-dark);
+}
+.gf-ck-li:last-child {
+  border-bottom: 0;
+}
+.gf-ck-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 68px;
+  margin: 0;
+  padding: 13px 6px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+.gf-ck-step:active {
+  background: rgb(201 162 39 / 0.18);
+}
+.gf-ck-step:focus-visible {
+  outline-offset: -3px;
+}
+
+/* The numbered brass disc; crossed off it turns teal and a check is drawn in it. */
+.gf-ck-disc {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 3px solid var(--ink);
+  border-radius: 50%;
+  background: var(--brass);
+  color: var(--ink);
+  font: 700 1.125rem/1 var(--font-body);
+  transition:
+    background-color 0.2s ease-out,
+    color 0.2s ease-out;
+}
+.gf-ck-disc::after {
+  content: '';
+  position: absolute;
+  left: 13px;
+  top: 4px;
+  width: 9px;
+  height: 18px;
+  border: solid var(--cream);
+  border-width: 0 4px 4px 0;
+  transform: rotate(45deg) scale(0);
+  transition: transform 0.26s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.gf-ck-step.is-done .gf-ck-disc {
+  background: var(--teal);
+  color: transparent;
+}
+.gf-ck-step.is-done .gf-ck-disc::after {
+  transform: rotate(45deg) scale(1);
+}
+
+.gf-ck-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding-top: 1px;
+}
+.gf-ck-title {
+  font: 700 1.25rem/1.25 var(--font-body);
+}
+/* The hand-inked strike: two passes of ink, a little apart and not quite the same length, drawn left to right across every line of the words. */
+.gf-ck-ink {
+  background:
+    linear-gradient(var(--ink), var(--ink)) no-repeat 0 56% / 0 3px,
+    linear-gradient(rgb(42 26 15 / 0.85), rgb(42 26 15 / 0.85)) no-repeat 3% 70% / 0 2px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-size 0.36s ease-out;
+}
+.gf-ck-step.is-done .gf-ck-ink {
+  background-size:
+    100% 3px,
+    95% 2px;
+}
+.gf-ck-hint {
+  color: var(--walnut);
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+
+/* ---- the parts ---------------------------------------------------------------------------------------------------------------- */
+
+.gf-ck-parts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gf-ck-part {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 38px;
+  padding: 5px 0;
+  border-bottom: 1px dotted var(--brass-dark);
+  font-size: 1.0625rem;
+  line-height: 1.3;
+}
+.gf-ck-pn {
+  flex: none;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--brass-dark);
+  border-radius: 50%;
+  color: var(--walnut);
+  font: 700 0.75rem/1 var(--font-body);
+}
+
+/* ---- screens ------------------------------------------------------------------------------------------------------------------ */
+
+/* A phone held upright and a narrow window: the plaques along the top are three wide now, so they give up a few pixels of padding. */
+@media (max-width: 399px) {
+  .gf-top-right .gf-small {
+    padding: 0 9px;
+  }
+  .gf-ck .gf-ck-head,
+  .gf-ck-body,
+  .gf-ck-foot {
+    padding-left: 24px;
+    padding-right: 24px;
+  }
+}
+
+/* A roomy window: the steps are the main column, the count and the parts stand beside them, and the sheet is a tall page in the middle of the dark. All seven steps
+   are on a 1280 x 800 screen at once. */
+@media (min-width: 860px) {
+  .gf-ck .gf-ck-sheet.paper {
+    max-width: 1160px;
+  }
+  .gf-ck .gf-ck-head {
+    padding: 22px 44px 8px;
+  }
+  .gf-ck-heading {
+    font-size: 2.375rem;
+  }
+  .gf-ck-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas:
+      'main summary'
+      'main side';
+    gap: 0 40px;
+    align-items: start;
+    padding: 0 44px 12px;
+  }
+  .gf-ck-main {
+    grid-area: main;
+  }
+  .gf-ck-summary {
+    grid-area: summary;
+  }
+  .gf-ck-side {
+    grid-area: side;
+  }
+  .gf-ck-summary,
+  .gf-ck-side {
+    padding-left: 36px;
+    border-left: 2px dotted var(--brass-dark);
+    align-self: stretch;
+  }
+  .gf-ck-foot {
+    padding: 2px 44px 18px;
+  }
+  .gf-ck-main .gf-ck-h {
+    margin-top: 8px;
+  }
+  .gf-ck-step {
+    min-height: 64px;
+    padding: 10px 6px;
+  }
+  .gf-ck-title {
+    font-size: 1.375rem;
+  }
+  .gf-ck-hint {
+    font-size: 1rem;
+  }
+  .gf-ck-part {
+    font-size: 1.125rem;
+  }
+}
+
+/* A phone on its side: the head tightens so the first steps are on screen at once. */
+@media (max-height: 520px) {
+  .gf-ck .gf-ck-head {
+    padding-top: 16px;
+  }
+  .gf-ck-heading {
+    font-size: 1.75rem;
+  }
+  .gf-ck-foot {
+    padding-bottom: 14px;
+  }
+}

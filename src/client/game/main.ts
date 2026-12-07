@@ -81,6 +81,8 @@ let townView: TownView | null = null;
 let touch: Touch | undefined;
 /** Told whenever the bench is turned or turned back (the race's flow UI hides its 3D run sign and the blueprint sheet while it is turned). */
 let onPortrait: ((portrait: boolean) => void) | null = null;
+/** Told when the scroll on the bench is tapped: the page's own panel opens the full-screen repair checklist (set once the panels are mounted). */
+let onChecklist: (() => void) | null = null;
 
 /** Frames the 2D view: the workbench, in the part of the window the panels leave free (the top of the page held upright, see `benchInsets`). */
 function fitStand(): void {
@@ -143,6 +145,7 @@ async function installRace(
     townScale: () => gameWorld.getSystem(StageSystem)?.townScale ?? 1,
     materials,
     onEvent: (event) => {
+      if (event.type === 'checklist') return onChecklist?.();
       onPrefsEvent(event);
       gameplay.onFlow(event);
     },
@@ -256,6 +259,11 @@ try {
     // The panels first: the controller replays its current state to a panel that subscribes, and its first state is `loading`.
     const panels = mountRaceUi(document.body, controller, init);
     bench.onWind(panels.setWind);
+    // The scroll on the bench shows the checklist's steps in large type and opens the full sheet when tapped; what is crossed off there is struck on the scroll too.
+    onChecklist = panels.openChecklist;
+    const showSteps = (): void => gameplay.ui.setChecklist(panels.checklistView());
+    panels.onChecklist(showSteps);
+    showSteps();
     // Then the finger: tap, drag and wind on the bench, reported on the command bus the controller counts from. The HUD's Run, X-ray and Helper medallions go
     // through the controller to the same plaques, so every route to a command ends on that one bus.
     const view: BenchView = { sockets: () => gameplay.benchSockets(), pressables: () => gameplay.ui.pressables() };

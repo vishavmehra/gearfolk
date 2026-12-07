@@ -204,6 +204,125 @@ export function paintBlueprint(ctx: Ctx, w: number, h: number, title: string, sl
   });
 }
 
+/** What the bench's scroll shows in a race: the day's steps in a few large words each, crossed off as the player crosses them on the full sheet. Structurally the DOM checklist's `ChecklistFace`. */
+export interface ChecklistFace {
+  readonly heading: string;
+  readonly rows: ReadonlyArray<{ readonly label: string; readonly done: boolean }>;
+  /** The small plaque at the foot: what a tap does ("Tap to open"). */
+  readonly cue: string;
+}
+
+/** The smallest a label is drawn on the scroll, in the design's 448 px width (the scroll's texture is scaled up from it): about 4 mm at 4000 px per metre. */
+export const SCROLL_TEXT_MIN = 24;
+
+/**
+ * The scroll lying on the bench in a race: a title, one big row per step (a brass numbered disc, or a teal check with the words struck through in ink once it
+ * is crossed off), and at the foot the count and a "Tap to open" plaque. Fewer, larger rows than the blueprint list it replaces: the whole list is on the
+ * full sheet. Drawn in a 448 x 600 design space scaled to `w`, on a clear canvas (the sheet's own paper shows through).
+ */
+export function paintChecklistScroll(ctx: Ctx, w: number, h: number, face: ChecklistFace): void {
+  ctx.clearRect(0, 0, w, h);
+  const s = w / 448;
+  const H = h / s;
+  const done = face.rows.filter((r) => r.done).length;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.fillStyle = PALETTE.teal;
+  const t = fitText(measureWith(ctx, 400, FONT_DISPLAY), face.heading, (448 - 60) * s, 56 * s, 42 * s, 24 * s, 1.1);
+  ctx.font = font(400, t.size, FONT_DISPLAY);
+  ctx.fillText(t.lines[0] ?? '', w / 2, 38 * s);
+  ctx.strokeStyle = PALETTE.teal;
+  ctx.lineWidth = 3 * s;
+  for (const y of [70, 76]) {
+    ctx.beginPath();
+    ctx.moveTo(30 * s, y * s);
+    ctx.lineTo(w - 30 * s, y * s);
+    ctx.stroke();
+    ctx.lineWidth = 1.5 * s;
+  }
+  const top = 92;
+  const foot = 70;
+  const pitch = Math.min(70, (H - top - foot) / Math.max(1, face.rows.length));
+  const measure = measureWith(ctx, 700);
+  const x0 = 80 * s;
+  const fits = face.rows.map((row) => fitText(measure, row.label, w - x0 - 16 * s, pitch * s, Math.round(pitch * 0.62) * s, SCROLL_TEXT_MIN * s, 1.1));
+  const size = Math.min(...fits.map((f) => f.size)); // one size for every row: the longest line sets it
+  face.rows.forEach((row, i) => {
+    const y = (top + pitch * (i + 0.5)) * s;
+    const r = pitch * 0.34 * s;
+    ctx.beginPath();
+    ctx.arc(42 * s, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = row.done ? PALETTE.teal : PALETTE.brass;
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 2 * s;
+    ctx.stroke();
+    if (row.done) {
+      ctx.strokeStyle = PALETTE.cream;
+      ctx.lineWidth = 4.5 * s;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(42 * s - r * 0.45, y + r * 0.02);
+      ctx.lineTo(42 * s - r * 0.1, y + r * 0.38);
+      ctx.lineTo(42 * s + r * 0.5, y - r * 0.36);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = PALETTE.ink;
+      ctx.font = font(700, Math.round(pitch * 0.44 * s));
+      ctx.fillText(String(i + 1), 42 * s, y + s);
+    }
+    const text = fits[i].lines[0] ?? '';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = row.done ? PALETTE.walnut : PALETTE.ink;
+    ctx.font = font(700, size);
+    ctx.fillText(text, x0, y + s);
+    if (row.done) {
+      // The hand-inked strike: two passes a little apart, each a shallow wave, both reaching past the words.
+      const width = Math.min(w - x0 - 10 * s, measure(size)(text) + 14 * s);
+      ctx.strokeStyle = PALETTE.ink;
+      ctx.lineCap = 'round';
+      [{ dy: -0.04, lw: 3.4, from: 0 }, { dy: 0.1, lw: 2.2, from: 6 }].forEach((pass, k) => {
+        ctx.lineWidth = pass.lw * s;
+        ctx.beginPath();
+        ctx.moveTo(x0 - 6 * s + pass.from * s, y + pass.dy * pitch * s);
+        const steps = 6;
+        for (let j = 1; j <= steps; j++) {
+          const x = x0 - 6 * s + pass.from * s + (width * j) / steps;
+          ctx.lineTo(x, y + pass.dy * pitch * s + Math.sin(j * 2.3 + i + k * 1.7) * 1.8 * s);
+        }
+        ctx.stroke();
+      });
+    }
+    ctx.textAlign = 'center';
+  });
+  // The foot: how many are crossed off, and the plaque that says a tap opens the full sheet.
+  const fy = (H - foot / 2 + 4) * s;
+  ctx.strokeStyle = PALETTE.teal;
+  ctx.lineWidth = 2 * s;
+  ctx.beginPath();
+  ctx.moveTo(30 * s, (H - foot + 4) * s);
+  ctx.lineTo(w - 30 * s, (H - foot + 4) * s);
+  ctx.stroke();
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.ink;
+  ctx.font = font(700, 26 * s);
+  ctx.fillText(`${done} of ${face.rows.length} done`, 34 * s, fy);
+  ctx.font = font(700, 22 * s);
+  const cw = ctx.measureText(face.cue).width + 36 * s;
+  const ch = 38 * s;
+  ctx.fillStyle = PALETTE.brass;
+  roundedRect(ctx, w - 30 * s - cw, fy - ch / 2, cw, ch, ch * 0.3);
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 2.5 * s;
+  roundedRect(ctx, w - 30 * s - cw + 4 * s, fy - ch / 2 + 4 * s, cw - 8 * s, ch - 8 * s, ch * 0.22);
+  ctx.stroke();
+  ctx.fillStyle = PALETTE.ink;
+  ctx.textAlign = 'center';
+  ctx.fillText(face.cue, w - 30 * s - cw / 2, fy + s);
+}
+
 export interface ChoiceFace {
   readonly copy: DifficultyCopy;
   /** The "Recommended" tag. */
