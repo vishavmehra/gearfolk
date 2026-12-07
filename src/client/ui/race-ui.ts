@@ -15,6 +15,7 @@ import { createHud, type ControlId } from './hud';
 import { createLetter } from './letter';
 import { createModebar } from './modebar';
 import type { Session, Tab } from './pane';
+import { prefs as sharedPrefs, type PrefsStore } from './prefs';
 import { createSheet } from './sheet';
 import { createTownsfolk } from './townsfolk';
 
@@ -39,9 +40,9 @@ const HINT_MS = 3200;
 
 /**
  * Mounts the panels into `root` (any element; the panels are fixed-position and let taps through to the 3D canvas except where a control
- * stands). Returns the handle. `init` is the `/api/init` answer: the letter, the viewer, the board.
+ * stands). Returns the handle. `init` is the `/api/init` answer: the letter, the viewer, the board. `prefs` is where the sheet's Settings group reads and writes Vibration and Town lights.
  */
-export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitResponse): RaceUiHandle {
+export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitResponse, prefs: PrefsStore = sharedPrefs): RaceUiHandle {
   const skins = new Skins();
   let state: RaceState = { phase: 'loading', elapsedMs: 0, status: null, canFinish: false, xray: false, ranked: false };
   let receivedAt = performance.now();
@@ -105,7 +106,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     init.isSaboteurDay ? init.saboteurCredit : undefined,
     init.settings?.town
   );
-  const sheet = createSheet(skins, ctrl, init, session, () => apply());
+  const sheet = createSheet(skins, ctrl, init, session, () => apply(), prefs);
   const home = (): Tab => (state.card ? 'score' : 'board');
   const modebar = createModebar({
     ctrl,

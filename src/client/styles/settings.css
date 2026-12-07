@@ -1,0 +1,93 @@
+/* The Settings group on the results sheet (ui/settings.ts): a ruled disclosure at the foot of the paper, walnut ink on cream, the switch the flair opt-in uses, and a
+   three-way choice drawn like the reminder toggle (a walnut outline; the chosen one teal and cream). Nothing here is smaller than the 44 px tap. */
+.gf-settings {
+  margin-top: 12px;
+  border-top: 2px solid rgb(91 58 36 / 0.3);
+  color: var(--walnut);
+}
+.gf-settings :focus-visible {
+  outline-color: var(--teal); /* the lamp ring is faint on cream paper */
+}
+.gf-set-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--tap);
+  font: 700 0.9375rem/1.2 var(--font-body);
+  cursor: pointer;
+  list-style: none;
+  touch-action: manipulation;
+}
+.gf-set-summary::-webkit-details-marker {
+  display: none;
+}
+/* A brass-dark chevron that turns when the group is open. */
+.gf-set-summary::after {
+  content: '';
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-right: 6px;
+  border-right: 3px solid var(--brass-dark);
+  border-bottom: 3px solid var(--brass-dark);
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 0.15s ease-out;
+}
+.gf-settings[open] > .gf-set-summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.gf-set-block {
+  padding: 4px 0 10px;
+}
+.gf-set-block + .gf-set-block {
+  border-top: 1px dotted rgb(91 58 36 / 0.45);
+  padding-top: 10px;
+}
+.gf-set-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.gf-set-label {
+  font: 700 0.9375rem/1.2 var(--font-body);
+}
+.gf-set-hint {
+  margin: 2px 0 0;
+  color: var(--walnut);
+  font-size: 0.8125rem;
+  line-height: 1.35;
+  text-wrap: balance;
+}
+.gf-set-choices {
+  display: flex;
+  margin-top: 6px;
+}
+.gf-set-choice {
+  flex: 1;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  margin: 0 0 0 -2px;
+  padding: 8px 6px;
+  border: 2px solid var(--walnut);
+  border-radius: 0;
+  background: transparent;
+  color: var(--walnut);
+  font: 700 0.9375rem/1.2 var(--font-body);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.gf-set-choice:first-child {
+  margin-left: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+}
+.gf-set-choice:last-child {
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+.gf-set-choice[aria-pressed='true'] {
+  position: relative; /* its border sits over the neighbour's */
+  border-color: var(--teal);
+  background: var(--teal);
+  color: var(--cream);
+}

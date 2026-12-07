@@ -30,6 +30,7 @@ import { benchFrame, benchPortrait, benchView, townFrame, townView as townViewOf
 import { installFlowUi } from '../world/ui/index.js';
 import { commandClock, installTouch } from '../touch/index.js';
 import type { BenchView, Touch } from '../touch/index.js';
+import { prefs } from '../ui/prefs.js';
 import { mountRaceUi } from '../ui/race-ui.js';
 import { playFanfare, watchShow } from '../show/index.js';
 import { getBlueprint } from '../../shared/content/blueprints/index.js';
@@ -39,6 +40,7 @@ import { benchPortOf, type RaceBench } from './bench.js';
 import { buzzOnCommands, createHaptics } from './haptics.js';
 import { watchBoard } from './live-board.js';
 import { benchProbe } from './probe.js';
+import { linkPrefs } from './prefs-link.js';
 import { createRaceController, type RaceControllerHandle } from './race.js';
 import { createTownView, type TownView } from './town-view.js';
 import { townLightsHour } from './town-lights.js';
@@ -128,6 +130,7 @@ async function installRace(
   const session = new GameSession({ storage: null });
   session.beginRace();
   session.setSetting('easySnap', true); // touch first: a part released near its socket seats
+  const onPrefsEvent = linkPrefs(session, prefs); // Vibration and Town lights start from what the player stored, and follow the sheet's Settings group and Pause
   installInteraction(gameWorld, { easySnap: true, gazeMode: false, level: 'standard' });
   const audio = new AudioEngine();
   audio.installGestureUnlock();
@@ -139,7 +142,10 @@ async function installRace(
     race: true,
     townScale: () => gameWorld.getSystem(StageSystem)?.townScale ?? 1,
     materials,
-    onEvent: (event) => gameplay.onFlow(event),
+    onEvent: (event) => {
+      onPrefsEvent(event);
+      gameplay.onFlow(event);
+    },
   });
   installGameplay(gameWorld, gameplay);
   const bench = { ...benchPortOf(gameplay), keepAwake: () => budget.wake() };
