@@ -13,6 +13,7 @@ import type {
   TownResponse,
 } from '../../src/shared/api';
 import { challengeFor, checkBuild, grandChallenge } from '../../src/shared/race';
+import { ENCORE_HELPER_MS, ENCORE_STAGES, ENCORE_WRONG_RUN_MS, encorePlan } from '../../src/shared/race/encore';
 import { SALTWIND_LETTERS } from '../../src/shared/content/saltwind-letters';
 import type { TownId } from '../../src/shared/content/towns';
 
@@ -88,6 +89,30 @@ const gazette: GazetteData = {
   townTeaser: 'The carousel has begun to hum in its sleep.',
 };
 
+/** The Encore board the stub serves, and the time its stage 3 answers for a clean attempt (it sits at rank 3 on the board). */
+const ENCORE_STUB_MS = 91_500;
+const encoreRows = [
+  { rank: 1, name: 'brassfox', ms: 64_000 },
+  { rank: 2, name: 'tickwalnut', ms: 80_000 },
+  { rank: 3, name: 'tester', ms: ENCORE_STUB_MS },
+];
+
+/**
+ * What `POST /api/encore/stage` answers: the real checker judges the build against the day's own Encore stage (as the server does), so a wrong build is refused (422)
+ * and the game's builds are held to the same rule. The third stage ends the attempt, with a fixed time plus the penalties the page named.
+ */
+function encoreStageAnswer(opts: FixtureOptions, body: { stage?: number; build?: Record<string, string>; wrongRuns?: number; helpers?: number } | undefined): { status: number; json: unknown } {
+  const day = opts.day ?? DEFAULT_DAY;
+  const plan = encorePlan(opts.grand ? grandChallengeOf(day) : challengeOf(day));
+  const n = body?.stage;
+  if (!plan || typeof n !== 'number' || n < 1 || n > ENCORE_STAGES) return { status: 409, json: { error: 'there is no such Encore stage' } };
+  const checked = checkBuild(plan[n - 1].challenge, body?.build ?? {});
+  if (!checked.ok) return { status: 422, json: { error: 'that build does not run', reason: checked.reason } };
+  if (n < ENCORE_STAGES) return { status: 200, json: { stage: n, done: false } };
+  const ms = ENCORE_STUB_MS + (body?.wrongRuns ?? 0) * ENCORE_WRONG_RUN_MS + (body?.helpers ?? 0) * ENCORE_HELPER_MS;
+  return { status: 200, json: { stage: n, done: true, ms, best: ms, rank: 3, improved: true } };
+}
+
 /** The answer for each endpoint, keyed exactly like `ApiEndpoints`. A P1/P2 endpoint with no answer here is a 404 until its lane adds one. */
 function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoints[K]['res'] } {
   const DAY = opts.day ?? (opts.grand ? GRAND_DAY : DEFAULT_DAY);
@@ -119,6 +144,8 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
     'POST /api/guild': { guild: 'brass' },
     'GET /api/tip': { tip: opts.tip ?? null },
     'GET /api/show': { show: null, now: Date.now() }, // no opening night unless a spec stubs one (tests/e2e/show.e2e.ts)
+    'POST /api/encore/start': { ranked: opts.loggedIn, startedAt: 1_765_000_100_000 },
+    'GET /api/encore/board': { day: DAY, racers: 3, rows: encoreRows, me: { rank: 3, name: 'tester', ms: ENCORE_STUB_MS } },
     'GET /api/stats': { season: 1, daysRaced: 3, seasonTotal: 1_900, best: 740, longestStreak: 3, last14: Array(14).fill(false) },
   };
 }
@@ -139,6 +166,11 @@ export async function installApiFixture(page: Page, opts: FixtureOptions = { log
     const url = new URL(req.url());
     const key = `${req.method()} ${url.pathname}` as keyof ApiEndpoints;
     log.calls.push({ key, body: req.postDataJSON() ?? undefined });
+    if (key === 'POST /api/encore/stage') {
+      const answer = encoreStageAnswer(opts, req.postDataJSON() ?? undefined);
+      await route.fulfill({ status: answer.status, contentType: 'application/json', body: JSON.stringify(answer.json) });
+      return;
+    }
     if (!(key in table)) {
       await route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: `no fixture for ${key}` }) });
       return;

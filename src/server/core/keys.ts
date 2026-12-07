@@ -36,4 +36,6 @@ export const k = {
   sabu: (sat: DayKey, uid: string) => `sabu:${sat}:${uid}`, // designer uid -> '1' for each vote this voter cast (P2)
   tip: (d: DayKey) => `tip:${d}`, // the day's townsfolk tip as JSON, cached for TIP_TTL seconds (P1.9)
   sabPick: (sat: DayKey) => `sabpick:${sat}`, // JSON of the chosen design and its challenge (P2)
+  enc: (d: DayKey) => `enc:${d}`, // uid -> the player's best Encore time that day, milliseconds (Encore)
+  encRun: (d: DayKey, uid: string) => `encrun:${d}:${uid}`, // the player's current Encore attempt: start, stage, wrong, helpers, ms (Encore)
 } as const;

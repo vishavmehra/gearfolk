@@ -5,6 +5,7 @@
 import type { MachineId, RepairSymptom } from './game/content';
 import type { BadgeId } from './lists';
 import type { TownId } from './content/towns';
+import type { EncoreBoardResponse, EncoreStageRequest, EncoreStageResponse, EncoreStartResponse } from './encore-api';
 import type { ShowResponse } from './show';
 
 /** A UTC calendar day, `YYYY-MM-DD`. */
@@ -665,4 +666,7 @@ export interface ApiEndpoints {
   'GET /api/tip': { req: { day?: DayKey }; res: TipResponse };
   'GET /api/show': { req: void; res: ShowResponse };
   'POST /api/remind': { req: RemindRequest; res: RemindResponse };
+  'POST /api/encore/start': { req: void; res: EncoreStartResponse };
+  'POST /api/encore/stage': { req: EncoreStageRequest; res: EncoreStageResponse };
+  'GET /api/encore/board': { req: { day?: DayKey }; res: EncoreBoardResponse };
 }

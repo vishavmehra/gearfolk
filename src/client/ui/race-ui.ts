@@ -6,10 +6,12 @@ import '../styles/race-ui.css';
 import '../styles/panes.css';
 
 import type { BoardRow, InitResponse, Live } from '../../shared/api';
+import type { EncoreAware } from '../game/encore';
 import type { RaceController, RaceState } from '../game/race';
 import { api } from './api';
 import { createCoach } from './coach';
 import { h, Skins } from './dom';
+import { createEncoreCard } from './encore-ui';
 import { displayMs } from './format';
 import { createHud, type ControlId } from './hud';
 import { createLetter } from './letter';
@@ -62,6 +64,23 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     apply();
   };
 
+  // Encore: the panels read the race controller with an Encore in front of it (`withEncore`); the stage plaque's label says one is on.
+  const encore = (ctrl as EncoreAware<RaceController>).encore;
+  const encoreOn = (): boolean => state.stage?.label !== undefined;
+  let leaveArmed = false;
+  /** Leaving costs the attempt, so it takes two taps. */
+  function leaveEncore(): void {
+    if (!encore) return;
+    if (leaveArmed) {
+      leaveArmed = false;
+      encore.close();
+      return;
+    }
+    leaveArmed = true;
+    window.setTimeout(() => (leaveArmed = false), HINT_MS);
+    flashHint('Tap Leave again to give up this Encore.');
+  }
+
   const press = (id: ControlId): void => {
     if (id === 'run') ctrl.run();
     else if (id === 'xray') ctrl.toggleXray();
@@ -86,7 +105,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
   const session: Session = { decorOpen: false };
   const hud = createHud(skins, init.user !== null, typeof ctrl.armDecor === 'function', {
     press,
-    letter: () => letter.open(false),
+    letter: () => (encoreOn() ? leaveEncore() : letter.open(false)), // the Letter plaque reads Leave while an Encore is on
     board: () => sheet.open('board'),
     results: () => sheet.open('score'),
     flourish: () => modebar.openDecor(),
@@ -121,7 +140,9 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
 
   const townsfolk = createTownsfolk(init.postDay, () => api('GET /api/tip', { day: init.postDay }));
 
-  const rootEl = h('div', 'gf-root', hud.el, coach.el, townsfolk.el, modebar.el, letter.el, sheet.el);
+  const encoreCard = encore ? createEncoreCard(skins, init, encore, () => sheet.open('board')) : null;
+
+  const rootEl = h('div', 'gf-root', hud.el, coach.el, townsfolk.el, modebar.el, letter.el, ...(encoreCard ? [encoreCard.el] : []), sheet.el);
   root.append(rootEl);
 
   /** The state the HUD draws: once the letter is dismissed, a stalled `letter` phase counts as the first working phase. */
@@ -131,10 +152,10 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     hud.setClock(displayMs(state, receivedAt, performance.now()));
     sheet.setState(state);
     modebar.setState(state);
-    townsfolk.setState(state);
+    townsfolk.setState(encoreOn() ? { ...state, phase: 'finished' } : state); // the day's tip is about the day's fault, not an Encore's
     const playing = shown.phase === 'diagnose' || shown.phase === 'fixing' || shown.phase === 'runsTrue';
     // The coach marks teach the repair ("find the part that is wrong"); a Grand Build has the plaque and the hint line for that.
-    if (letterSeen && playing && !letter.isOpen() && !sheet.isOpen() && init.challenge.grand === undefined) coach.start();
+    if (letterSeen && playing && !letter.isOpen() && !sheet.isOpen() && init.challenge.grand === undefined && !encoreOn()) coach.start();
     coach.observe(state);
   }
 
@@ -145,7 +166,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     receivedAt = performance.now();
     if (!letterSeen && !letter.isOpen() && s.phase !== 'loading' && s.phase !== 'finished') letter.open(true);
     apply();
-    const finished = s.phase === 'finished' && s.card !== undefined;
+    const finished = s.phase === 'finished' && s.card !== undefined && s.stage?.label === undefined; // an Encore's own end has its own card
     if (finished && !wasFinished) sheet.open('score');
     wasFinished = finished;
   }
@@ -166,6 +187,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
       window.clearInterval(tick);
       window.clearTimeout(hintTimer);
       sheet.dispose();
+      encoreCard?.dispose();
       modebar.dispose();
       townsfolk.dispose();
       coach.dispose();

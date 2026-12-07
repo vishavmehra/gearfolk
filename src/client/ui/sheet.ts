@@ -9,6 +9,7 @@ import type { RaceController, RaceState } from '../game/race';
 import { api, ApiError } from './api';
 import { button, h, PAPER_INSET, setEnabled, type Skins } from './dom';
 import { boardView, fixClassLine, formatTime, liveLine, MACHINE_TITLES, originalityNote, pointsRows, standingLine, styleHint } from './format';
+import { createEncorePanes } from './encore-panes';
 import { createGuildKit } from './guild';
 import { createTip, type Pane, type PaneCtx, type Session, type Tab } from './pane';
 import { createRemind } from './remind';
@@ -81,6 +82,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     open: (next) => sheet.open(next),
   };
   const guilds = createGuildKit(pctx, (next) => sheet.open(next));
+  const encorePanes = createEncorePanes(pctx); // the Encore offer (Score) and the Encore board (Board)
   const panes: Partial<Record<Tab, Pane>> = {
     guild: guilds.pane,
     stats: createStatsPane(pctx),
@@ -135,6 +137,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     total,
     pendingBox,
     h('div', 'gf-share-block', shareBtn, shareNote),
+    encorePanes.offer,
     scoreTiles.el,
     guilds.nudge,
     createRemind(me),
@@ -148,7 +151,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
   const noteEl = h('p', 'gf-note', '');
   const boardTiles = createTiles(pctx, (next) => sheet.open(next));
   const boardTip = createTip('board', 'Tap Guilds to race under a colour, or Season to see your calendar. Finish a run to open the ribbons gallery and the top run.');
-  const boardPane = h('div', 'gf-pane', liveEl, list, noteEl, boardTiles.el, boardTip);
+  const boardPane = h('div', 'gf-pane', liveEl, list, noteEl, encorePanes.board, boardTiles.el, boardTip);
 
   // ---- the other panes
   const pageHost = h('div', 'gf-pages');
@@ -333,6 +336,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     drawFlair();
     scoreTiles.refresh();
     boardTiles.refresh();
+    encorePanes.refresh();
   }
 
   // ---- actions
@@ -411,6 +415,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
       stopPoll();
       if (next === 'board') {
         void refreshBoard();
+        encorePanes.loadBoard();
         poll = window.setInterval(() => void refreshBoard(), POLL_MS);
       }
       panes[next]?.show();
@@ -438,6 +443,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     dispose() {
       stopPoll();
       settings.dispose();
+      encorePanes.dispose();
       for (const p of Object.values(panes)) p?.dispose();
     },
   };

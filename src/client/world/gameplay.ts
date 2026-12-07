@@ -1020,8 +1020,8 @@ export class Gameplay {
     race.ready = null;
   }
 
-  /** Takes the machine off and sets today's repair out again, for another, unranked go. */
-  async resetRace(): Promise<void> {
+  /** Takes the machine off and sets today's repair out again, for another, unranked go. With `next` it sets that challenge out instead (an Encore stage: the same machine with another fault; the race keeps it until the next reset). */
+  async resetRace(next?: Challenge): Promise<void> {
     const race = this.race;
     if (!race) return;
     if (race.rig) {
@@ -1036,7 +1036,14 @@ export class Gameplay {
     this.session.beginRace();
     this.ui.setWind(0, MAX_WIND_UNITS);
     this.ui.clearResult();
+    if (next) this.race = { challenge: next, plan: null, rig: null, ready: null, settle: 0 };
     await this.buildRace();
+  }
+
+  /** Starts fetching the parts of `challenge` (an Encore stage's tray) so that the stage opens without waiting on them. */
+  warmRace(challenge: Challenge): void {
+    const blueprint = getBlueprint(challenge.machine);
+    if (blueprint) this.loader.preload(machineAssetIds(blueprint, [challenge.faultyPartId, ...challenge.tray.map((t) => t.partId)]));
   }
 
   /** A Grand Build's stage view as it stands now, or null on a repair day. */

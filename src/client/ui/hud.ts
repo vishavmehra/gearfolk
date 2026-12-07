@@ -129,11 +129,15 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
       }
       hint.classList.toggle('slip--good', !o.hintOverride && hnt.tone === 'good');
       hint.classList.toggle('slip--warn', !!o.hintOverride || hnt.tone === 'warn');
+      // An Encore (its stage plaque carries a label) has no letter to read and no time to send: the Letter plaque becomes Leave, and Finish steps aside.
+      const encore = s.stage?.label !== undefined;
+      letterBtn.textContent = encore ? 'Leave' : 'Letter';
       letterBtn.hidden = finished;
       resultsBtn.hidden = !finished;
+      if (controls.finish.parentElement) controls.finish.parentElement.hidden = encore;
       dock.hidden = finished;
       // Flourishes are sent with the finish, so they are offered once the machine runs true and until the time is sent.
-      extras.hidden = !(canDecor && s.phase === 'runsTrue');
+      extras.hidden = !(canDecor && s.phase === 'runsTrue' && !encore);
       const set = Object.keys(s.decor ?? {}).length;
       flourishBtn.textContent = set > 0 ? `Flourishes (${set})` : 'Add a flourish';
       phase = s.phase;
