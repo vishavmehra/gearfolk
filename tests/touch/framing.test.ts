@@ -94,6 +94,19 @@ describe('benchFrame (the race bench in portrait)', () => {
     });
   }
 
+  it('shifts the phone frame along the tray on a Sunday Grand Build, at the Music Box zoom, so the far bracket is on the screen', () => {
+    for (const [w, h] of PHONES) {
+      const daily = benchFrame(w, h, undefined, 'music_box');
+      const grand = benchFrame(w, h, undefined, 'music_box', true);
+      expect(grand.zoom).toBeCloseTo(daily.zoom, 3); // the height binds, so the wider box costs no zoom
+      const far = (frame: StageFrame): number => projector(w, h, frame, 'music_box')(-0.155, 0.03, 0.37).x; // the second bracket's compartment, the end of the tray
+      const near = (frame: StageFrame): number => projector(w, h, frame, 'music_box')(-0.155, 0.03, 0.2).x; // the first of the gears
+      if (w === 390) expect(far(daily)).toBeGreaterThan(w); // the daily's frame leaves its centre past the window's edge (405 px of 390)
+      expect(far(grand)).toBeLessThan(w - 0.04 * w);
+      expect(near(grand)).toBeGreaterThan(0.04 * w);
+    }
+  });
+
   it('turns the stage a quarter so the key side runs away from the player, and looks at it from above and in front', () => {
     expect(PORTRAIT_YAW).toBeCloseTo(Math.PI / 2, 6);
     const pitchOf = (machine: string): number => {

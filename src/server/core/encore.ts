@@ -12,6 +12,7 @@ import { isDateKey } from '../../shared/game/date';
 import { checkBuild, isToday } from '../../shared/race';
 import { encorePlan, encoreTimeMs, ENCORE_MAX_HELPERS, ENCORE_MAX_WRONG, ENCORE_STAGES } from '../../shared/race/encore';
 import type { EncoreStage } from '../../shared/race/encore';
+import { award } from './badges';
 import { challengeOf } from './challenge';
 import { ApiError } from './errors';
 import { k } from './keys';
@@ -76,7 +77,7 @@ export async function stageEncore(body: unknown): Promise<EncoreStageResponse> {
   if (stage === accepted) {
     const last = accepted === ENCORE_STAGES;
     const mine = last ? await rowOf(day, uid) : undefined;
-    return { stage, done: last, ...(last ? { ms: Number(attempt.ms), best: mine?.ms, rank: mine?.rank, improved: attempt.improved === '1' } : {}) };
+    return { stage, done: last, ...(last ? { ms: Number(attempt.ms), best: mine?.ms, rank: mine?.rank, improved: attempt.improved === '1', ...(attempt.badge === '1' ? { newBadges: ['encore' as const] } : {}) } : {}) };
   }
   if (stage !== accepted + 1) throw new ApiError(409, 'that stage is not the next one');
 
@@ -96,10 +97,11 @@ export async function stageEncore(body: unknown): Promise<EncoreStageResponse> {
   const before = await redis.zScore(k.enc(day), uid);
   const improved = before === undefined || ms < before;
   if (improved) await redis.zAdd(k.enc(day), { member: uid, score: ms });
-  await redis.hSet(key, { stage: String(stage), wrong: String(wrong), helpers: String(helped), ms: String(ms), improved: improved ? '1' : '0' });
+  const fresh = await award(uid, 'encore', day); // the cabinet: a ranked Encore completed (never throws; kept on the attempt so a repeat of this answer says the same)
+  await redis.hSet(key, { stage: String(stage), wrong: String(wrong), helpers: String(helped), ms: String(ms), improved: improved ? '1' : '0', badge: fresh ? '1' : '0' });
   await touch(key, k.enc(day));
   const mine = await rowOf(day, uid);
-  return { stage, done: true, ms, best: mine?.ms ?? ms, rank: mine?.rank, improved };
+  return { stage, done: true, ms, best: mine?.ms ?? ms, rank: mine?.rank, improved, ...(fresh ? { newBadges: ['encore' as const] } : {}) };
 }
 
 /** `GET /api/encore/board`: the ten fastest times of `day` and the viewer's own row. Read-only. */

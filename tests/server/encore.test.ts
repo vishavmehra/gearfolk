@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ErrorResponse, FinishResponse } from '../../src/shared/api';
 import type { EncoreBoardResponse, EncoreStageResponse, EncoreStartResponse } from '../../src/shared/encore-api';
+import { badgesOf } from '../../src/server/core/badges';
 import { challengeOf } from '../../src/server/core/challenge';
 import { getBlueprint } from '../../src/shared/content/blueprints';
 import { challengeFor, isGrandBuildDay } from '../../src/shared/race';
@@ -144,7 +145,7 @@ describe('POST /api/encore/stage', () => {
     advance(8_000);
     const last = await call<EncoreStageResponse>('POST', '/api/encore/stage', stageBody(3));
     expect(last.status).toBe(200);
-    expect(last.json).toEqual({ stage: 3, done: true, ms: 30_000, best: 30_000, rank: 1, improved: true });
+    expect(last.json).toEqual({ stage: 3, done: true, ms: 30_000, best: 30_000, rank: 1, improved: true, newBadges: ['encore'] });
     expect(Date.now() - t0).toBe(30_000);
   });
 
@@ -264,6 +265,50 @@ describe('the best time of the day', () => {
   });
 });
 
+describe('the Encore badge of the cabinet', () => {
+  it('is earned by a completed ranked Encore: named in the answer to the third stage, held in the cabinet, and not said again by a repeat attempt', async () => {
+    await rankedFinish(1);
+    const first = await playEncore(1, [5_000, 5_000, 5_000]);
+    expect(first.newBadges).toEqual(['encore']);
+    expect(await badgesOf(uidOf(1))).toMatchObject({ encore: DAY });
+    const again = await playEncore(1, [4_000, 4_000, 4_000]);
+    expect(again.newBadges).toBeUndefined();
+  });
+
+  it('is not earned before the third stage', async () => {
+    await rankedFinish(1);
+    login(1);
+    await call('POST', '/api/encore/start');
+    advance(5_000);
+    const one = await call<EncoreStageResponse>('POST', '/api/encore/stage', stageBody(1));
+    const two = await call<EncoreStageResponse>('POST', '/api/encore/stage', stageBody(2));
+    expect(one.json.newBadges).toBeUndefined();
+    expect(two.json.newBadges).toBeUndefined();
+    expect(await badgesOf(uidOf(1))).not.toHaveProperty('encore');
+  });
+
+  it('says so again when the third stage is asked for again (a lost answer), and never awards twice', async () => {
+    await rankedFinish(1);
+    const first = await playEncore(1, [5_000, 5_000, 5_000]);
+    const repeat = (await call<EncoreStageResponse>('POST', '/api/encore/stage', stageBody(3))).json;
+    expect(repeat).toEqual(first);
+    expect(repeat.newBadges).toEqual(['encore']);
+  });
+
+  it('never costs the player the Encore when the cabinet cannot be written', async () => {
+    await rankedFinish(1);
+    const real = fake.redis.hSetNX.bind(fake.redis);
+    vi.spyOn(fake.redis, 'hSetNX').mockImplementation(async (key, field, value) => {
+      if (key.startsWith('cabinet:')) throw new Error('cabinet store down');
+      return real(key, field, value);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const done = await playEncore(1, [5_000, 5_000, 5_000]);
+    expect(done).toMatchObject({ done: true, ms: 15_000, rank: 1, improved: true });
+    expect(done.newBadges).toBeUndefined();
+  });
+});
+
 describe('what is kept', () => {
   it('lets every Encore key expire within 30 days, and none holds more than the attempt and the best time', async () => {
     await rankedFinish(1);
@@ -272,6 +317,6 @@ describe('what is kept', () => {
     expect(fake.redis.ttl.get(`enc:${DAY}`)).toBe(2_592_000);
     expect(fake.redis.ttl.get(`encrun:${DAY}:${uidOf(1)}`)).toBe(2_592_000);
     const attempt = await fake.redis.hGetAll(`encrun:${DAY}:${uidOf(1)}`);
-    expect(Object.keys(attempt).sort()).toEqual(['helpers', 'improved', 'ms', 'stage', 'start', 'wrong']);
+    expect(Object.keys(attempt).sort()).toEqual(['badge', 'helpers', 'improved', 'ms', 'stage', 'start', 'wrong']);
   });
 });

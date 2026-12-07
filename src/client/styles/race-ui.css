@@ -96,6 +96,10 @@
 .gf-letter-body {
   text-wrap: balance;
 }
+/* The hint slip and the flourish plaque share a row (see the phone block below); on any other screen the row is not a box, so each is placed as before. */
+.gf-hintrow {
+  display: contents;
+}
 .gf-hint,
 .gf-banner {
   margin: 0;
@@ -109,6 +113,85 @@
   .gf-hint {
     padding-block: 6px;
     font-size: 0.8125rem;
+  }
+  /* The top is a grid: the clock (with its medal pill) and the plaques on one row, and the tags (Ranked or Practice, Par, the day's condition) on a row of the full width under
+     both. Inside the clock's own column the tags would stack three high and push the hint slip down over the machine. If a long time leaves the plaques no room, they wrap
+     at the right instead of running off the screen. */
+  .gf-top {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 6px;
+  }
+  .gf-top-left {
+    display: contents;
+  }
+  .gf-top .gf-clockrow {
+    grid-area: 1 / 1;
+  }
+  .gf-top .gf-top-right {
+    grid-area: 1 / 2;
+    justify-self: end;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .gf-top .gf-chips {
+    grid-area: 2 / 1 / 3 / 3;
+  }
+  /* The flourish plaque comes once the machine runs true: it stands at the right of the hint slip, which narrows to make room (two short lines, as before), so it never hangs
+     under the slip over the top of the machine. */
+  .gf-hintrow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    align-self: stretch;
+    gap: 6px;
+  }
+  .gf-hintrow .gf-hint {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 440px;
+  }
+  .gf-hintrow .gf-extras {
+    flex: none;
+    margin: 0;
+  }
+  /* The condition chip is a 44 px target around a 30 px tag: the target reaches over the rows above and below, and takes only the tag's height in the layout. */
+  .gf-top .cond-chip {
+    margin-block: -6px;
+  }
+}
+/* A narrow phone (360 to 389 px): the clock, the pill, three plaques and the tags are all there is room for, so each gives up a few pixels (the row keeps about 20 px over, so the clock's digits, which differ in width, never tip the plaques onto a second line). Every plaque stays 44 px or more each way. */
+@media (orientation: portrait) and (max-width: 389px) {
+  .gf-hud {
+    padding-inline: max(8px, env(safe-area-inset-left)) max(8px, env(safe-area-inset-right));
+  }
+  .gf-top .gf-clockrow {
+    gap: 6px;
+  }
+  .gf-top .gf-clock {
+    padding-inline: 9px;
+  }
+  .gf-top .gf-medalpill {
+    width: 40px;
+    height: 40px;
+  }
+  .gf-top .gf-top-right {
+    gap: 5px;
+  }
+  .gf-top .gf-top-right .gf-small {
+    padding-inline: 6px;
+  }
+  .gf-top .gf-chips {
+    gap: 5px;
+  }
+  .gf-top .gf-chip {
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+  }
+  .gf-top .cond-face {
+    font-size: 0.6875rem;
+    letter-spacing: 0.04em;
   }
 }
 /* A Sunday Grand Build: the stage plaque heads the hint slip ("Stage 3 of 7: the comb", a pip for each stage), so the pair never needs more room than the slip had. */

@@ -47,7 +47,7 @@ test('signed out: the splash asks for no login to look, and the game says it is 
   await expect(begin).toBeVisible({ timeout: 90_000 });
   await begin.click({ force: true });
   await expect(page.getByText(/Signed out/)).toBeVisible();
-  await expect(page.locator('.gf-chip')).toHaveText('Practice');
+  await expect(page.locator('.gf-chip:not(.gf-chip--par)')).toHaveText('Practice');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${SHOTS}/${info.project.name}-signedout-game.png` });
   expect(errors).toEqual([]);

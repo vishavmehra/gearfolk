@@ -47,6 +47,30 @@ describe('the steps', () => {
     expect(new Set(plan.steps.map((s) => s.id)).size).toBe(7);
   });
 
+  it('makes the X-ray lens optional and says what the Clean Repair bonus asks, with the short line for the scroll', () => {
+    const xray = checklistFor(repair('music_box')).steps[2];
+    expect(xray.id).toBe('xray');
+    expect(xray.title).toMatch(/^Optional/);
+    expect(xray.title).toContain('X-ray');
+    expect(xray.hint).toContain('Clean Repair');
+    expect(xray.hint).toMatch(/skip the lens/i);
+    expect(xray.short).toBe('X-ray (optional)');
+  });
+
+  it('says on a Low lamp day that the lens works once, and on a Helper-out day that the Helper is out (no hint from it either)', () => {
+    const lamp = checklistFor({ ...repair('music_box'), condition: 'low_lamp' }).steps;
+    expect(lamp[2].hint).toContain('works once');
+    expect(lamp[2].hint).toContain('Clean Repair');
+    expect(lamp[2].short).toBe('X-ray (once only)');
+    expect(lamp[5].hint).toContain('Helper can give a hint'); // the Helper is still there on a Low lamp day
+    const out = checklistFor({ ...repair('music_box'), condition: 'no_helper' }).steps;
+    expect(out[2].hint).toContain('The Helper is out today');
+    expect(out[2].hint).toContain('Clean Repair');
+    expect(out[5].hint).not.toContain('can give a hint');
+    expect(out[5].hint).toContain('Helper is out');
+    expect(checklistFor({ ...repair('music_box'), condition: 'fog' }).steps[2].hint).not.toContain('Helper is out');
+  });
+
   it('winds the key before Run on a machine that has one, and just says Run on one that does not', () => {
     expect(checklistFor(repair('music_box')).steps[1].title).toMatch(/^Wind the key and press Run/);
     expect(checklistFor(repair('windmill')).steps[1].title).toMatch(/^Press Run/);

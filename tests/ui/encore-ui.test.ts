@@ -204,6 +204,18 @@ describe('the panels with an Encore', () => {
     expect(card.closest<HTMLElement>('.gf-overlay')?.hidden).toBe(true);
   });
 
+  it('shows the new Encore badge on the done card when the server named one, and nothing when it did not', () => {
+    mount({ phase: 'finished', card: CARD });
+    encore.set({ mode: 'done', phase: 'finished', ranked: true, result: RESULT });
+    const card = q('.gf-encore-card');
+    expect(card.querySelector<HTMLElement>('.gf-newbadge')?.hidden).toBe(true);
+    encore.set({ mode: 'done', phase: 'finished', ranked: true, result: { ...RESULT, newBadges: ['encore'] } });
+    const badge = card.querySelector<HTMLElement>('.gf-newbadge')!;
+    expect(badge.hidden).toBe(false);
+    expect(badge.textContent).toContain('New badge');
+    expect(badge.textContent).toContain('Encore');
+  });
+
   it('calls a practice Encore practice, and shows the note that took it off the board', () => {
     mount({ phase: 'finished', card: CARD });
     encore.set({ mode: 'done', phase: 'finished', ranked: false, notice: 'The workshop would not take this stage, so this Encore is for practice.', result: { ...RESULT, ranked: false } });

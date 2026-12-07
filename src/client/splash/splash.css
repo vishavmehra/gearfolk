@@ -139,6 +139,19 @@ body {
   text-align: center;
 }
 
+/* The window's top-right corner, for the Sharp Eye tab and the workshop plaque: a wrapping row from the right, the tab first, so neither covers the other. It keeps
+   to 58% of the window so the Saboteur or Grand Build stamp (the left 42%) stays clear; a card too narrow for both rows the plaque under the tab. */
+.stage-corner {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  z-index: 2;
+  display: flex;
+  flex-flow: row-reverse wrap;
+  align-items: flex-start;
+  max-width: calc(58% - 4px);
+}
+
 /* A stamp for the days with a flavour (Saboteur Saturday, Grand Build): a cream tag with a brass rule, pinned to the window's corner. */
 .stamp {
   position: absolute;

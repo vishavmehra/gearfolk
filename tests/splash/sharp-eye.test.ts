@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SharpEyeOption, SharpEyeResponse } from '../../src/shared/sharp-eye';
 import { chipView, chooserNote, crowdLine, partName, sharpEyeLine } from '../../src/client/ui/sharp-eye';
 import { mountSharpEye } from '../../src/client/splash/sharp-eye';
+import { drawCondition } from '../../src/client/splash/conditions';
+import { challengeFor } from '../../src/shared/race';
 import { glyphFor } from '../../src/client/splash/sharp-eye-glyphs';
 import { pointsRows } from '../../src/client/ui/format';
 import type { ScoreCard } from '../../src/shared/api';
@@ -185,6 +187,16 @@ describe('the card', () => {
     }
   });
 
+  it('shares the window\'s corner with the workshop plaque: one corner, holding both', async () => {
+    drawCondition(challengeFor('2026-12-14', '2026-12-06'), stage); // a Monday: Fair weather
+    const eye = mountSharpEye({ stage, load: async () => open() });
+    await eye.start('Runs slow.');
+    const corner = stage.querySelector('.stage-corner')!;
+    expect(stage.querySelectorAll('.stage-corner')).toHaveLength(1);
+    expect([...corner.children].map((c) => c.className.split(' ')[0]).sort()).toEqual(['cond-tag', 'sharp-tab']);
+    expect(corner.contains(tab())).toBe(true);
+  });
+
   it('asks again for a locked guess when nudged, but not too often, and not before a guess exists', async () => {
     const load = vi.fn(async () => locked('arbor'));
     const eye = mountSharpEye({ stage, load });
@@ -221,7 +233,9 @@ describe('the layout rules', () => {
   });
 
   it('puts the tab inside the machine\'s window, out of the grid, so the Start medallion and the rows stay where they were', () => {
-    expect(rule('.sharp-tab')).toMatch(/position:\s*absolute/);
+    const splash = readFileSync(resolve(__dirname, '../../src/client/splash/splash.css'), 'utf8');
+    expect(/\.stage-corner\s*\{([^}]*)\}/.exec(splash)?.[1]).toMatch(/position:\s*absolute/); // the corner the tab shares with the workshop plaque
+    expect(rule('.sharp-tab')).not.toMatch(/position:\s*absolute/);
     expect(rule('.sharp')).toMatch(/position:\s*fixed/);
   });
 

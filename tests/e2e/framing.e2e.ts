@@ -47,16 +47,26 @@ const gf = <T>(page: Page, read: (g: Gf) => T): Promise<T> => page.evaluate((src
 
 /** The page's own cards over the 3D bench: what must not cover the machine. */
 const COVERS = ['.gf-top', '.gf-hint', '.gf-extras', '.gf-ctl', '.gf-wind', '.gf-banner', '.gf-modebar'];
-/** The flourish plaque appears once the machine runs true, under the hint on a phone and under the plaques on a desktop; it is shown (and measured) here, before the race gets that far. */
+/**
+ * The flourish plaque appears once the machine runs true, beside the hint slip on a phone and under the plaques on a desktop; it is shown (and measured) here, before the race gets
+ * that far, with the words the hint has at that moment (`STATUS_HINT.runs`): the slip narrows to make room for the plaque, and its height is what the words need.
+ */
+const RUNS_TRUE_HINT = 'It runs true. Finish to send in your time.';
 const showExtras = async (page: Page, on: boolean): Promise<void> => {
-  await page.evaluate((show) => {
-    document.getElementById('fw-extras')?.remove();
-    if (!show) return;
-    const style = document.createElement('style');
-    style.id = 'fw-extras';
-    style.textContent = '.gf-root .gf-extras[hidden] { display: flex !important; }';
-    document.head.append(style);
-  }, on);
+  await page.evaluate(
+    ([show, words]) => {
+      document.getElementById('fw-extras')?.remove();
+      if (!show) return;
+      // The hint's words are drawn again at every frame, so the runs-true line is painted over them with a pseudo-element rather than written into them.
+      const style = document.createElement('style');
+      style.id = 'fw-extras';
+      style.textContent = `.gf-root .gf-extras[hidden] { display: flex !important; }
+        .gf-hint > span:last-child { font-size: 0 !important; }
+        .gf-hint > span:last-child::after { content: "${words}"; font-size: 0.8125rem; }`;
+      document.head.append(style);
+    },
+    [on, RUNS_TRUE_HINT] as const
+  );
 };
 const rectsOf = (page: Page): Promise<Array<{ sel: string; x0: number; y0: number; x1: number; y1: number }>> =>
   page.evaluate((sels) => {
@@ -97,9 +107,9 @@ test.describe('machine size and clearance on the bench', () => {
       const w = m.x1 - m.x0;
       const h = m.y1 - m.y0;
       await showExtras(page, true);
-      // On a phone the flourish plaque hangs under the hint slip, below the band `PORTRAIT_HINT_BAND` keeps: it lies over the top of the Well, the Belfry, the Clock Tower and the Music Box once
-      // they run true (their tops are at 160 to 177 px, the plaque ends at 193). That is Tockton's phone layout, outside this check; Saltwind's two stand lower (231) and are held to it.
-      const covers = (await rectsOf(page)).filter((c) => c.sel !== '.gf-extras' || !phone || saltwind);
+      // On a phone the flourish plaque stands beside the hint slip, inside the band `PORTRAIT_HINT_BAND` keeps, so it is held to the same clearance as every other card (it once hung under
+      // the slip and lay over the top of the Well, the Belfry, the Clock Tower and the Music Box).
+      const covers = await rectsOf(page);
       const covered = covers.filter((c) => overlap(m, c) > (phone ? 200 : 0)).map((c) => c.sel); // phone: a card's edge may touch a weathervane's tip (more than 200 px2 is a cover); desktop: not by a pixel
       const tray = (await gf(page, (g) => g.probe.parts())).filter((p) => p.socket === null);
       const lost: string[] = tray.filter((p) => p.at.x < 0 || p.at.x > view.width || p.at.y < 0 || p.at.y > view.height || covers.some((c) => p.at.x >= c.x0 && p.at.x <= c.x1 && p.at.y >= c.y0 && p.at.y <= c.y1)).map((p) => p.partId);

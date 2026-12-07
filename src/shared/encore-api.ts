@@ -2,6 +2,7 @@
 // its own. Types only. `ApiEndpoints` (api.ts) lists the three routes.
 
 import type { DayKey } from './api';
+import type { CabinetBadgeId } from './badges';
 
 /** POST /api/encore/start (no body): the server stamps the start of a fresh Encore attempt. Refused (403) before the day's ranked finish; each call starts over. */
 export interface EncoreStartResponse {
@@ -39,6 +40,8 @@ export interface EncoreStageResponse {
   rank?: number;
   /** True when this attempt is the new best. */
   improved?: boolean;
+  /** Badges this Encore earned (the cabinet's Encore), with the third stage only; absent when none is new. */
+  newBadges?: CabinetBadgeId[];
 }
 
 /** One line of the Encore board. */

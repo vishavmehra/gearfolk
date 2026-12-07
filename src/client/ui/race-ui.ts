@@ -151,7 +151,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
 
   const townsfolk = createTownsfolk(init.postDay, () => api('GET /api/tip', { day: init.postDay }));
 
-  const encoreCard = encore ? createEncoreCard(skins, init, encore, () => sheet.open('board')) : null;
+  const encoreCard = encore ? createEncoreCard(skins, init, encore, (tab) => sheet.open(tab)) : null;
 
   const rootEl = h('div', 'gf-root', hud.el, coach.el, townsfolk.el, modebar.el, letter.el, checklist.el, ...(encoreCard ? [encoreCard.el] : []), sheet.el);
   root.append(rootEl);

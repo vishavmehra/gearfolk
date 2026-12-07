@@ -274,6 +274,11 @@ describe('flourishes', () => {
     expect(q<HTMLElement>('.gf-extras').hidden).toBe(false);
     expect(plaque()?.textContent).toBe('Add a flourish');
   });
+  it('stand in one row with the hint slip, so a phone can set the plaque beside the slip instead of under it', () => {
+    mount(ready());
+    const row = q('.gf-hintrow');
+    expect([...row.children].map((c) => c.className.split(' ')[0])).toEqual(['gf-hint', 'gf-extras']);
+  });
   it('are not offered by a controller that cannot place them', () => {
     mount(fakeController({ phase: 'runsTrue', status: 'runs', canFinish: true }, { p1: false }));
     expect(q<HTMLElement>('.gf-extras').hidden).toBe(true);

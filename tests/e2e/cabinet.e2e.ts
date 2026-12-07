@@ -60,7 +60,7 @@ test.describe('the Tinkerer\'s cabinet', () => {
     expect((await gf(page, (g) => g.race.snapshot())).newBadges, 'the controller carries what the server said').toEqual(['first-repair', 'swift-hands']);
 
     // ---- the New badge moment ------------------------------------------------------------------------------------------------------
-    const moment = page.locator('.gf-newbadge');
+    const moment = page.getByRole('dialog', { name: 'Repaired' }).locator('.gf-newbadge'); // the score card's own: the Encore card keeps one of its own, shown only when an Encore earns a badge
     await expect(moment).toBeVisible();
     await expect(moment.locator('.gf-newbadge-row')).toHaveCount(2);
     await expect(moment.locator('.gf-newbadge-name').first()).toHaveText('First Repair');

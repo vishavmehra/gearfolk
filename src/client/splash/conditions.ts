@@ -3,6 +3,7 @@
 // Plain DOM and no handlers but `click`: the feed view takes taps only.
 
 import './conditions.css';
+import { cornerOf } from './corner';
 import type { Challenge } from '../../shared/api';
 import { FOG_LINE, workshopOf } from '../../shared/race/conditions';
 import type { ConditionDef } from '../../shared/race/conditions';
@@ -58,6 +59,6 @@ export function drawCondition(challenge: Challenge, stage: HTMLElement): void {
   tag.addEventListener('click', () => toggle(Boolean(slip.hidden))); // hidden now: open it
   slip.addEventListener('click', () => toggle(false));
   stage.classList.add('has-cond');
-  stage.append(tag);
+  cornerOf(stage).append(tag);
   document.body.append(slip);
 }

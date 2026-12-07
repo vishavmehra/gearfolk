@@ -3,6 +3,7 @@
 // The answer never reaches this file before then: the server sends it only in `reveal`. A failed request just leaves the tab as it was; the Start tap is untouched.
 
 import './sharp-eye.css';
+import { cornerOf } from './corner';
 import type { SharpEyeOption, SharpEyeResponse } from '../../shared/sharp-eye';
 import { paintPaper } from '../ui/paint-dom';
 import { socketLabel } from '../ui/format';
@@ -69,7 +70,7 @@ export function mountSharpEye(deps: SharpEyeDeps): SharpEye {
   const line2 = el('span', 'sharp-l2');
   tab.append(eye, el('span', 'sharp-lines'));
   tab.lastElementChild?.append(line1, line2);
-  deps.stage.append(tab);
+  cornerOf(deps.stage).append(tab);
 
   // ---- the chooser over the card
   const overlay = el('section', 'sharp');

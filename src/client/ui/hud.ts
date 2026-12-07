@@ -112,7 +112,9 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
     dial.el.classList.toggle('is-off', building || phase === 'finished' || phase === 'loading' || phase === 'letter' || (phase === 'diagnose' && wound === 0));
   };
 
-  const el = h('div', 'gf-hud', top, banner, hint, extras, dial.el, dock);
+  // On a phone held upright the flourish plaque stands beside the hint slip, in the band the bench keeps clear; elsewhere the row is no box at all (`display: contents`).
+  const hintRow = h('div', 'gf-hintrow', hint, extras);
+  const el = h('div', 'gf-hud', top, banner, hintRow, dial.el, dock);
 
   return {
     el,
