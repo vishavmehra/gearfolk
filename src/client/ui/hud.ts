@@ -4,6 +4,7 @@
 import type { RaceState } from '../game/race';
 import { controlStates, formatTime, phaseHint, stagePlaque, type ControlStates } from './format';
 import { button, h, setEnabled, type Skins } from './dom';
+import { createMedalPill } from './medal-ui';
 import type { MedallionGlyph } from './paint-dom';
 import { createWindDial } from './wind';
 
@@ -41,20 +42,23 @@ export interface Hud {
   setWind(units: number, max: number, byHand: boolean): void;
 }
 
-export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, act: HudActions): Hud {
+/** `par` is the day's par time in milliseconds: the HUD shows it as a chip and keeps a medallion beside the clock that drops from Gold to Silver to Bronze as the clock passes it. */
+export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, act: HudActions, par?: number): Hud {
   // ---- top bar
   const clock = h('span', 'gf-clock-time', '0:00');
   const clockBox = h('div', 'gf-clock', clock);
   clockBox.setAttribute('role', 'timer');
   clockBox.setAttribute('aria-label', 'Elapsed time');
   const chip = h('span', 'gf-chip', '');
+  const medalPill = par === undefined ? null : createMedalPill(par);
+  const parChip = par === undefined ? null : h('span', 'gf-chip gf-chip--par', `Par ${formatTime(par)}`);
   const letterBtn = button('gf-small', 'Letter', act.letter);
   const checklistBtn = button('gf-small', 'Checklist', act.checklist);
   const boardBtn = button('gf-small', 'Board', act.board);
   const resultsBtn = button('gf-small', 'Results', act.results);
   resultsBtn.hidden = true;
   for (const b of [letterBtn, checklistBtn, boardBtn, resultsBtn]) skins.plaque(b);
-  const top = h('header', 'gf-top', h('div', 'gf-top-left', clockBox, chip), h('div', 'gf-top-right', letterBtn, checklistBtn, resultsBtn, boardBtn));
+  const top = h('header', 'gf-top', h('div', 'gf-top-left', h('div', 'gf-clockrow', clockBox, medalPill?.el), h('div', 'gf-chips', chip, parChip)), h('div', 'gf-top-right', letterBtn, checklistBtn, resultsBtn, boardBtn));
 
   // ---- hint and banner
   const hintText = h('span', '', '');
@@ -115,11 +119,13 @@ export function createHud(skins: Skins, loggedIn: boolean, canDecor: boolean, ac
     setClock(ms) {
       const t = formatTime(ms);
       if (clock.textContent !== t) clock.textContent = t;
+      medalPill?.setTime(ms);
     },
     render(s, o) {
       const finished = s.phase === 'finished';
       chip.textContent = s.ranked ? 'Ranked' : 'Practice';
       chip.classList.toggle('gf-chip--ranked', s.ranked);
+      medalPill?.settle(finished ? (s.card?.medal ?? null) : null);
       const hnt = phaseHint(s);
       hintText.textContent = o.hintOverride ?? hnt.text;
       stageRow.hidden = !s.stage;

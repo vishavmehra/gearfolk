@@ -6,6 +6,7 @@ import '../styles/race-ui.css';
 import '../styles/panes.css';
 
 import type { BoardRow, InitResponse, Live } from '../../shared/api';
+import { parFor } from '../../shared/race';
 import type { RaceController, RaceState } from '../game/race';
 import { api } from './api';
 import { createChecklist } from './checklist';
@@ -99,7 +100,7 @@ export function mountRaceUi(root: HTMLElement, ctrl: RaceController, init: InitR
     results: () => sheet.open('score'),
     flourish: () => modebar.openDecor(),
     finishBlocked: () => flashHint('It has to run true first. Press Run to test it.'),
-  });
+  }, parFor(init.challenge));
   const letter = createLetter(
     skins,
     init.challenge,

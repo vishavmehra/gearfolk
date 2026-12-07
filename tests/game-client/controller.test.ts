@@ -5,6 +5,7 @@ import { createRaceController, LETTER_MS } from '../../src/client/game/race';
 import type { RaceBenchPort, RaceControllerHandle, RaceState, RaceVerdict } from '../../src/client/game/race';
 import type { Command, FinishRequest, ScoreCard } from '../../src/shared/api';
 import { REPAIRS } from '../../src/shared/game/content';
+import { CLEAN_BONUS } from '../../src/shared/race/medals';
 import { challengeOf, initOf } from './fixture';
 
 // The controller's local practice card goes through `scoreRun`; it is replaced here by a fixed card, and the rest of the race core stays real.
@@ -359,8 +360,41 @@ describe('finish', () => {
     await go(r);
     r.verdict(runs());
     const card = await r.controller.finish();
-    expect(card).toMatchObject({ ranked: false, practice: true, total: practiceCard.total });
+    // Nothing was looked through, asked or run wrong, so the local card carries the Clean Repair bonus the server would add: 550 + 50.
+    expect(card).toMatchObject({ ranked: false, practice: true, total: practiceCard.total + CLEAN_BONUS, clean: CLEAN_BONUS, medal: 'gold' });
     warn.mockRestore();
+  });
+
+  it('sends the X-ray count, and a lens press costs the practice card its Clean Repair bonus', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const offline = (() => Promise.reject(new Error('offline'))) as unknown as RaceApi;
+    const r = rig({ init: initOf(challenge, { user: null }), api: offline });
+    await go(r);
+    r.emit({ t: 0, kind: 'xray', on: true });
+    r.emit({ t: 0, kind: 'xray', on: false });
+    r.emit(seatFix());
+    r.emit({ t: 0, kind: 'run' });
+    r.verdict(runs());
+    const card = await r.controller.finish();
+    expect(card.clean).toBeUndefined();
+    expect(card.total).toBe(practiceCard.total);
+    expect(card.medal).toBe('gold'); // the medal needs no bonus
+    warn.mockRestore();
+  });
+
+  it('puts xrays in the finish request: 0 for a run that never looked through the lens, 1 for one that did', async () => {
+    const asked = async (lens: boolean): Promise<FinishRequest> => {
+      const r = rig();
+      await go(r);
+      if (lens) r.emit({ t: 0, kind: 'xray', on: true });
+      r.emit(seatFix());
+      r.emit({ t: 0, kind: 'run' });
+      r.verdict(runs());
+      await r.controller.finish();
+      return r.api.mock.calls.find(([key]) => key === 'POST /api/race/finish')?.[1] as FinishRequest;
+    };
+    expect((await asked(false)).xrays).toBe(0);
+    expect((await asked(true)).xrays).toBe(1);
   });
 });
 

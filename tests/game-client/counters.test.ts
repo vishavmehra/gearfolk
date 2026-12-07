@@ -18,13 +18,19 @@ describe('reduceCounters', () => {
     expect(foreign.swaps).toBe(0);
   });
 
-  it('counts pulls, winding and the lens as nothing', () => {
+  it('counts pulls and winding as nothing', () => {
     const cmds: Command[] = [
       { t: 1, kind: 'pull', partId: 'spring_worn_brass', socket: 'spring' },
       { t: 2, kind: 'wind', units: 40 },
-      { t: 3, kind: 'xray', on: true },
     ];
     expect(countAll(cmds, rules)).toEqual(noCounts());
+  });
+
+  it('counts the lens switched on (a Clean Repair has none), and not the lens switched off', () => {
+    expect(countAll([{ t: 3, kind: 'xray', on: false }], rules).xrays).toBe(0);
+    const looked = countAll([{ t: 3, kind: 'xray', on: true }, { t: 9, kind: 'xray', on: false }], rules);
+    expect(looked.xrays).toBe(1);
+    expect({ swaps: looked.swaps, runs: looked.runs, helper: looked.helper }).toEqual({ swaps: 0, runs: 0, helper: false }); // the lens costs no thrift
   });
 
   it('counts a run press and the Helper once, and sets helper true', () => {

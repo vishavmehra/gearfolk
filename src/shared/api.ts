@@ -17,6 +17,9 @@ export type Guild = 'brass' | 'walnut' | 'teal' | 'lamplight';
 /** How a tray part relates to the fix (P1.1): the intended part (`exact`), an in-band alternative that also runs well (`near`), or anything else (`wrong`). */
 export type PartClass = 'exact' | 'near' | 'wrong';
 
+/** The medal a finish earns against the day's par time: Gold at or under par, Silver within 1.5 times par, Bronze for any finish (`shared/race/medals.ts`). */
+export type Medal = 'gold' | 'silver' | 'bronze';
+
 /** Why a build was refused: a socket that is not unlocked, a part not in the tray, an over-quantity, or a machine that does not run. */
 export type BuildRejection = 'socket' | 'part' | 'quantity' | 'not_running';
 
@@ -122,6 +125,12 @@ export interface ScoreCard {
   fixClass?: Exclude<PartClass, 'wrong'>;
   /** True when the build is among the day's rarest (P1.1). Provisional at finish (from the fingerprints counted so far), final after close. */
   rareBuild?: boolean;
+  /** The day's par time in milliseconds (`parFor`), the same for every player; with `ms` it makes `medal`. */
+  par?: number;
+  /** Gold, Silver or Bronze for this run's `ms` against `par`. Practice runs earn one too; only ranked runs score and reach the board. */
+  medal?: Medal;
+  /** The Clean Repair bonus (points, already in `total`): present only when the run used no X-ray, no Helper and made one Run. Its presence is the Clean Repair seal. */
+  clean?: number;
 }
 
 // ---- Endpoints -----------------------------------------------------------------------------------------------------------
@@ -200,6 +209,11 @@ export interface FinishRequest {
   runs: number;
   /** True when the Helper was used. */
   helper: boolean;
+  /**
+   * How many times the X-ray lens was switched on. Optional: a request that leaves it out cannot earn the Clean Repair bonus (no report, no bonus). With `runs` (a Clean
+   * Repair is one Run, the true one) and `helper` it decides the bonus; the server checks them against `actions` when those survive, and caps the bonus (`CLEAN_BONUS`).
+   */
+  xrays?: number;
   /** The recorded actions, kept for replay and ribbons (P1.12). The server keeps them only while their JSON is at most `REPLAY_MAX_BYTES` (4 KB) and drops them otherwise. */
   actions?: Command[];
   /** Decor choices: a flourish anchor id (`flourishAnchors(machine)`) to a decor id (`DECOR_ITEMS`); other ids are refused (P1.2). */

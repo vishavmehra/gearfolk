@@ -1,6 +1,7 @@
 // What the player did, counted: a pure reducer over the command bus. The race controller feeds it every command; the finish request
 // carries the totals (the server clamps them again, so a lying client gains nothing).
 
+import { RUN_DEDUPE_MS } from '../../shared/race/medals';
 import type { Command } from '../touch/commands';
 
 /** The three counters the score reads (thrift: extra swaps, test runs beyond two, the Helper). */
@@ -11,6 +12,8 @@ export interface Counters {
   runs: number;
   /** True once the Helper was asked. */
   helper: boolean;
+  /** Switch-ons of the X-ray lens reported (a toggle may be reported twice; a Clean Repair only asks whether it is 0). It costs no thrift. */
+  xrays: number;
   /** Race-clock time of the last counted run and Helper press, for the double-report guard (`DEDUPE_MS`). -Infinity before the first. */
   lastRunAt: number;
   lastHelperAt: number;
@@ -28,9 +31,9 @@ export interface CounterRules {
  * A Run or Helper press can reach the bus twice (the touch layer reports the tap it saw, the flow UI reports the press it handled). Two of
  * the same kind this close are one press: nobody can press Run twice in a quarter of a second, and the Helper rests longer than that.
  */
-export const DEDUPE_MS = 250;
+export const DEDUPE_MS = RUN_DEDUPE_MS;
 
-export const noCounts = (): Counters => ({ swaps: 0, runs: 0, helper: false, lastRunAt: -Infinity, lastHelperAt: -Infinity });
+export const noCounts = (): Counters => ({ swaps: 0, runs: 0, helper: false, xrays: 0, lastRunAt: -Infinity, lastHelperAt: -Infinity });
 
 /** The counters after `cmd` (`cmd.t` is on the race clock). Returns a new object; never changes `state`. */
 export function reduceCounters(state: Counters, cmd: Command, rules: CounterRules): Counters {
@@ -41,8 +44,10 @@ export function reduceCounters(state: Counters, cmd: Command, rules: CounterRule
       return cmd.t - state.lastRunAt < DEDUPE_MS ? state : { ...state, runs: state.runs + 1, lastRunAt: cmd.t };
     case 'helper':
       return cmd.t - state.lastHelperAt < DEDUPE_MS ? state : { ...state, helper: true, lastHelperAt: cmd.t };
+    case 'xray':
+      return cmd.on ? { ...state, xrays: state.xrays + 1 } : state; // costs no thrift, but a Clean Repair has none
     default:
-      return state; // pull, wind and xray cost nothing
+      return state; // pull and wind cost nothing
   }
 }
 

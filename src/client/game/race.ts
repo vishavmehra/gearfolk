@@ -5,7 +5,7 @@ import type { CabinetBadgeId } from '../../shared/badges';
 import { plotOfMachine } from '../../shared/content/towns';
 import type { PlotId } from '../../shared/game/content';
 import { isDecorId } from '../../shared/lists';
-import { flourishAnchors, grandBuildScore, grandStagesDone, isValidDecor, scoreRun, stylePoints } from '../../shared/race';
+import { cleanStatsFrom, flourishAnchors, grandBuildScore, grandStagesDone, isValidDecor, scoreRun, stylePoints, withMedal } from '../../shared/race';
 import type { SolveStatus } from '../../shared/sim';
 import { commands } from '../touch/commands';
 import type { Command, Executor } from '../touch/commands';
@@ -367,7 +367,8 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
       ? grandBuildScore({ machine: challenge.machine, stages: challenge.grand.stages, stagesDone: grandStagesDone(build, challenge.machine), ms, swaps: swapsSent(), helper: counters.helper })
       : scoreRun({ challenge, build, ms, swaps: counters.swaps, runs: counters.runs, helper: counters.helper });
     const flourish = stylePoints(state.decor, anchors);
-    return { ...card, ...(flourish > 0 ? { flourish, total: card.total + flourish } : {}), ranked: false, practice: true, rank: undefined };
+    const scored = { ...card, ...(flourish > 0 ? { flourish, total: card.total + flourish } : {}), ranked: false, practice: true, rank: undefined };
+    return withMedal(scored, challenge, cleanStatsFrom(counters, recorded)); // the medal and the Clean Repair bonus, as the server lays them over a practice card
   }
 
   /** The flourishes that go with the finish: none at all is left out of the request. */
@@ -434,7 +435,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
     const ms = finishedMs;
     if (again) return localCard(build, ms);
     const decor = decorOf();
-    const req: FinishRequest = { day: challenge.day, build, swaps: swapsSent(), runs: counters.runs, helper: counters.helper, actions: compactActions(recorded), clientMs: ms, ...(decor ? { decor } : {}) };
+    const req: FinishRequest = { day: challenge.day, build, swaps: swapsSent(), runs: counters.runs, helper: counters.helper, xrays: counters.xrays, actions: compactActions(recorded), clientMs: ms, ...(decor ? { decor } : {}) };
     try {
       const res = await api('POST /api/race/finish', req);
       finishBadges = res.newBadges ?? [];
