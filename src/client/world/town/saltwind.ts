@@ -19,6 +19,7 @@ import { applyLibraryMaterials } from '../materials';
 import { TOWN_NODE_ID } from '../stage';
 import { buildAmbience } from './ambience';
 import { buildDressing, loadDressingModels } from './dressing';
+import { buildGreatClock } from './great-clock';
 import type { DressingModels } from './dressing';
 import { dressingGrid, stampRect } from './dressing-table';
 import type { DressingItem } from './dressing-table';
@@ -315,5 +316,7 @@ export function buildSaltwind(models: { bakery: TownModel; theatre: TownModel; d
   if (dressing) group.add(dressing.group);
   const ambience = buildAmbience({ bakery, withHouses: dressing !== null, items: SALTWIND_DRESSING });
   group.add(ambience.group);
-  return { group, ground, bakery, theatre, otto: new Object3D(), mira: new Object3D(), knead: null, dressing, ambience };
+  const greatClock = dressing ? buildGreatClock({ items: SALTWIND_DRESSING }) : null; // hung from the quay's lamps
+  if (greatClock) group.add(greatClock.group);
+  return { group, ground, bakery, theatre, otto: new Object3D(), mira: new Object3D(), knead: null, dressing, ambience, greatClock };
 }

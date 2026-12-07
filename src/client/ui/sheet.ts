@@ -5,6 +5,7 @@
 import type { BoardRow, InitResponse, Live, ScoreCard } from '../../shared/api';
 import { parFor } from '../../shared/race';
 import { flairText as flairLine } from '../../shared/flair';
+import { woundLine } from '../../shared/great-clock';
 import { GUILD_LABELS } from '../../shared/lists';
 import { workshopOf } from '../../shared/race';
 import type { RaceController, RaceState } from '../game/race';
@@ -116,6 +117,8 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
   const standing = h('p', 'gf-standing slip', '');
   const medalStrip = createMedalStrip();
   const boardPar = parFor(init.challenge); // the board is the post's day's: its times earn a medal against that day's par
+  const clockLine = h('p', 'gf-note gf-greatclock', ''); // "You wound the Great Clock: 62 of 75" after a ranked finish
+  clockLine.hidden = true;
   const timeLine = h('p', 'gf-time', '');
   const rowsList = h('ul', 'gf-rows');
   const styleNote = h('p', 'gf-note gf-note--left', '');
@@ -139,6 +142,7 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     standing,
     medalStrip.el,
     newBadge.el,
+    clockLine,
     timeLine,
     rowsList,
     styleNote,
@@ -229,6 +233,8 @@ export function createSheet(skins: Skins, ctrl: RaceController, init: InitRespon
     standing.textContent = standingLine(card);
     standing.classList.toggle('slip--good', card.ranked);
     medalStrip.set(card);
+    clockLine.hidden = !card.greatClock;
+    clockLine.textContent = card.greatClock ? woundLine(card.greatClock) : '';
     neighbour.hidden = !card.ranked; // only a ranked finish counts as a finisher's tip
     timeLine.textContent = '';
     timeLine.append(h('span', '', 'Your time'), h('strong', '', formatTime(card.ms)));

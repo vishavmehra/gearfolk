@@ -7,6 +7,7 @@ import type { BoardResponse, GuildStanding, GuildStateResponse, InitResponse, Li
 import { MACHINE_NAMES } from '../world/ui/copy';
 import { paintMedallion, paintPaper, paintPlaque } from '../ui/paint-dom';
 import { dayHeading, dayLabel, dayLine, dayStamp, GRAND_SYMPTOM, guildChips, guildSummary, liveLine, startLabel, startNote, symptomLine } from './format';
+import { drawClock } from './clock';
 import { asLive, watchLive } from './live';
 import { watchShow } from '../show';
 import { drawCondition, foggy, symptomShown } from './conditions';
@@ -119,6 +120,7 @@ function render(init: InitResponse): void {
   setText('letter-from', `— ${challenge.letter.sender}`);
   setText('live-text', liveLine(init.live, isToday));
   drawStamp(init);
+  drawClock(init.greatClock);
   let standings = init.guilds;
   let lead = init.live.leadingGuild;
   drawGuilds(standings, lead);
@@ -144,6 +146,7 @@ function render(init: InitResponse): void {
     day: postDay,
     realtime: isToday,
     poll: async () => asLive((await getJson<BoardResponse>(`/api/board?day=${encodeURIComponent(postDay)}`)).live),
+    onClock: drawClock,
     onLive: (live) => {
       setText('live-text', liveLine(live, isToday));
       sharpEye.nudge();

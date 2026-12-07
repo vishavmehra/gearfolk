@@ -3,6 +3,7 @@
 
 import type { BoardRow, GazetteData, GazetteHonour, Guild, GuildStanding, LeagueRow, LeagueTown, PartClass } from '../../shared/api';
 import { townName } from '../../shared/content/towns';
+import { gaugeFill, gazetteLine } from '../../shared/great-clock';
 import type { TownId } from '../../shared/content/towns';
 import { BADGES, GUILD_LABELS } from '../../shared/lists';
 import { dayLabel, formatMs } from '../splash/format';
@@ -159,6 +160,12 @@ function badges(g: GazetteData): string {
 }
 
 /** Who designed Saturday's fault. */
+/** The Great Clock of the day's week: what it stood at and what the town wore for it, with a bar. */
+function greatClock(g: GazetteData): string {
+  const c = g.greatClock;
+  return c === undefined ? '' : `<p class="gz-text gz-clock">${esc(gazetteLine(c))}</p>${bar(gaugeFill(c), c.milestone === 3 ? 'exact' : 'near')}`;
+}
+
 function saboteur(g: GazetteData): string {
   const s = g.saboteur;
   if (s === undefined) return '';
@@ -221,6 +228,7 @@ function expanded(g: GazetteData, town?: TownId): string {
   const honours = honour('Fastest Hands', g.fastestHands, formatMs) + honour('Truest Tick', g.truestTick, (v) => `precision ${v}`);
   const streaks = g.streaks.map((s) => `<li class="gz-streak"><span class="gz-name">${who(s.name)}</span><span class="gz-fig">${esc(plural(s.value, 'day', 'days'))}</span></li>`).join('');
   const body = [
+    section('The Great Clock', greatClock(g), 'gz-greatclock'),
     section('How the subreddit solved it', solved(g), 'gz-solved'),
     section('Rare build', rare(g)),
     section('The guilds', guilds(g)),

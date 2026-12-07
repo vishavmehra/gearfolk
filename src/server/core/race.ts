@@ -29,6 +29,7 @@ import { k } from './keys';
 import { SEASON } from './season';
 import { wakeDistrict } from './town';
 import { challengeOf } from './challenge';
+import { readGreatClock, windClock } from './clock';
 import { resolvePost, viewerName } from './post';
 import { sharpEyeAtFinish } from './sharp-eye';
 import { touch } from './store';
@@ -147,8 +148,8 @@ const withRank = async (day: DayKey, uid: string, card: ScoreCard): Promise<Scor
 });
 
 async function respond(day: DayKey, card: ScoreCard): Promise<FinishResponse> {
-  const [board, live] = await Promise.all([readBoard(day, TOP_N), readLive(day)]);
-  return { card, board, live };
+  const [board, live, clock] = await Promise.all([readBoard(day, TOP_N), readLive(day), card.ranked ? readGreatClock(day) : undefined]);
+  return { card: clock ? { ...card, greatClock: clock } : card, board, live }; // the Great Clock rides on the answer, never on the stored card
 }
 
 /** A practice run is timed by the client's own figure, or failing that its last action: it is never ranked, so nothing depends on it being honest. */
@@ -248,6 +249,7 @@ export async function finishRace(body: unknown): Promise<FinishResponse> {
   await redis.zIncrBy(k.season(SEASON), uid, card.total);
   await touch(k.streaks(post.day), k.season(SEASON));
   await wakeDistrict(challenge.machine, post.day);
+  await windClock(post.day, uid); // the Great Clock: one turn for this player's day
   if (rec.flairOn) await refreshFlair(name, rec.streak, await flairExtras(rec, today()));
 
   const newBadges = await awardAtFinish({ uid, day: post.day, ms, streak: rec.streak, machine: challenge.machine, grand: challenge.grand !== undefined }); // never throws: the cabinet is not part of the run

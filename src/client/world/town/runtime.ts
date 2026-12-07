@@ -12,6 +12,7 @@ import { refreshColliderFloor } from '../interaction';
 import { notesBetween } from '../audio/notes';
 import type { MelodyNote } from '../audio/notes';
 import { plotOf } from '../../../shared/game/content';
+import type { Milestone } from '../../../shared/great-clock';
 import type { MachineId, PlotId } from '../../../shared/game/content';
 import type { InteractionIntent } from '../interaction/intents';
 import { UNSNAP_DISTANCE_M } from '../interaction/snap';
@@ -70,6 +71,8 @@ export class TownRuntime {
   private lightsMoving = false;
   /** The smoke, the oven glow or a pennant is showing (ambience.ts): it moves for as long as it does, so the town is busy. */
   private ambienceShowing = false;
+  /** The Great Clock's fireworks are playing (great-clock.ts): the picture moves for as long as they do. */
+  private greatClockMoving = false;
   private melodyLevel = 1;
   private readonly playNote = (note: MelodyNote): void => this.audio?.pluck(note.midi, note.velocity, this.melodyLevel);
 
@@ -120,6 +123,11 @@ export class TownRuntime {
     }
   }
 
+  /** Dresses the town for the Great Clock's milestone this week: 0 nothing, 1 bunting, 2 and lanterns, 3 and fireworks (held still under `reducedMotion`). */
+  setGreatClock(milestone: Milestone, reducedMotion = false): void {
+    this.town.greatClock?.set(milestone, reducedMotion);
+  }
+
   /** Not standing on a plot: on the bench or in the hand. */
   private isCarried(rig: MachineRig): boolean {
     if (this.seated.includes(rig.root)) return false;
@@ -129,7 +137,7 @@ export class TownRuntime {
 
   /** True while anything the town shows is changing: a ripple, a machine running or easing, a scale ease, the night, X-ray, Otto. */
   get busy(): boolean {
-    if (this.wake.active || this.scalers.length > 0 || this.nightAmount !== this.nightTarget || this.lightsMoving || this.ambienceShowing || this.xray.busy) return true;
+    if (this.wake.active || this.scalers.length > 0 || this.nightAmount !== this.nightTarget || this.lightsMoving || this.ambienceShowing || this.greatClockMoving || this.xray.busy) return true;
     const knead = this.town.knead;
     if (knead && knead.action.timeScale > 0) return true;
     for (let i = 0; i < this.rigs.length; i++) if (this.rigs[i].running || this.rigs[i].speed > 0) return true;
@@ -273,6 +281,7 @@ export class TownRuntime {
       refreshColliderFloor(scaler.node); // the grab colliders keep their 1.2 cm minimum at the new size
     }
     this.knead(dt);
+    this.greatClockMoving = this.town.greatClock?.update(dt, time, this.nightAmount) ?? false;
     this.ambienceShowing = this.town.ambience.update(dt, time, this.wake, this.nightAmount, this.windmillSpeed());
     this.xray.update(dt);
   }

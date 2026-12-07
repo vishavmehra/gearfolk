@@ -2,6 +2,7 @@
 
 import type { FinishRequest, InitResponse, ScoreCard, TownResponse } from '../../shared/api';
 import type { CabinetBadgeId } from '../../shared/badges';
+import type { Milestone } from '../../shared/great-clock';
 import { plotOfMachine } from '../../shared/content/towns';
 import type { PlotId } from '../../shared/game/content';
 import { isDecorId } from '../../shared/lists';
@@ -166,7 +167,7 @@ export interface DecorPort {
 /** What the controller needs from the town view (`game/town-view.ts`; tests fake it). */
 export interface TownPort {
   /** Loads the town (Tockton, or Saltwind) the first time, takes the bench out of sight and shows it: the `awake` districts awake, the `ripple` district waking, the night look when `night`. Rejects when it cannot be loaded. */
-  open(view: { awake: readonly PlotId[]; ripple: PlotId | null; night: boolean }): Promise<void>;
+  open(view: { awake: readonly PlotId[]; ripple: PlotId | null; night: boolean; greatClock?: Milestone }): Promise<void>;
   /** Puts the bench back. */
   close(): void;
 }
@@ -591,7 +592,7 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
         }
         const awake = Object.keys(town?.awake ?? {}).flatMap((m) => plotOfMachine(m) ?? []); // a district of Saltwind has its own wake slot (towns.ts)
         const today = plotOfMachine(town?.todayMachine ?? challenge.machine) ?? plotOfMachine(challenge.machine) ?? null;
-        await opt.town.open({ awake: awake.filter((plot) => plot !== today), ripple: today, night: isNightHour(hour()) });
+        await opt.town.open({ awake: awake.filter((plot) => plot !== today), ripple: today, night: isNightHour(hour()), greatClock: town?.greatClock?.milestone });
         if (townNow() !== 'loading') opt.town.close(); // the player left while it loaded
         else set({ townPhase: 'open' });
       } catch (e) {

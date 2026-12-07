@@ -20,6 +20,7 @@ import { sharpEyeOptions } from '../../src/shared/race/sharp-eye';
 import { sharpEyeBonus } from '../../src/shared/sharp-eye';
 import type { SharpEyeResponse } from '../../src/shared/sharp-eye';
 import type { TownId } from '../../src/shared/content/towns';
+import type { GreatClock } from '../../src/shared/great-clock';
 
 // A stub for the whole `/api` surface, so the e2e tests run against `vite preview` with no server. Every key of `ApiEndpoints`
 // has a typed answer below; a request for an unknown endpoint gets a 404 so a missing stub fails loudly.
@@ -45,6 +46,8 @@ export interface FixtureOptions {
   sharpEye?: 'open' | 'closed';
   /** A Saboteur Saturday stamp on the card, crediting this designer (`isSaboteurDay` and `saboteurCredit` on the init). */
   saboteur?: string;
+  /** The week's Great Clock (lane GC): served on init, on the town and on a ranked finish's card, as the server does. Absent: no clock, as on an older server. */
+  greatClock?: GreatClock;
 }
 
 /** The day the season starts, and the default race day: the Music Box (`cylinder_wheel` is faulty, three parts in the tray). */
@@ -114,20 +117,21 @@ function answers(opts: FixtureOptions): { [K in keyof ApiEndpoints]?: ApiEndpoin
   const { condition: _own, ...bare } = base;
   const challenge: Challenge = opts.condition === undefined ? base : opts.condition === null ? bare : { ...bare, condition: opts.condition };
   const otherDistrict = challenge.machine === 'winch' ? 'lighthouse' : 'winch'; // Saltwind: today's district wakes, the other one is already awake
+  const clock = opts.greatClock ? { greatClock: opts.greatClock } : {};
   const user = opts.loggedIn ? { name: 'tester', rankedDone: false, streak: 2, best: 710, flairOn: false } : null;
-  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand ? { isGrandBuildDay: true } : {}), ...(opts.saboteur ? { isSaboteurDay: true, saboteurCredit: opts.saboteur } : {}), ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };
+  const init: InitResponse = { today: DAY, postDay: DAY, postKind: 'race', challenge, user, live, board, ...(opts.grand ? { isGrandBuildDay: true } : {}), ...(opts.saboteur ? { isSaboteurDay: true, saboteurCredit: opts.saboteur } : {}), ...clock, ...(opts.town ? { settings: { postHourUtc: 14, town: opts.town } } : {}) };
   return {
     'GET /api/init': init,
     'POST /api/race/start': { ranked: opts.loggedIn, startedAt: 1_765_000_000_000 },
-    'POST /api/race/finish': { card, board, live, ...(opts.badges?.onFinish?.length ? { newBadges: opts.badges.onFinish } : {}) } satisfies FinishResponse,
+    'POST /api/race/finish': { card: opts.loggedIn ? { ...card, ...clock } : card, board, live, ...(opts.badges?.onFinish?.length ? { newBadges: opts.badges.onFinish } : {}) } satisfies FinishResponse,
     'GET /api/board': { day: DAY, board, live },
     'POST /api/share': { ok: true },
     'POST /api/flair': { on: true, preview: 'Gearfolk 710' },
     'GET /api/gazette': { gazette, ...(opts.town ? { town: opts.town } : {}) },
     'GET /api/replay': { day: DAY, name: 'brassfox', actions: topRunOf(challenge), ms: 41_200, total: 740, yourMs: 47_300 },
     'GET /api/town': saltwind
-      ? ({ day: DAY, awake: { [otherDistrict]: '2026-12-06' }, todayMachine: challenge.machine } as unknown as TownResponse) // the other district awake, today's one waking
-      : { day: DAY, awake: { music_box: '2026-12-06', carousel: '2026-12-08' }, todayMachine: challenge.machine },
+      ? ({ day: DAY, awake: { [otherDistrict]: '2026-12-06' }, todayMachine: challenge.machine, ...clock } as unknown as TownResponse) // the other district awake, today's one waking
+      : { day: DAY, awake: { music_box: '2026-12-06', carousel: '2026-12-08' }, todayMachine: challenge.machine, ...clock },
     'GET /api/ribbons': {
       day: DAY,
       cards: [{ id: 'c1', name: 'brassfox', total: 740, ms: 41_200, build: { [challenge.faultySocket]: fixPartOf(challenge) }, ribbons: 2, given: false, mine: false }],

@@ -9,6 +9,7 @@ import type { TownId } from './content/towns';
 import type { ShowResponse } from './show';
 import type { ConditionId } from './race/conditions';
 import type { SharpEyeRequest, SharpEyeResponse, SharpEyeResult } from './sharp-eye';
+import type { GreatClock } from './great-clock';
 
 /** A UTC calendar day, `YYYY-MM-DD`. */
 export type DayKey = string;
@@ -139,6 +140,8 @@ export interface ScoreCard {
   clean?: number;
   /** Sharp Eye (round 4): the player's call on which part was at fault, with its bonus (already in `total`). Only for a ranked finisher who guessed. */
   sharpEye?: SharpEyeResult;
+  /** The Great Clock after this ranked finish wound it (lane GC). Not stored with the run: the server attaches the week's current state when it answers. */
+  greatClock?: GreatClock;
 }
 
 // ---- Endpoints -----------------------------------------------------------------------------------------------------------
@@ -195,6 +198,8 @@ export interface InitResponse {
   isGrandBuildDay?: boolean;
   /** The town at a glance, for the "See Tockton" button and the wake ripple (P1.8). */
   town?: TownResponse;
+  /** This week's Great Clock: the turns every ranked finish has wound, its goals and the milestone reached (lane GC). */
+  greatClock?: GreatClock;
 }
 
 /** POST /api/race/start (no body): stamps the server start time; repeating it keeps the first stamp. */
@@ -369,6 +374,8 @@ export interface GazetteData {
   saboteur?: { credit: string; machine: MachineId; votes: number };
   /** The cross-subreddit Town League for the week of `day`, read from global Redis at the close (P2). Absent when nobody has scored or global Redis was unreachable. */
   league?: LeagueData;
+  /** The Great Clock of the week of `day`, as it stood at the close; absent when nobody wound it that week (lane GC). */
+  greatClock?: GreatClock;
 }
 
 /** The town a subreddit's installation hosts (P2). */
@@ -554,6 +561,8 @@ export interface TownResponse {
   awake: Partial<Record<MachineId, DayKey>>;
   /** The machine of today's challenge: the plot whose wake ripple plays after a finish. */
   todayMachine: MachineId;
+  /** This week's Great Clock: its milestone dresses the town (bunting, lanterns, fireworks) (lane GC). */
+  greatClock?: GreatClock;
 }
 
 /** A fault a player designs on Saboteur Saturday (P2): all three are ids from the fixed lists in `SaboteurOption`, so there is no free text. */

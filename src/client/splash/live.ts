@@ -3,6 +3,8 @@
 import { connectRealtime, disconnectRealtime } from '@devvit/web/client';
 import type { DayKey, FinishMessage, Live } from '../../shared/api';
 import { raceChannel } from '../../shared/channel';
+import { clockFromMessage } from '../../shared/great-clock';
+import type { GreatClock } from '../../shared/great-clock';
 import { isGuild } from '../../shared/lists';
 
 /** How often the board is polled when realtime is silent. */
@@ -33,6 +35,8 @@ export interface WatchOptions {
   poll: () => Promise<Live | null>;
   /** Called with each new live line. */
   onLive: (live: Live) => void;
+  /** Called when a milestone is reached (the Great Clock's realtime nudge). Optional. */
+  onClock?: (clock: GreatClock) => void;
 }
 
 /** Starts watching; returns a function that stops. Failures are silent: the line just stays as it was. */
@@ -46,6 +50,8 @@ export function watchLive(opts: WatchOptions): () => void {
         onMessage: (msg) => {
           const live = liveFromMessage(msg);
           if (live) opts.onLive(live);
+          const clock = opts.onClock ? clockFromMessage(msg) : null;
+          if (clock) opts.onClock?.(clock);
         },
       });
       subscribed = true;

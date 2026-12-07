@@ -280,7 +280,7 @@ try {
     if (init.postDay === init.today) watchBoard(init.challenge.day, panels.pushBoard);
     // Opening night: the show plays over the 3D view, never over a race on the clock (the letter, the first look and the finished card are fine). The fanfare is the game's alone.
     watchShow({ canPlay: () => ['loading', 'letter', 'finished'].includes(controller.snapshot().phase), fanfare: () => playFanfare(audio) });
-    debugHandle = { ...gameplay.debug(), race: controller, touch, probe: benchProbe(world, view, init.challenge.machine), decor: { points: () => decor?.screenPoints(world!.camera, window.innerWidth, window.innerHeight) ?? [] } };
+    debugHandle = { ...gameplay.debug(), race: controller, touch, probe: benchProbe(world, view, init.challenge.machine), decor: { points: () => decor?.screenPoints(world!.camera, window.innerWidth, window.innerHeight) ?? [] }, town: townView };
     if (new URLSearchParams(location.search).has('debug')) Object.assign(window, { __world: world, __gf: debugHandle }); // opt-in QA hook: set before the bench is loaded
     try {
       await controller.load();
