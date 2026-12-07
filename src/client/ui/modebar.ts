@@ -8,8 +8,8 @@ import { button, h, setEnabled, type Skins } from './dom';
 import { formatTime, replayCompare, replayProgress } from './format';
 import type { PaneCtx, Session, Tab } from './pane';
 
-/** The decor items that have a prop on the bench: the ids in `assets/decor.json` (a test keeps the two lists equal). The other two ids on `DECOR_ITEMS` wait for art. */
-export const DECOR_WITH_PROPS = ['spare_cog', 'lamp', 'brass_key', 'bell', 'pocket_watch', 'bow'] as const;
+/** The decor items that have a prop on the bench: the ids in `assets/decor.json` (a test keeps the two lists equal). */
+export const DECOR_WITH_PROPS = ['spare_cog', 'lamp', 'brass_key', 'bell', 'pocket_watch', 'bow', 'oil_can', 'flower_pot'] as const;
 
 const decorLabel = (id: string): string => DECOR_ITEMS.find((d) => d.id === id)?.label ?? id;
 

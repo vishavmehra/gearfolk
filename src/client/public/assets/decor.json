@@ -4,5 +4,7 @@
   "brass_key": "assets/models/shared/winding_key/winding_key.glb",
   "bell": "assets/models/tockton/clock_tower/clock_bell.glb",
   "pocket_watch": "assets/models/tockton/clock_tower/clock_face.glb",
-  "bow": "assets/models/tockton/gifts/gift_box.glb"
+  "bow": "assets/models/tockton/gifts/gift_box.glb",
+  "oil_can": "assets/models/shared/oil_can/oil_can.glb",
+  "flower_pot": "assets/models/shared/flower_pot/flower_pot.glb"
 }

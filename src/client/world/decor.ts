@@ -4,9 +4,9 @@
  *
  * The anchors lie in the strip of velvet in front of the machine, between the tray's front edge and the bench's, which is inside what the phone's frame shows (see
  * `portraitBoxes`). Their ids are `flourishAnchors(machine)`; the props are the GLBs named in `assets/decor.json` (an item with no prop there, or whose file does
- * not load, is drawn as a small brass token so a placed flourish is always seen).
+ * not load, stands nothing and is logged).
  */
-import { Box3, Group, Mesh, MeshBasicMaterial, MeshStandardMaterial, RingGeometry, SphereGeometry, Vector3 } from '@iwsdk/core';
+import { Box3, Group, Mesh, MeshBasicMaterial, RingGeometry, Vector3 } from '@iwsdk/core';
 import type { Camera, Object3D } from '@iwsdk/core';
 import type { MachineId } from '../../shared/game/content';
 import { flourishAnchors } from '../../shared/race';
@@ -28,7 +28,6 @@ export const PROP_SIZE_M = 0.026;
 export const ANCHOR_REACH_PX = 56;
 
 const RING_COLOUR = 0xffc66d; // the lamp
-const TOKEN_COLOUR = 0xc9a227; // the brass
 
 /** One anchor as the screen sees it. */
 export interface ScreenPoint {
@@ -141,10 +140,10 @@ export class DecorBench {
       const path = (await this.paths())[item];
       if (path) prop = await this.prop(path);
     } catch (e) {
-      console.warn(`[gearfolk] the flourish "${item}" did not load; a brass token stands in:`, e);
+      console.warn(`[gearfolk] the flourish "${item}" did not load:`, e);
     }
     if (this.placed.get(anchor)?.node !== holder) return; // taken away or changed while it loaded
-    holder.add(prop ?? this.token());
+    if (prop) holder.add(prop);
     this.opt.keepAwake?.();
   }
 
@@ -169,11 +168,6 @@ export class DecorBench {
     return holder;
   }
 
-  private token(): Object3D {
-    const ball = new Mesh(new SphereGeometry(0.009, 16, 12), new MeshStandardMaterial({ color: TOKEN_COLOUR, metalness: 0.8, roughness: 0.35 }));
-    ball.position.y = 0.009;
-    return ball;
-  }
 }
 
 const defaultManifest = async (): Promise<Record<string, string>> => {

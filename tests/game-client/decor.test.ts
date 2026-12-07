@@ -60,12 +60,12 @@ describe('DecorBench', () => {
     expect(stage.getObjectByName('Flourishes')?.children.filter((c) => c.name.includes(':'))).toHaveLength(0);
   });
 
-  it('draws a token for an item with no prop, or whose file will not load, and ignores ids that are not anchors', async () => {
+  it('stands nothing for an item whose file will not load, and ignores ids that are not anchors', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const { bench: b, stage } = bench({ source: () => Promise.reject(new Error('404')) });
     b.show({ [anchors[0]]: 'lamp', [anchors[1]]: 'oil_can', not_an_anchor: 'bell' });
     await flush();
-    for (const a of [anchors[0], anchors[1]]) expect(stage.getObjectByName(`${a}:${a === anchors[0] ? 'lamp' : 'oil_can'}`)?.children).toHaveLength(1);
+    for (const a of [anchors[0], anchors[1]]) expect(stage.getObjectByName(`${a}:${a === anchors[0] ? 'lamp' : 'oil_can'}`)?.children).toHaveLength(0);
     expect(stage.getObjectByName('not_an_anchor:bell')).toBeUndefined();
     warn.mockRestore();
   });
