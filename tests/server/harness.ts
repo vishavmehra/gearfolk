@@ -14,6 +14,8 @@ export class FakeRedis {
   zsets = new Map<string, Map<string, number>>();
   /** key -> seconds, from the last `expire` (or never set). */
   ttl = new Map<string, number>();
+  /** `redis.global`: the same API over a second store that every installation shares. `fake.redis.global` is set below; the inner one has none. */
+  global: FakeRedis | undefined;
 
   keys(): string[] {
     return [...this.strings.keys(), ...this.hashes.keys(), ...this.zsets.keys()];
@@ -26,6 +28,7 @@ export class FakeRedis {
     this.hashes.clear();
     this.zsets.clear();
     this.ttl.clear();
+    this.global?.clear();
   }
 
   private hash(key: string): Map<string, string> {
@@ -216,6 +219,45 @@ export class FakeSettings {
   });
 }
 
+/** The notifications client: opt-ins, the opted-in list (paged by `limit` and a numeric cursor) and what was enqueued. `mode` makes the opt calls refuse or throw. */
+export class FakeNotifications {
+  optedIn: string[] = [];
+  mode: 'ok' | 'refuse' | 'throw' = 'ok';
+  failEnqueue = false;
+  enqueued: { title: string; body: string; recipients: { userId: string; link: string; data: Record<string, string> }[] }[] = [];
+  private opt(on: boolean): { success: boolean; message?: string } {
+    if (this.mode === 'throw') throw new Error('notifications are closed to this app');
+    if (this.mode === 'refuse') return { success: false, message: 'not in the beta' };
+    const uid = fake.context.userId;
+    if (uid) this.optedIn = on ? [...new Set([...this.optedIn, uid])] : this.optedIn.filter((u) => u !== uid);
+    return { success: true };
+  }
+  optInCurrentUser = vi.fn(async () => this.opt(true));
+  optOutCurrentUser = vi.fn(async () => this.opt(false));
+  listOptedInUsers = vi.fn(async (o: { limit?: number; after?: string }) => {
+    if (this.mode === 'throw') throw new Error('notifications are closed to this app');
+    const from = o.after ? Number(o.after) : 0;
+    const userIds = this.optedIn.slice(from, from + (o.limit ?? 1000));
+    const end = from + userIds.length;
+    return { userIds, next: end < this.optedIn.length ? String(end) : undefined };
+  });
+  enqueue = vi.fn(async (o: FakeNotifications['enqueued'][number]) => {
+    if (this.failEnqueue) throw new Error('enqueue refused');
+    this.enqueued.push(o);
+    return { successCount: o.recipients.length, failureCount: 0, errors: [] as { userId: string | undefined; message: string }[] };
+  });
+  reset(): void {
+    this.optedIn = [];
+    this.mode = 'ok';
+    this.failEnqueue = false;
+    this.enqueued = [];
+    this.optInCurrentUser.mockClear();
+    this.optOutCurrentUser.mockClear();
+    this.listOptedInUsers.mockClear();
+    this.enqueue.mockClear();
+  }
+}
+
 export interface FakeContext {
   userId: string | undefined;
   username: string | undefined;
@@ -224,12 +266,15 @@ export interface FakeContext {
   subredditName: string;
 }
 
+const redisWithGlobal = (): FakeRedis => Object.assign(new FakeRedis(), { global: new FakeRedis() });
+
 export const fake = {
-  redis: new FakeRedis(),
+  redis: redisWithGlobal(),
   reddit: new FakeReddit(),
   realtime: new FakeRealtime(),
   scheduler: new FakeScheduler(),
   settings: new FakeSettings(),
+  notifications: new FakeNotifications(),
   context: { userId: undefined, username: undefined, postId: undefined, postData: undefined, subredditName: 'gearfolk_race_dev' } as FakeContext,
 };
 
@@ -240,6 +285,7 @@ export const devvitServerMock = () => ({
   realtime: fake.realtime,
   scheduler: fake.scheduler,
   settings: fake.settings,
+  notifications: fake.notifications,
   context: fake.context,
 });
 
@@ -336,6 +382,7 @@ export function resetWorld(at: string = NOON): void {
   fake.scheduler.runJob.mockClear();
   fake.settings.values = {};
   fake.settings.fail = false;
+  fake.notifications.reset();
   fake.context.userId = undefined;
   fake.context.username = undefined;
   fake.context.postId = undefined;

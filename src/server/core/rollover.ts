@@ -5,6 +5,7 @@ import { buildGazette, gazetteMarkdown, saveGazette } from './gazette';
 import { k } from './keys';
 import { challengeOf } from './challenge';
 import { ensureSeasonStart, rememberPost } from './post';
+import { remindOptedIn } from './remind';
 import { postHourUtc, schedulePost } from './settings';
 import { touch } from './store';
 import { addDays, today } from './time';
@@ -51,6 +52,7 @@ export async function ensureRacePost(day: DayKey): Promise<Ensured> {
   await touch(k.dayPost(day));
   await rememberPost(post.id, 'race', day);
   await ensureSticky(post.id, day);
+  await remindOptedIn(post.id, day); // push reminders to the players who asked; never throws
   return { postId: post.id, created: true };
 }
 

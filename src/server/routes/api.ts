@@ -1,11 +1,12 @@
 import { Hono } from 'hono';
-import type { FlairRequest, FlairResponse, FinishResponse, GuildRequest, ShareResponse, StartResponse } from '../../shared/api';
+import type { FlairRequest, FlairResponse, FinishResponse, GuildRequest, RemindRequest, RemindResponse, ShareResponse, StartResponse } from '../../shared/api';
 import { ApiError } from '../core/errors';
 import { setFlair } from '../core/flair';
 import { guildState, setGuild } from '../core/guild';
 import { resolvePost } from '../core/post';
 import { finishRace, MAX_BODY, startRace } from '../core/race';
 import { replay } from '../core/replay';
+import { setRemind } from '../core/remind';
 import { giveRibbon, ribbons } from '../core/ribbons';
 import { saboteurDay, saboteurState, submitSaboteur, voteSaboteur } from '../core/saboteur';
 import { stats } from '../core/season';
@@ -76,3 +77,4 @@ api.post('/saboteur/vote', async (c) => c.json(await voteSaboteur(await bodyOf(c
 
 api.get('/tip', async (c) => c.json(await tipFor(dayParam(c.req.query('day'), (await resolvePost()).day))));
 api.get('/show', async (c) => c.json(await currentShow()));
+api.post('/remind', async (c) => c.json<RemindResponse>(await setRemind(((await bodyOf(c)) as Partial<RemindRequest> | null)?.on)));

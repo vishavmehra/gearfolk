@@ -3,6 +3,7 @@
 
 import '../styles/tokens.css';
 import './gazette.css';
+import './league.css';
 import { context, getWebViewMode, requestExpandedMode } from '@devvit/web/client';
 import type { GazetteResponse } from '../../shared/api';
 import { isDateKey } from '../../shared/game/date';

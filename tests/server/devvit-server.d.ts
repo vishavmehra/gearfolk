@@ -6,7 +6,7 @@ declare module '@devvit/web/server' {
 
   type Member = { member: string; score: number };
 
-  export const redis: {
+  type Store = {
     get(key: string): Promise<string | undefined>;
     set(key: string, value: string): Promise<string>;
     del(...keys: string[]): Promise<void>;
@@ -28,6 +28,9 @@ declare module '@devvit/web/server' {
     zRange(key: string, start: number | string, stop: number | string, options?: { by: 'score' | 'lex' | 'rank'; reverse?: boolean }): Promise<Member[]>;
   };
 
+  /** `global` is the same API over the store every installation shares (P2). */
+  export const redis: Store & { global: Store };
+
   export const reddit: {
     submitCustomPost(opts: { title: string; entry?: string; postData?: JsonObject; textFallback?: { text: string } }): Promise<{ id: `t3_${string}` }>;
     submitComment(opts: { id: `t1_${string}` | `t3_${string}`; text: string; runAs?: 'USER' | 'APP' }): Promise<{ id: `t1_${string}`; distinguish(makeSticky?: boolean): Promise<void> }>;
@@ -45,6 +48,17 @@ declare module '@devvit/web/server' {
   export const scheduler: { runJob(job: { name: string; data?: JsonObject; runAt: Date }): Promise<string> };
 
   export const settings: { get<T = string | number | boolean | string[] | undefined>(name: string): Promise<T | undefined> };
+
+  export const notifications: {
+    optInCurrentUser(): Promise<{ success: boolean; message?: string }>;
+    optOutCurrentUser(): Promise<{ success: boolean; message?: string }>;
+    listOptedInUsers(options: { limit?: number; after?: string | undefined }): Promise<{ userIds: string[]; next?: string | undefined }>;
+    enqueue(options: {
+      title: string;
+      body: string;
+      recipients: { userId: `t2_${string}`; link: `t1_${string}` | `t3_${string}`; data: { [key: string]: string } }[];
+    }): Promise<{ successCount: number; failureCount: number; errors: { userId: `t2_${string}` | undefined; message: string }[] }>;
+  };
 
   export const realtime: { send(channel: string, msg: JsonValue): Promise<void> };
 
