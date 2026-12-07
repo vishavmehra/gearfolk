@@ -150,8 +150,12 @@ export function allFaults(): readonly Fault[] {
   return cache;
 }
 
-/** The machines that can be the day's repair. */
-export const eligibleMachines = (): MachineId[] => MACHINE_IDS.filter((m) => allFaults().some((f) => f.machine === m));
+/** The town a machine belongs to: its blueprint's `town`, Tockton when it names none. */
+export type Town = NonNullable<MachineBlueprint['town']>;
+export const townOf = (machine: MachineId): Town => getBlueprint(machine)?.town ?? 'tockton';
+
+/** The machines of `town` that can be the day's repair (Tockton's, unless asked for another town's). */
+export const eligibleMachines = (town: Town = 'tockton'): MachineId[] => MACHINE_IDS.filter((m) => townOf(m) === town && allFaults().some((f) => f.machine === m));
 
 /** The sockets a player may change on a machine: its reachable repair sockets, in blueprint order. */
 export function repairSockets(machine: MachineId): string[] {

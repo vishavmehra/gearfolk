@@ -11,7 +11,7 @@ import type { TownAudio } from '../audio/engine';
 import { refreshColliderFloor } from '../interaction';
 import { notesBetween } from '../audio/notes';
 import type { MelodyNote } from '../audio/notes';
-import { MACHINE_PLOT } from '../../../shared/game/content';
+import { plotOf } from '../../../shared/game/content';
 import type { MachineId, PlotId } from '../../../shared/game/content';
 import type { InteractionIntent } from '../interaction/intents';
 import { UNSNAP_DISTANCE_M } from '../interaction/snap';
@@ -156,7 +156,8 @@ export class TownRuntime {
    * ground has no socket for the plot. Does not wake the plot: `restore` does that.
    */
   placeRig(rig: MachineRig): boolean {
-    const plot = MACHINE_PLOT[rig.machineId];
+    const plot = plotOf(rig.machineId);
+    if (plot === undefined) return false; // a Saltwind machine has no plot in Tockton
     const socket = plotSocket(this.town, plot);
     if (!socket) return false;
     rig.root.quaternion.identity();

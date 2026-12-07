@@ -31,5 +31,8 @@ export {
 } from './clock-tower';
 export type { ClockTowerBlueprintOptions, ClockTowerSlot, ClockTowerSocket } from './clock-tower';
 export { GEAR_SPACING_EXTRA_M, MUSIC_BOX, MUSIC_BOX_MIN_RUN_SECONDS } from './music-box';
+export { LIGHTHOUSE, LIGHTHOUSE_APEX_Y, LIGHTHOUSE_LENS_Y, LIGHTHOUSE_SHELL } from './lighthouse';
+export { SALTWIND_FAULTS, SALTWIND_REPAIR_SOCKETS } from './saltwind-faults';
+export { WINCH, WINCH_DRUM_AT, WINCH_MID_AT, WINCH_ROPE, WINCH_TEETH } from './winch';
 export { WELL, WELL_BELT_RADIUS_M, WELL_PROFILE, WELL_SHELL, WELL_STROKE_M } from './well';
 export { WINDMILL, WINDMILL_WIND_RAD_S } from './windmill';

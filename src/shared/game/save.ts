@@ -15,7 +15,7 @@ import {
   LETTER_STATUSES,
   LETTERS,
   MACHINE_IDS,
-  MACHINE_PLOT,
+  plotOf,
   PLOT_IDS,
   type Difficulty,
   type LessonId,
@@ -135,7 +135,7 @@ export function validateSave(data: unknown): ValidateResult {
     if (plotId !== undefined && !isOneOf(PLOT_IDS, plotId)) return bad('machine has an unknown plot');
     if (placed) {
       if (!built) return bad('machine is placed but not built');
-      if (plotId !== MACHINE_PLOT[blueprintId]) return bad('machine is on the wrong plot');
+      if (plotId !== plotOf(blueprintId)) return bad('machine is on the wrong plot');
       machines.push({ blueprintId, built, placed, plotId });
     } else {
       if (plotId !== undefined) return bad('machine has a plot but is not placed');

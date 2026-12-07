@@ -1,7 +1,7 @@
 // The race controller's contract (C-CTRL): what the DOM panels read and call. Types only; the race-mode lane implements it.
 
 import type { FinishRequest, InitResponse, ScoreCard, TownResponse } from '../../shared/api';
-import { MACHINE_PLOT } from '../../shared/game/content';
+import { plotOf } from '../../shared/game/content';
 import type { MachineId, PlotId } from '../../shared/game/content';
 import { isDecorId } from '../../shared/lists';
 import { flourishAnchors, isValidDecor, scoreRun, stylePoints } from '../../shared/race';
@@ -535,9 +535,9 @@ export function createRaceController(opt: RaceControllerOptions): RaceController
         } catch (e) {
           console.warn('[gearfolk] the town could not be asked for; showing what the day knew:', e);
         }
-        const awake = (Object.keys(town?.awake ?? {}) as MachineId[]).flatMap((m) => (MACHINE_PLOT[m] ? [MACHINE_PLOT[m]] : []));
-        const today = MACHINE_PLOT[town?.todayMachine ?? challenge.machine] ?? MACHINE_PLOT[challenge.machine];
-        await opt.town.open({ awake: awake.filter((plot) => plot !== today), ripple: today, night: isNightHour(hour()) });
+        const awake = (Object.keys(town?.awake ?? {}) as MachineId[]).flatMap((m) => { const plot = plotOf(m); return plot ? [plot] : []; });
+        const today = plotOf(town?.todayMachine ?? challenge.machine) ?? plotOf(challenge.machine);
+        await opt.town.open({ awake: awake.filter((plot) => plot !== today), ripple: today ?? null, night: isNightHour(hour()) });
         if (townNow() !== 'loading') opt.town.close(); // the player left while it loaded
         else set({ townPhase: 'open' });
       } catch (e) {

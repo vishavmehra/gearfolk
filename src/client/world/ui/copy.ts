@@ -14,6 +14,8 @@ export const MACHINE_NAMES: Readonly<Record<MachineId, string>> = {
   clock_tower: 'Clock Tower',
   well: 'Well',
   belfry: 'Belfry',
+  winch: 'Winch',
+  lighthouse: 'Lighthouse',
 };
 
 export const HINTS = {

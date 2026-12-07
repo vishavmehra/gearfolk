@@ -19,7 +19,7 @@ import {
   CLOSING_CARD,
   LETTER_IDS,
   LETTERS,
-  MACHINE_PLOT,
+  plotOf,
   REPAIRS,
   SIDE_LETTER_IDS,
   type LetterDef,
@@ -147,7 +147,7 @@ export function machineBuilt(save: SaveV1, blueprintId: MachineId): SaveV1 {
 }
 
 export function canPlaceMachine(save: SaveV1, blueprintId: MachineId, plotId: PlotId): boolean {
-  return MACHINE_PLOT[blueprintId] === plotId && machineOf(save, blueprintId)?.built === true;
+  return plotOf(blueprintId) === plotId && machineOf(save, blueprintId)?.built === true;
 }
 
 /**

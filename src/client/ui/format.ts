@@ -26,6 +26,8 @@ export const MACHINE_TITLES: Readonly<Record<MachineId, string>> = {
   clock_tower: 'The Clock Tower',
   well: 'The Well',
   belfry: 'The Belfry',
+  winch: 'The Winch',
+  lighthouse: 'The Lighthouse',
 };
 
 /** A part id as plain words: `gear_spur_20_m1_brass` is "20-tooth gear", `spring_worn_brass` is "Worn mainspring". Unknown ids are title-cased. */

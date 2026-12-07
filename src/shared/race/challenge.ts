@@ -7,8 +7,8 @@ import { getPart } from '../content/parts';
 import type { Challenge, DayKey } from '../api';
 import { MACHINE_IDS } from '../game/content';
 import { dayNumber } from '../game/date';
-import { allFaults, partPools, socketsOf } from './faults';
-import type { Fault } from './faults';
+import { allFaults, partPools, socketsOf, townOf } from './faults';
+import type { Fault, Town } from './faults';
 import { toneOf } from './faults';
 import { letterFor } from './letters';
 import { fnv1a, mulberry32, shuffled } from './seed';
@@ -33,11 +33,12 @@ function cycleOrder(cycle: number, n: number): number[] {
 /**
  * The challenge for `day`, drawn from `faults`. `challengeFor` passes the whole game; a test can pass a fixed list to pin a season.
  * Throws a `RangeError` for a day or a season start that is not a real `YYYY-MM-DD`, and an `Error` when `faults` is empty.
+ * The machines that take turns are those of `town` (Tockton's unless asked for another town's: Saltwind's two never enter Tockton's rotation).
  */
-export function challengeFrom(day: DayKey, seasonStart: DayKey, faults: readonly Fault[]): Challenge {
+export function challengeFrom(day: DayKey, seasonStart: DayKey, faults: readonly Fault[], town: Town = 'tockton'): Challenge {
   const dn = dayNumber(day);
   dayNumber(seasonStart); // a season start that is not a real date throws here, as before
-  const machines = MACHINE_IDS.filter((m) => faults.some((f) => f.machine === m));
+  const machines = MACHINE_IDS.filter((m) => townOf(m) === town && faults.some((f) => f.machine === m));
   if (machines.length === 0) throw new Error('race core: no machine has a fault to repair');
   const cycle = Math.floor(dn / machines.length);
   const machine = machines[cycleOrder(cycle, machines.length)[dn - cycle * machines.length]];
@@ -81,7 +82,7 @@ export function challengeOnFault(day: DayKey, seasonStart: DayKey, fault: Fault,
 }
 
 /** The challenge for a UTC day. `seasonStart` is the day the season began (it sets `seasonDay`). Same inputs, same challenge, always. */
-export const challengeFor = (day: DayKey, seasonStart: DayKey): Challenge => challengeFrom(day, seasonStart, allFaults());
+export const challengeFor = (day: DayKey, seasonStart: DayKey, town: Town = 'tockton'): Challenge => challengeFrom(day, seasonStart, allFaults(), town);
 
 /** The machine as the player first sees it: the correct build with the faulty part in its socket. Every socket, hardware included. */
 export function startAssembly(c: Challenge): Record<string, string> {
