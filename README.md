@@ -35,7 +35,7 @@ Both pictures and both links open the video. The files can also be downloaded:
 
 | File                                                           | What it is           |
 | -------------------------------------------------------------- | -------------------- |
-| [`gearfolk-demo.mp4`](<!-- RELEASE:DEMO_MP4 -->)               | The demo film        |
+| [`gearfolk-demo.mp4`](https://github.com/vishavmehra/gearfolk/releases/download/v1.0.0/gearfolk-demo.mp4)               | The demo film        |
 | [`gearfolk-walkthrough.mp4`](<!-- RELEASE:WALKTHROUGH_MP4 -->) | The full walkthrough |
 
 <!-- DEMO:POST_URL -->
