@@ -16,7 +16,7 @@ export default function build() {
     [
       'Mon',
       'Fair weather',
-      'No condition. The gentlest repair of the week.',
+      'Gentle condition (+5). No rule against you.',
       'plain',
     ],
     ['Tue', 'Stiff key or Fog', 'Mild conditions start here.', 'server'],

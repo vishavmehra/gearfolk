@@ -159,7 +159,6 @@ export default function build() {
     'What a determined player can still do',
     [
       "Share a solution with a friend, or read the page's network traffic. Neither can change the clock, the rank or the result of a build, because those come from the server.",
-      "Known gap: the game page's init reply still carries the faulty part, so someone reading it before pressing Start could answer the Sharp Eye guess correctly. It is worth 40 points, and the guess locks the moment a run starts.",
       'Not yet proven on real Reddit: realtime delivery between two devices, the posted comment and flair writes, the league, and push reminders. They are covered by tests against a stand-in, not by a playtest.',
     ],
     { ...o, kind: 'warn', size: 12.5, pgap: 6 }

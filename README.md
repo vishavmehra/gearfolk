@@ -61,7 +61,7 @@ _"As close to publishable as possible and compliant with Devvit Rules."_
 - **One visual identity** across the feed card, the bench, the score card, the Gazette and the town view. Reduced-motion preferences are handled (the Great Clock fireworks hold still when the player asks for less motion), and vibration on a phone has an off switch.
 - **A server that cannot be fooled by the page.** The server owns identity, time, ranking and the result, and re-checks every build with the same solver the page uses. See [diagram 15](#trust-and-data).
 - **Every write is safe to repeat.** The daily close, the finish, the Great Clock turn and the badge award all use absolute values or set-if-absent writes, so a retry or a double close changes nothing.
-- **Tested hard.** 3,413 unit tests in 207 files pass at this commit, including 400-day sweeps of the daily challenge. Hygiene, type, lint and build gates are described in [diagram 14](#quality).
+- **Tested hard.** 3,453 unit tests in 209 files pass at this commit, including 400-day sweeps of the daily challenge. Hygiene, type, lint and build gates are described in [diagram 14](#quality).
 - **Within the rules.** No outbound link anywhere in the app, no free text, no account required to look, nothing gated on posting or commenting, and a published privacy table in [Your data](#your-data).
 - **Honest about the gaps.** [What is verified and what is not](#what-is-verified-and-what-is-not) lists what still needs a phone and a real subreddit.
 
@@ -83,7 +83,7 @@ _"Recurring content, challenges and intrigue. Smart use of fresh content."_
 
 - **A new, fair puzzle every UTC day, made by pure code.** The machine, the fault, the tray, the workshop condition and the letter all come from a seeded function of the date. The same function runs on the server, in the page and in the tests, and 400-day sweeps check that every day is solvable. [Diagram 07](#the-rules).
 - **103 distinct faults across eight machines** in two towns (Tockton has six machines and Saltwind has two), plus every gear and spring socket a hand can reach.
-- **A week with a shape.** Monday is Fair weather. From Tuesday a workshop condition (Stiff key, Fog on the glass, Crowded tray, Low lamp, Helper is out) makes the day harder. Saturday is Saboteur Saturday. Sunday is the Grand Build: the whole Music Box, built in seven stages. [Diagram 12](#community).
+- **A week with a shape.** Monday is Fair weather, a gentle condition worth a small bonus with no rule against you. From Tuesday a workshop condition (Stiff key, Fog on the glass, Crowded tray, Low lamp, Helper is out) makes the day harder. Saturday is Saboteur Saturday. Sunday is the Grand Build: the whole Music Box, built in seven stages. [Diagram 12](#community).
 - **Replay value inside a day.** Sharp Eye (guess the faulty part from the feed), a Clean Repair bonus, flourishes, medals against a par time, and Encore: three more faults of the same machine on one clock.
 - **Long-term reasons to return.** A 14-badge cabinet, streaks, a season total, the weekly cup, and an opening-night show on a season's last day.
 
@@ -159,7 +159,7 @@ The tray holds the right part, a few close alternatives, and some decoys. A diff
 
 | Day               | What the day is                                                                                |
 | ----------------- | ---------------------------------------------------------------------------------------------- |
-| Monday            | Fair weather: no condition, the gentlest repair                                                |
+| Monday            | Fair weather: a gentle condition (+5, no rule against you), the gentlest repair                |
 | Tuesday to Friday | A workshop condition, harder as the week goes on                                               |
 | Saturday          | The hardest conditions, and Saboteur Saturday: the most-voted player design is the day's fault |
 | Sunday            | Grand Build: the whole Music Box in seven stages, with no fault and no condition               |
@@ -289,12 +289,12 @@ Gearfolk is a Devvit Web app: a web client in the post, a Hono server on Devvit'
 | Server           | Hono 4 on Node 24, TypeScript 6                                                                                                           |
 | Client           | TypeScript, three.js through `@iwsdk/core`, Vite 7; plain DOM for the feed card and the Gazette                                           |
 | 3D assets        | Machine models authored in Blender (generator scripts in `blender/`), shipped as GLB                                                      |
-| Tests            | Vitest 5 (3,413 unit tests in 207 files at this commit), Playwright 1 (phone 390x844 touch and desktop 1280x800)                          |
+| Tests            | Vitest 5 (3,453 unit tests in 209 files at this commit), Playwright 1 (phone 390x844 touch and desktop 1280x800)                          |
 | Type and display | Elsie and Cabin, under the SIL Open Font License                                                                                          |
 
 ## What is verified, and what is not
 
-**Run at this commit:** the type check (`npm run test:types`), lint (`npm run lint`), the build (`npm run build`), the unit test suite (`npm run test:unit`, 3,413 tests in 207 files, all passing) and the repository hygiene gate (`npm run check`, which prints nothing when the tree is clean). The Playwright browser suite drives the built pages on phone and desktop projects (`npm run test:e2e`); it is slow, and this README does not claim a result for it.
+**Run at this commit:** the type check (`npm run test:types`), lint (`npm run lint`), the build (`npm run build`), the unit test suite (`npm run test:unit`, 3,453 tests in 209 files, all passing) and the repository hygiene gate (`npm run check`, which prints nothing when the tree is clean). The Playwright browser suite drives the built pages on phone and desktop projects (`npm run test:e2e`); it is slow, and this README does not claim a result for it.
 
 **Seen on real Reddit:** earlier builds installed on a private test subreddit, and the feed card and the game rendered there (signed out).
 
@@ -309,7 +309,7 @@ Gearfolk is a Devvit Web app: a web client in the post, a Hono server on Devvit'
 
 **Known limits:**
 
-- the game page's init reply still carries the faulty part, so a player reading network traffic before pressing Start could answer Sharp Eye correctly (the guess locks at Start, and the bonus is 40 points);
+- the Town League records a day score only for a public subreddit; private and restricted communities are not counted;
 - the Great Clock gauge updates on load and on a milestone, not on the 20-second poll;
 - the cost of the fireworks on a low-end phone GPU is not known.
 
@@ -354,6 +354,7 @@ Mod menu items (subreddit menu, moderators only):
 
 - **Gearfolk: post today's race now.** Posts today's race if it is not already up. Use it if the daily post is missing.
 - **Gearfolk: close a day now (test).** Runs the same close as the daily job. Use it to check a day from start to finish, or as a fallback if the scheduled run did not happen.
+- **Gearfolk: post a Grand Build preview.** Posts a practice-only Sunday build on any day. It writes no ranked data.
 - **Gearfolk: start opening night now (test).** Plays the season-finale show on every open Gearfolk post for 15 seconds.
 
 Triggers:
