@@ -18,16 +18,16 @@
 
 <table>
   <tr>
-    <td width="50%"><a href="<!-- VIDEO:DEMO_YOUTUBE -->"><img src="docs/media/watch-demo.png" alt="Play the demo film: One machine a day, the daily race from the feed to the score card" width="100%"></a></td>
-    <td width="50%"><a href="<!-- VIDEO:WALKTHROUGH_YOUTUBE -->"><img src="docs/media/watch-walkthrough.png" alt="Play the full walkthrough: the whole workshop, every screen and how it is built" width="100%"></a></td>
+    <td width="50%"><a href="https://youtu.be/mEzzjb7uKDc"><img src="docs/media/watch-demo.png" alt="Play the demo film: One machine a day, the daily race from the feed to the score card" width="100%"></a></td>
+    <td width="50%"><a href="https://youtu.be/Jt48ElD7MQE"><img src="docs/media/watch-walkthrough.png" alt="Play the full walkthrough: the whole workshop, every screen and how it is built" width="100%"></a></td>
   </tr>
   <tr>
     <td valign="top"><b>Demo film.</b> The daily race, from the feed card to the score card, played on real Reddit posts.</td>
     <td valign="top"><b>Full walkthrough.</b> Every screen of the game, the weekly rhythm, and the architecture diagrams explained.</td>
   </tr>
   <tr>
-    <td align="center"><a href="<!-- VIDEO:DEMO_YOUTUBE -->"><b>Watch the demo film</b></a></td>
-    <td align="center"><a href="<!-- VIDEO:WALKTHROUGH_YOUTUBE -->"><b>Watch the full walkthrough</b></a></td>
+    <td align="center"><a href="https://youtu.be/mEzzjb7uKDc"><b>Watch the demo film</b></a></td>
+    <td align="center"><a href="https://youtu.be/Jt48ElD7MQE"><b>Watch the full walkthrough</b></a></td>
   </tr>
 </table>
 
@@ -38,7 +38,7 @@ Both pictures and both links open the video. The files can also be downloaded:
 | [`gearfolk-demo.mp4`](https://github.com/vishavmehra/gearfolk/releases/download/v1.0.0/gearfolk-demo.mp4)               | The demo film        |
 | [`gearfolk-walkthrough.mp4`](https://github.com/vishavmehra/gearfolk/releases/download/v1.0.0/gearfolk-walkthrough.mp4) | The full walkthrough |
 
-<!-- DEMO:POST_URL -->
+**Play it on Reddit:** [r/gearfolk_race_dev](https://www.reddit.com/r/gearfolk_race_dev/), a new machine every day. App page: [developers.reddit.com/apps/gearfolk-race](https://developers.reddit.com/apps/gearfolk-race).
 
 ## Why Gearfolk fits the judging criteria
 
